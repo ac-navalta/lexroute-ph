@@ -1,0 +1,32 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Data (rebuild with `make scrape` / `make index`)
+data/raw/*
+data/processed/*
+data/indexes/*
+!data/**/.gitkeep
+
+# Run outputs (keep figures you want in the paper by committing them explicitly)
+results/runs/*
+!results/runs/.gitkeep
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

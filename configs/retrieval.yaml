@@ -1,0 +1,14 @@
+chunking:
+  chunk_size: 512
+  chunk_overlap: 64
+
+retrieval:
+  top_k: 5
+  index_path: data/indexes/faiss
+
+reranker:
+  enabled: false
+  model: null
+
+multi_step:
+  max_hops: 3

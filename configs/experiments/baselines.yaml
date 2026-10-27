@@ -1,0 +1,9 @@
+name: baselines
+eval_set: data/eval/queries.jsonl
+pipelines:
+  - conventional
+  - always_single_step
+  - always_translate
+  - always_multi_step
+output_dir: results/runs
+seed: 42
