@@ -52,11 +52,16 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 - [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
 - [ ] **On Colab**, the same commands run on the real v0 corpus and M0 seeds with one real generator.
 
-## Not in the checklist, still open from P0
+## Not in the checklist, still open from P0 (Gate G0)
 
-- [ ] `notebooks/colab_template.ipynb` (P0.1)
-- [ ] `CONVENTIONS.md` (P0.2)
-- [ ] `ETHICS.md` (P0.5)
+- [x] `notebooks/colab_template.ipynb` (P0.1) is written and kept thin by `tests/unit/test_notebooks.py`.
+  - [ ] Someone runs it once on Colab and sees the GPU name printed. This needs the `gate-P0` tag (or temporarily set `TAG` to a commit hash).
+- [x] `CONVENTIONS.md` (P0.2) is drafted. Items marked *proposed* need confirming.
+  - [ ] All three members agree (the boxes at the end of the file).
+- [x] `ETHICS.md` (P0.5) is drafted.
+  - [ ] A person fills in the **TO CHECK** cells (robots.txt and terms for each M0 source) and agrees the Filipino disclaimer.
+- [ ] Reviewer requests sent (P0.4).
+- [ ] Tag `gate-P0`.
 
 ## Spec changes made along the way
 

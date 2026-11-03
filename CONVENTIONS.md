@@ -1,0 +1,78 @@
+# Conventions (P0.2)
+
+These are the naming and versioning rules every file, command and commit follows. They come from `docs/Build-specs.md` and the runbook. Items marked *proposed* fill a gap the spec leaves open; confirm or change them before ticking the agreement box at the end.
+
+## Unit and citation IDs
+
+A **unit** is one retrievable piece of text. A **cite\_id** is what an answer cites. The parts of one article share their article's cite\_id.
+
+| Source | `cite_id` | `unit_id` | Notes |
+| --- | --- | --- | --- |
+| Civil Code (RA 386) | `CC-1673` | `CC-1673`, or `CC-1673#p2` for part 2 of a split article | Article numbers are strings, so `CC-1673-A` works |
+| RA 9653 (Rent Control Act of 2009) | `RA9653-9` | `RA9653-9` | Section number after the dash |
+| Rules of Court, Rule 70 | `ROC70-2` | `ROC70-2` | Section number after the dash |
+| SC decision | `GR-123456` | `GR-123456:ruling:3` | decision : segment (`facts`, `issues`, `ruling`, `other`) : part, counted from 1 |
+
+- **Law codes:** `CC` for the Civil Code; `RA<number>` for other Republic Acts; `ROC<rule>` for a Rule of Court. A new source gets a new code here first.
+- **Splitting a long article:** `#pN` is added only when the article is split; the parts are numbered from 1 in source order.
+- **G.R. numbers:** "G.R. No. 123456" becomes `GR-123456`. A consolidated case lists every number in `all_gr_numbers`. *Proposed:* the primary `cite_id` is the first G.R. number printed in the caption. Digits are kept as printed, with no padding.
+- **Citation pattern:** answers cite with square brackets, `[CC-1673]` or `[GR-123456]`. The checker accepts `CC-`, `RA…-`, `ROC…-` and `GR-` IDs.
+- **Fake placeholders:** fixtures and tests use clearly fake IDs: `CC-9001` and up, `GR-000001` and up. Fake text says FAKE. Real legal text enters only through the scrapers (CLAUDE.md rule 5).
+
+## Seed and question IDs
+
+- **Seeds:** `S0001`, `S0002`, …: four digits, never reused.
+- **Questions:** the seed ID plus the language, `S0001-EN` and `S0001-FIL`. Every seed holds both versions.
+
+## Data versions
+
+- **v0** is M0 and **v1** onward is full scale, so the two never mix. Files are named `<name>_vN.<ext>`, e.g. `statutes_v0.jsonl`, `index/dense_v0/`.
+- **Never overwritten.** Every command that writes data takes `--version` and refuses an existing version. A fix is a new version.
+- **Promotion:** if a v0 output comes out byte-identical at full scale (same SHA-256), it is promoted to v1 instead of rebuilt.
+- **Data cards:** each version's card records the file names, line counts and SHA-256 hashes (`lexroute card corpus`, `questions_card_v1.md`).
+- **Raw is read-only.** Only the scrapers write into `data/raw/`, and they only add files.
+
+## Splits and the test seal
+
+- **Split names:** `train`, `dev`, `test`, plus `m0` for prototype seeds. M0 seeds later join train, never test.
+- **The seal:** any file whose name starts with `test_` is sealed. Code refuses to read it unless it passes `sealed_test_ok=True`, which only the P6 test run and P7 scoring may do.
+
+## Runs and the registry
+
+- **Run IDs:** condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d` (date `YYYYMMDD`, 7-character commit). Resuming a run keeps its ID. A new run that would reuse an ID gets `_2`, `_3`, …
+- **Register first:** every run adds its row to `runs/registry.csv` with status `running` before it starts, then sets `done` or `failed`. Rows are never deleted.
+- **Hardware:** the GPU name from `nvidia-smi`, or the API model ID, read at run start.
+
+## Gates, tags and code
+
+- **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, `gate-P2`, `gate-P3`, … on the commit that passes the gate. Colab notebooks install the package at a tag, never at a branch.
+- **Commit messages** start with the runbook step ID: `P1.2: parse article headings`.
+- **Random seed:** `2026`, stored as `seed` in `configs/base.yaml`. Frozen at P0.2.
+- **Configs:** `configs/base.yaml` plus one `cN.yaml` per condition that sets `condition` and only what differs.
+- **Dates and times:** ISO 8601. Timestamps are UTC with a `Z`, e.g. `2026-11-03T16:10:42Z`.
+- **Prompts:** `prompts/<name>_vN.txt`. Once used in a registered run, a prompt is never edited; a change goes into `_v(N+1)`.
+
+## Code-switch counting (P2.4, P3.1)
+
+*Filled in at P3.1.* The algorithm is in Build specs (*Code-switch ratio*):
+
+- Tokens split on spaces and punctuation, keeping hyphenated words whole. Numbers, peso amounts, unit IDs and personal or place names are skipped.
+- Tagging order:
+  1. A Tagalog prefix on an English stem counts as **English** (*i-evict*, *magfile*).
+  2. A word in the Tagalog wordlist counts as **Tagalog** (ties go to Tagalog: *may*, *para*, *ako*).
+  3. A word in the English wordlist counts as **English**.
+  4. Anything else gets language ID, or *unknown* if confidence is low.
+- ratio = English ÷ (English + Tagalog).
+- Bands: low below 0.10, mid 0.10–0.30, high above 0.30 (proposed; confirmed in M0, frozen at P6.1).
+
+Still to record at P3.1:
+
+- [ ] The Tagalog wordlist: source, version, licence
+- [ ] The English wordlist: source, version, licence
+- [ ] The prefix list and how enclitics (*ba*, *na*, *pa*, *po*) and *nang*/*ng* are handled
+
+## Agreement
+
+- [ ] Calimlim, Leander Keith A.
+- [ ] Estrella, Eriza Cheyenne B.
+- [ ] Navalta, Anthony Cedric B.
