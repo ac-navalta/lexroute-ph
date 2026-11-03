@@ -613,6 +613,25 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 2. Each unit's fused score = the sum, over the lists containing it, of 1 ÷ (60 + rank).
 3. Break ties by the unit's best single rank, then by `unit_id`.
 
+### First-pass statute validity (`ingest/validity.py`; P1.2)
+
+1. **The source's own notes.** An article whose text carries "(As amended by …)" is `amended`, with that note as `validity_note`.
+2. **The Family Code.** The repealing clause of the Family Code (EO 209; Art. 253 as printed on LawPhil) lists the repealed Titles of Book I of the Civil Code. The list is read from the saved Family Code page, never typed in by hand. Every Civil Code article in those Titles is `repealed`, and the note names the clause.
+3. Every other article stays `unverified`. Partial repeals ("inconsistent herewith") are left for the full-scale check.
+
+### Decision segmentation (`ingest/segments.py`; P1.4)
+
+1. **Main decisions only.** Separate opinions (concurring, dissenting) are separate pages and are not collected.
+2. **Body.** The body runs from the ponente line ("NAME, J.:") to the final "SO ORDERED". The footnotes after the `Footnotes` heading go into `footnotes`, and their markers are removed from the passage text.
+3. **Cues: headings.** A heading is a short line (at most 12 words, not ending in a full stop) that matches a cue:
+   - "antecedent", "facts", "factual", "the case", or "ruling/decision/proceedings of the" a lower court or agency (RTC, MTC, MeTC, MTCC, CA, Sandiganbayan, CSC, NLRC, …) → **facts**
+   - "issue" → **issues**
+   - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**
+   - any other heading, such as the parties' arguments → **other**
+4. **"WHEREFORE" alone is not a cue,** because decisions quote lower-court dispositions that also start with it.
+5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".
+6. **Passages.** Each segment is cut into passages of about 250 words (default; confirm in M0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.
+
 ### Route mechanics (`routes/`; P3.2–P3.4)
 
 - **R1 lists:** BM25 on the question; dense on the question.
