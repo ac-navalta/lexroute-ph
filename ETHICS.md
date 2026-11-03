@@ -7,7 +7,7 @@
 | Source | Used for | Start URL | robots.txt | Terms of use | Checked by, on |
 | --- | --- | --- | --- | --- | --- |
 | LawPhil: Civil Code (RA 386) | Statutes (P1.1) | `https://lawphil.net/statutes/repacts/ra1949/ra_386_1949.html` | **TO CHECK**: is the path allowed? Any crawl-delay? | **TO CHECK** | |
-| LawPhil: SC decisions index | Jurisprudence (P1.3) | `https://www.lawphil.net/judjuris/juri2026/juri2026.html` (one index page per year) | **TO CHECK** | **TO CHECK** | |
+| LawPhil: SC decisions index | Jurisprudence (P1.3) | `https://www.lawphil.net/judjuris/judjuris.html` (main index), crawling to the 2025 and 2026 year pages (e.g. `juri2026/juri2026.html`) | **TO CHECK** | **TO CHECK** | |
 | RA 9653 (Rent Control Act of 2009) | Statutes (P1.1) | **TO CHOOSE** | **TO CHECK** | **TO CHECK** | |
 | Rules of Court, Rule 70 | Statutes (P1.1) | **TO CHOOSE** | **TO CHECK** | **TO CHECK** | |
 

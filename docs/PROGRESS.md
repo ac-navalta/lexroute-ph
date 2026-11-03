@@ -28,6 +28,16 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 
 ## Session 3: corpus (P1)
 
+Team decisions (2026-11-03):
+- Sources are LawPhil: the Civil Code at `lawphil.net/statutes/repacts/ra1949/ra_386_1949.html`, and decisions crawled from `www.lawphil.net/judjuris/judjuris.html`.
+- M0 decisions cover **2025 and 2026**, which is wider than the runbook's "one full year". 2026 is partial, so the corpus card must record the end date.
+- Saved source pages are committed in full under `tests/fixtures/`, as public government works.
+- **Blocked:** this cloud environment's network policy refuses `lawphil.net` and `www.lawphil.net`. Add both under Allowed domains, then the fixture pages can be fetched.
+
+Done so far:
+- `scrape/cache.py`: robots first, at most 1 request per 5 s per host (a longer Crawl-delay wins), an add-only raw cache, one retry with backoff. Tested offline with a fake client.
+
+
 - [ ] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
 - [ ] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
 - [ ] The segmenter (with fallback), the citation regex and the graph builder.
