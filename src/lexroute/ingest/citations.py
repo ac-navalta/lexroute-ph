@@ -68,3 +68,27 @@ def unique(cites: Iterable[str]) -> list[str]:
 def civil_relevance(texts: Iterable[str]) -> int:
     """Count of Civil Code citations (every mention) across the given texts."""
     return sum(c.startswith("CC-") for t in texts for c in find_citations(t))
+
+
+def build_graph(statutes, metas):
+    """The citation graph (Build specs: Citation graph; P1.5).
+
+    article_to_decisions and decision_to_articles come from each decision's
+    `cites` (statute IDs that exist in the corpus); cross_refs from the statutes.
+    Lists keep first-seen order.
+    """
+    from lexroute.schemas import CitationGraph
+
+    known = {s.cite_id for s in statutes}
+    a2d: dict[str, list[str]] = {}
+    d2a: dict[str, list[str]] = {}
+    for m in metas:
+        arts = [c for c in m.cites if c in known]
+        if arts:
+            d2a[m.cite_id] = arts
+        for a in arts:
+            a2d.setdefault(a, [])
+            if m.cite_id not in a2d[a]:
+                a2d[a].append(m.cite_id)
+    xrefs = {s.cite_id: list(s.cross_refs) for s in statutes if s.cross_refs}
+    return CitationGraph(article_to_decisions=a2d, decision_to_articles=d2a, cross_refs=xrefs)

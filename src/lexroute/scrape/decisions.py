@@ -1,0 +1,128 @@
+"""Crawl LawPhil's jurisprudence pages for decisions in a date window (P1.3).
+
+judjuris.html -> juriYYYY/juriYYYY.html -> monYYYY/monYYYY.html -> one row per case.
+Only G.R. cases are kept, and only the main decision (the first link in the
+row); separate opinions are separate links and are skipped. Every decision
+fetched or failed gets a row in data/scrape_log_vN.csv. Re-running with the
+same version resumes: decisions already logged `ok` are skipped, and pages
+already in the cache are never fetched again.
+"""
+
+from __future__ import annotations
+
+import calendar
+import csv
+import datetime as dt
+import html
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+from lexroute import io
+from lexroute.ingest.segments import gr_numbers
+from lexroute.schemas import ScrapeLogRow, csv_columns
+from lexroute.scrape.cache import Fetcher
+
+INDEX_URL = "https://www.lawphil.net/judjuris/judjuris.html"
+ENCODING = "cp1252"
+_MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
+_ROW = re.compile(r"<tr[^>]*class=\"?xy\"?[^>]*>(.*?)</tr>", re.S | re.I)
+_FIRST_LINK = re.compile(
+    r"<a\s+href=\"([^\"]+)\"\s*>\s*(G\.\s*R\.\s*Nos?\.\s*[^<]+?)\s*</a>\s*<br\s*/?>\s*([^<]+)",
+    re.I,
+)
+
+
+@dataclass(frozen=True)
+class Listing:
+    gr_number: str  # primary, normalised: GR-123456
+    url: str
+    date: dt.date
+
+
+def _page(fetcher: Fetcher, url: str) -> str:
+    r = fetcher.fetch(url)
+    if not r.ok:
+        raise RuntimeError(f"index page {url}: {r.status} (HTTP {r.http_code})")
+    return Path(r.raw_path).read_bytes().decode(ENCODING)
+
+
+def _join(base: str, href: str) -> str:
+    return base.rsplit("/", 1)[0] + "/" + href
+
+
+def year_urls(index_html: str, start: dt.date, end: dt.date) -> list[str]:
+    years = range(start.year, end.year + 1)
+    found = dict(re.findall(r'href="(juri(\d{4})/juri\d{4}\.html)"', index_html))
+    by_year = {int(y): href for href, y in found.items()}
+    return [_join(INDEX_URL, by_year[y]) for y in years if y in by_year]
+
+
+def month_urls(year_url: str, year_html: str, start: dt.date, end: dt.date) -> list[str]:
+    out = []
+    for href, mon, year in re.findall(r'href="(([a-z]{3})(\d{4})/\2\3\.html)"', year_html):
+        first = dt.date(int(year), _MONTHS[mon], 1)
+        last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+        if last >= start and first <= end:
+            out.append((first, _join(year_url, href)))
+    return [u for _, u in sorted(out)]
+
+
+def listings(month_url: str, month_html: str, start: dt.date, end: dt.date) -> list[Listing]:
+    out = []
+    for row in _ROW.findall(month_html):
+        m = _FIRST_LINK.search(row)
+        if m is None:
+            continue  # not a G.R. case (A.M., A.C., ...) or no main decision link
+        href, label, date_text = m.groups()
+        try:
+            date = dt.datetime.strptime(
+                " ".join(html.unescape(date_text).split()), "%B %d, %Y"
+            ).date()
+        except ValueError:
+            continue
+        nums = gr_numbers(re.sub(r"G\.\s*R\.\s*Nos?\.\s*", "", label, flags=re.I))
+        if nums and start <= date <= end:
+            out.append(Listing(nums[0], _join(month_url, href), date))
+    return out
+
+
+def crawl(fetcher: Fetcher, start: dt.date, end: dt.date) -> Iterator[Listing]:
+    index = _page(fetcher, INDEX_URL)
+    for y in year_urls(index, start, end):
+        for m in month_urls(y, _page(fetcher, y), start, end):
+            yield from listings(m, _page(fetcher, m), start, end)
+
+
+def scrape_decisions(
+    fetcher: Fetcher, start: dt.date, end: dt.date, log_path: str | Path
+) -> list[ScrapeLogRow]:
+    """Fetch every listed decision in [start, end]; append one log row per decision."""
+    p = Path(log_path)
+    done = (
+        {r.url for r in io.read_csv(p, ScrapeLogRow) if r.status == "ok"} if p.exists() else set()
+    )
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            csv.writer(f, lineterminator="\n").writerow(csv_columns(ScrapeLogRow))
+    rows = []
+    for item in crawl(fetcher, start, end):
+        if item.url in done:
+            continue
+        r = fetcher.fetch(item.url)
+        row = ScrapeLogRow(
+            gr_number=item.gr_number,
+            url=item.url,
+            status=r.status,
+            http_code=r.http_code,
+            attempts=r.attempts,
+            fetched_at=r.fetched_at,
+            raw_path=r.raw_path,
+        )
+        with open(p, "a", encoding="utf-8", newline="") as f:
+            csv.writer(f, lineterminator="\n").writerow(io.csv_row(row, ScrapeLogRow))
+        rows.append(row)
+        done.add(item.url)
+    return rows

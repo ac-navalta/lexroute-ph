@@ -93,7 +93,22 @@ def test_top_level_help_lists_every_command(capsys):
         assert f"  {name} " in out, name
 
 
-@pytest.mark.parametrize("name", [c for c in SPEC_COMMANDS if c != "registry init"])
+BUILT = sorted(" ".join(c.path) for c in cli.COMMANDS if c.handler)
+UNBUILT = [c for c in SPEC_COMMANDS if c not in BUILT]
+
+
+def test_built_commands_listed():
+    assert BUILT == [
+        "ingest decisions",
+        "ingest links",
+        "ingest statutes",
+        "registry init",
+        "scrape decisions",
+        "scrape statutes",
+    ]
+
+
+@pytest.mark.parametrize("name", UNBUILT)
 def test_unbuilt_commands_say_not_implemented(name, capsys):
     code = cli.main(name.split() + _args_for(name))
     assert code == 1

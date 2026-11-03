@@ -109,16 +109,16 @@ class Fetcher:
         user_agent: str = USER_AGENT,
         min_interval: float = MIN_INTERVAL,
         backoff: float = BACKOFF,
-        clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         self.root = Path(cache_root)
         self.client = client or UrllibClient()
         self.user_agent = user_agent
         self.min_interval = min_interval
         self.backoff = backoff
-        self.clock = clock
-        self.sleep = sleep
+        self.clock = clock or time.monotonic
+        self.sleep = sleep or time.sleep
         self._robots: dict[str, RobotFileParser | None] = {}  # None = disallow all
         self._last: dict[str, float] = {}
         self.requests = 0

@@ -27,7 +27,9 @@ import html
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from lexroute.ingest.validity import apply_repeal, family_code_repeal
 from lexroute.schemas import StatuteUnit
 
 LAW = "CC"
@@ -222,4 +224,27 @@ def to_units(
                 source_sha256=source_sha256,
             )
         )
+    return units
+
+
+def ingest_statutes(sources) -> list[StatuteUnit]:
+    """Build the statute units from logged sources (data/sources.csv rows).
+
+    The Civil Code page gives the units; the Family Code page gives the
+    first-pass repeal flags (ingest.validity). Each source's latest row is used.
+    """
+
+    latest = {r.source_id: r for r in sources}
+    cc = latest.get("lawphil-ra386")
+    if cc is None:
+        raise ValueError("sources.csv has no Civil Code row (lawphil-ra386); run `scrape statutes`")
+    units = to_units(
+        Path(cc.raw_path).read_bytes(),
+        source_url=cc.url,
+        retrieved_at=cc.retrieved_at,
+        source_sha256=cc.sha256,
+    )
+    fc = latest.get("lawphil-eo209")
+    if fc is not None:
+        units = apply_repeal(units, family_code_repeal(Path(fc.raw_path).read_bytes()))
     return units

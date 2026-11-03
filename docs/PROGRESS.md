@@ -41,6 +41,14 @@ Done so far:
   - First-pass validity comes from the page's own notes. Only Art. 1146 has one (amended by PD 1755).
   - The page has **no** Family Code repeal notes, so that rule needs a cited source (open question).
 
+- Wired commands: `scrape statutes`, `scrape decisions`, `ingest statutes`, `ingest decisions`, `ingest links`. They are tested offline with a fixture client and `--dry-run`.
+
+**Incident (2026-11-03).** When the scrape commands were wired into the CLI, an older CLI test still expected every command except `registry init` to be unbuilt, so it ran `scrape decisions` for real.
+- With network access on, that test started a live crawl: about 26 requests, rate-limited to 5 s, covering the indexes, January 2025 and 21 decisions. It also ran `ingest statutes`.
+- It was stopped within minutes. Nothing was committed.
+- The files it wrote under `data/` were moved out of the repo, so `v0` is untouched for the real run.
+- **Fix:** `tests/conftest.py` now blocks every socket in tests unless the test is marked `network`, and runs each test in a temporary directory. `tests/unit/test_safety_net.py` proves both.
+
 Findings on decision pages (from the three fixtures):
 - **Header:** division, a G.R. line (bracketed or not; `No.` or `Nos. 262727-28`), the caption, then "D E C I S I O N" and the ponente. CSS classes vary between pages.
 - **Section headings vary:** "Antecedents", "Issues" and "Ruling of the Court"; "The Antecedents" through "The Ruling of the Court"; or bare Roman numerals "I", "II" with no cue words, which needs the fallback.
@@ -50,9 +58,12 @@ Findings on decision pages (from the three fixtures):
 
 
 
-- [ ] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
-- [ ] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
-- [ ] The segmenter (with fallback), the citation regex and the graph builder.
+- [x] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
+  `ingest/articles.py`, `ingest/validity.py`.
+- [x] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
+  `scrape/{cache,statutes,decisions}.py`; `tests/integration/test_scrape_ingest.py`.
+- [x] The segmenter (with fallback), the citation regex and the graph builder.
+  `ingest/{segments,citations}.py`.
 - [ ] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
 
 ## Session 4: questions (P2.1–P2.4, P2.6)

@@ -19,8 +19,10 @@ import html
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from lexroute.ingest.citations import civil_relevance, find_citations, unique
+from lexroute.io import sha256_file
 from lexroute.schemas import DecisionMeta, DecisionPassage
 
 ENCODING = "cp1252"
@@ -263,3 +265,47 @@ def parse_decision(
         source_sha256=source_sha256,
     )
     return ParsedDecision(meta, passages)
+
+
+@dataclass
+class IngestResult:
+    metas: list[DecisionMeta]
+    passages: list[DecisionPassage]
+    duplicates: list[str]  # URLs skipped because their G.R. number was already taken
+    errors: list[tuple[str, str]]  # (URL, reason) for pages that failed to parse
+
+    @property
+    def fallback_rate(self) -> float:
+        n = len(self.metas)
+        return sum(m.segmentation == "fallback" for m in self.metas) / n if n else 0.0
+
+
+def ingest_decisions(log_rows, passage_words: int = PASSAGE_WORDS) -> IngestResult:
+    """Parse every `ok` page in the scrape log, in log order.
+
+    Deduplicated by G.R. number: a page whose numbers overlap an earlier page's
+    is skipped (the first one in the log is kept).
+    """
+    res = IngestResult([], [], [], [])
+    taken: set[str] = set()
+    for row in log_rows:
+        if row.status != "ok" or not row.raw_path:
+            continue
+        try:
+            d = parse_decision(
+                Path(row.raw_path).read_bytes(),
+                source_url=row.url,
+                retrieved_at=row.fetched_at,
+                source_sha256=sha256_file(row.raw_path),
+                passage_words=passage_words,
+            )
+        except ValueError as e:
+            res.errors.append((row.url, str(e)))
+            continue
+        if taken & set(d.meta.all_gr_numbers):
+            res.duplicates.append(row.url)
+            continue
+        taken |= set(d.meta.all_gr_numbers)
+        res.metas.append(d.meta)
+        res.passages.extend(d.passages)
+    return res
