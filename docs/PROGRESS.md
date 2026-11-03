@@ -117,7 +117,7 @@ Live run on 2026-11-03, 17:56–18:23 UTC, authorized by the user for this sessi
 
 v0 is kept as it is. Archive: `corpus_v0_2026-11-03.tar.gz` (all of `data/`, 6.9 MB, SHA-256 `0379f3da85e11e1e974b3931842bdbe7c7c0171e53af3314c65857fe84a9c185`), on the team Drive: https://drive.google.com/drive/u/0/folders/1-JFeLGgLRNrMnFp2IR5esSu7WhDdwa-K
 
-### v0b build (2026-11-03): the M0 corpus to use
+### v0b build (2026-11-03): the M0 corpus
 
 The user chose the name `v0b` (CONVENTIONS.md keeps `v1` for full scale).
 
@@ -139,7 +139,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
   - 1 `failed`: `GR-278101` (Jul 2025), HTTP 404 in both runs, so a dead link on LawPhil.
 - **Not fetched:**
   - 3 rows listed without an HTML page (`nya`): `GR-261757` (2026-01-29), `GR-279413` (2026-01-14), and `GR-278353`. LawPhil lists `GR-278353` on the January 2026 page but dates it 2025-01-28.
-  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` did not accept. The user chose `GR-E-01837` as its `cite_id`; the code accepts it from commit `P1.4: keep the letter prefix…`, but v0b does not include this decision.
+  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` did not accept. The user chose `GR-E-01837` as its `cite_id`; the code accepts it from commit `45f3de2`. **Decision (user, 2026-11-03): v0b stays the M0 corpus without it; the full-scale v1 crawl picks it up.**
 - **Actual date window:** 2025-01-14 to 2026-08-26.
   - 2026 has only January, February, April and August on LawPhil.
   - June 2025 lists one decision.
@@ -195,7 +195,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | `data/decisions_v0b.jsonl` | 10,587,896 | `8fe784dbcef46954905533983895930af3545b44005775b0a3ca15954130f8d4` |
 | `data/graph_v0b.json` | 25,665 | `19c35eac0167df2456dcf9914258900055550e3feb1038dfce9253965a061806` |
 
-**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. It goes to the same Drive folder.
+**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
 
 **Open:**
 - Whether to drop or flag the 18% of fallback decisions for M0.
