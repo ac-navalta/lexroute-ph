@@ -140,3 +140,11 @@ def test_split_markers():
     assert _split_markers("Article 7. A. ARTICLE 8. B.") == [("7", "A."), ("8", "B.")]
     assert _split_markers("continued text") == [(None, "continued text")]
     assert _split_markers("tail. ARTICLE 9. new") == [(None, "tail."), ("9", "new")]
+
+
+def test_lawphil_watermarks_removed(units):
+    # The page hides "<cite>" watermarks inside Arts. 1039 and 2153.
+    assert units["CC-1039"].text.endswith("law of the nation of the decedent. (n)")
+    assert units["CC-2153"].text.endswith("insolvency of the owner or the officious manager. (n)")
+    for u in units.values():
+        assert not re.search(r"[Ѐ-ӿͰ-Ͽ⌀-⏿⍰-⍿]", u.text)

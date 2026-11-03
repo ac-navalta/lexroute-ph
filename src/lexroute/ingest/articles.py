@@ -35,6 +35,9 @@ ENCODING = "cp1252"  # the page declares windows-1252
 
 _P = re.compile(r"<p\b([^>]*)>(.*?)</p>", re.S | re.I)
 _TAG = re.compile(r"<[^>]+>")
+# LawPhil hides an obfuscated "lawphil" watermark in <cite> tags (e.g. "(awÞhi(");
+# it is not source text and is removed before parsing.
+WATERMARK = re.compile(r"<cite>.*?</cite>", re.S | re.I)
 _BR = re.compile(r"<br\s*/?>", re.I)
 _LEVEL = re.compile(r"^(BOOK|TITLE|CHAPTER|SECTION)\s+([0-9IVXLC]+)\.?$")
 _UNNUMBERED_TITLES = ("PRELIMINARY TITLE", "TRANSITIONAL PROVISIONS", "REPEALING CLAUSE")
@@ -54,7 +57,8 @@ def clean(text: str) -> str:
 
 
 def _text(fragment: str) -> str:
-    return clean(_TAG.sub(" ", fragment))
+    """Line breaks become spaces; inline tags (<b>, <i>) vanish without adding space."""
+    return clean(_TAG.sub("", _BR.sub(" ", fragment)))
 
 
 @dataclass
@@ -96,6 +100,7 @@ def _heading(block_html: str) -> tuple[str, str] | None:
 def parse_articles(raw: bytes | str) -> list[tuple[str, _Place, list[str]]]:
     """(article number, hierarchy, paragraphs) in page order."""
     page = raw.decode(ENCODING) if isinstance(raw, bytes) else raw
+    page = WATERMARK.sub("", page)
     place = _Place()
     drafts: list[_Draft] = []
     current: _Draft | None = None

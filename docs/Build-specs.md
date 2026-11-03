@@ -623,7 +623,7 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 
 1. **Main decisions only.** Separate opinions (concurring, dissenting) are separate pages and are not collected.
 2. **Body.** The body runs from the ponente line ("NAME, J.:") to the final "SO ORDERED". The footnotes after the `Footnotes` heading go into `footnotes`, and their markers are removed from the passage text.
-3. **Cues: headings.** A heading is a short line (at most 12 words, not ending in a full stop) that matches a cue:
+3. **Cues: headings.** A heading is a short centred line (at most 12 words, not ending in a full stop) that matches a cue. Centred only, because transcript lines such as "COURT:" are also short:
    - "antecedent", "facts", "factual", "the case", or "ruling/decision/proceedings of the" a lower court or agency (RTC, MTC, MeTC, MTCC, CA, Sandiganbayan, CSC, NLRC, …) → **facts**
    - "issue" → **issues**
    - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**
