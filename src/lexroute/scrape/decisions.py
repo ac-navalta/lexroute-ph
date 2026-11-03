@@ -2,7 +2,9 @@
 
 judjuris.html -> juriYYYY/juriYYYY.html -> monYYYY/monYYYY.html -> one row per case.
 Only G.R. cases are kept, and only the main decision (the first link in the
-row); separate opinions are separate links and are skipped. Every decision
+row); separate opinions are separate links and are skipped. A row whose main
+link is greyed out (`<a class=nya xref=...>`: listed, but no HTML page yet) is
+not fetched; it is reported as unavailable. Every decision
 fetched or failed gets a row in data/scrape_log_vN.csv. Re-running with the
 same version resumes: decisions already logged `ok` are skipped, and pages
 already in the cache are never fetched again.
@@ -20,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from lexroute import io
-from lexroute.ingest.segments import gr_numbers
+from lexroute.ingest.segments import gr_numbers, parse_long_date
 from lexroute.schemas import ScrapeLogRow, csv_columns
 from lexroute.scrape.cache import Fetcher
 
@@ -30,6 +32,12 @@ _MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
 _ROW = re.compile(r"<tr[^>]*class=\"?xy\"?[^>]*>(.*?)</tr>", re.S | re.I)
 _FIRST_LINK = re.compile(
     r"<a\s+href=\"([^\"]+)\"\s*>\s*(G\.\s*R\.\s*Nos?\.\s*[^<]+?)\s*</a>\s*<br\s*/?>\s*([^<]+)",
+    re.I,
+)
+# The same first cell when the decision has no HTML page yet.
+_NO_PAGE = re.compile(
+    r"<a\s+class=\"?nya\"?\s+xref=\"([^\"]+)\"\s*>\s*(G\.\s*R\.\s*Nos?\.\s*[^<]+?)\s*</a>"
+    r"\s*<br\s*/?>\s*([^<]+)",
     re.I,
 )
 
@@ -69,17 +77,17 @@ def month_urls(year_url: str, year_html: str, start: dt.date, end: dt.date) -> l
     return [u for _, u in sorted(out)]
 
 
-def listings(month_url: str, month_html: str, start: dt.date, end: dt.date) -> list[Listing]:
+def _rows(
+    rx: re.Pattern[str], month_url: str, month_html: str, start: dt.date, end: dt.date
+) -> list[Listing]:
     out = []
     for row in _ROW.findall(month_html):
-        m = _FIRST_LINK.search(row)
+        m = rx.search(row)
         if m is None:
             continue  # not a G.R. case (A.M., A.C., ...) or no main decision link
         href, label, date_text = m.groups()
         try:
-            date = dt.datetime.strptime(
-                " ".join(html.unescape(date_text).split()), "%B %d, %Y"
-            ).date()
+            date = parse_long_date(html.unescape(date_text))
         except ValueError:
             continue
         nums = gr_numbers(re.sub(r"G\.\s*R\.\s*Nos?\.\s*", "", label, flags=re.I))
@@ -88,15 +96,35 @@ def listings(month_url: str, month_html: str, start: dt.date, end: dt.date) -> l
     return out
 
 
-def crawl(fetcher: Fetcher, start: dt.date, end: dt.date) -> Iterator[Listing]:
+def listings(month_url: str, month_html: str, start: dt.date, end: dt.date) -> list[Listing]:
+    """G.R. main decisions with an HTML page, dated in [start, end]."""
+    return _rows(_FIRST_LINK, month_url, month_html, start, end)
+
+
+def unavailable(month_url: str, month_html: str, start: dt.date, end: dt.date) -> list[Listing]:
+    """G.R. decisions listed in [start, end] whose HTML page is not up yet (not fetched)."""
+    return _rows(_NO_PAGE, month_url, month_html, start, end)
+
+
+def crawl(
+    fetcher: Fetcher, start: dt.date, end: dt.date, no_page: list[Listing] | None = None
+) -> Iterator[Listing]:
+    """Yield every fetchable listing; rows without an HTML page go into `no_page`."""
     index = _page(fetcher, INDEX_URL)
     for y in year_urls(index, start, end):
         for m in month_urls(y, _page(fetcher, y), start, end):
-            yield from listings(m, _page(fetcher, m), start, end)
+            page = _page(fetcher, m)
+            if no_page is not None:
+                no_page.extend(unavailable(m, page, start, end))
+            yield from listings(m, page, start, end)
 
 
 def scrape_decisions(
-    fetcher: Fetcher, start: dt.date, end: dt.date, log_path: str | Path
+    fetcher: Fetcher,
+    start: dt.date,
+    end: dt.date,
+    log_path: str | Path,
+    no_page: list[Listing] | None = None,
 ) -> list[ScrapeLogRow]:
     """Fetch every listed decision in [start, end]; append one log row per decision."""
     p = Path(log_path)
@@ -108,7 +136,7 @@ def scrape_decisions(
         with open(p, "w", encoding="utf-8", newline="") as f:
             csv.writer(f, lineterminator="\n").writerow(csv_columns(ScrapeLogRow))
     rows = []
-    for item in crawl(fetcher, start, end):
+    for item in crawl(fetcher, start, end, no_page):
         if item.url in done:
             continue
         r = fetcher.fetch(item.url)

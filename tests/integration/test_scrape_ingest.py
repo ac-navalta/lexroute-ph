@@ -23,6 +23,7 @@ from lexroute.scrape.decisions import (
     listings,
     month_urls,
     scrape_decisions,
+    unavailable,
     year_urls,
 )
 from lexroute.scrape.statutes import read_sources, scrape_statutes
@@ -307,3 +308,55 @@ def test_ingest_decisions_refuses_existing_outputs(offline, capsys):
     Path("data/scrape_log_v0.csv").write_text(",".join(ScrapeLogRow.model_fields) + "\n")
     assert cli.main(["ingest", "decisions", "--version", "v0"]) == 1
     assert "already exists" in capsys.readouterr().err
+
+
+# Month-page quirks found in the v0 crawl (saved pages, 2026-11-03) -------------
+
+WIDE = (dt.date(2025, 1, 1), dt.date(2026, 12, 31))
+
+
+@pytest.mark.parametrize(
+    "month, n, typo_rows",
+    [
+        # "April 2,2025": no space after the comma
+        (("juri2025", "apr2025", "apr2025.html"), 51, {"GR-262376": "2025-04-02"}),
+        # "August 6 , 2025" and "August 4 , 2025": a space before the comma
+        (
+            ("juri2025", "aug2025", "aug2025.html"),
+            20,
+            {"GR-241587": "2025-08-06", "GR-243317": "2025-08-04"},
+        ),
+    ],
+)
+def test_listing_tolerates_date_typos(month, n, typo_rows):
+    url = "https://www.lawphil.net/judjuris/" + "/".join(month)
+    found = {x.gr_number: str(x.date) for x in listings(url, _read(*month), *WIDE)}
+    assert len(found) == n
+    assert {k: found.get(k) for k in typo_rows} == typo_rows
+
+
+def test_rows_without_an_html_page_are_reported_not_fetched():
+    month = ("juri2026", "jan2026", "jan2026.html")
+    url = "https://www.lawphil.net/judjuris/" + "/".join(month)
+    page = _read(*month)
+    listed = {x.gr_number for x in listings(url, page, *WIDE)}
+    missing = unavailable(url, page, *WIDE)
+    assert [x.gr_number for x in missing] == ["GR-261757", "GR-278353", "GR-279413"]
+    assert not listed & {x.gr_number for x in missing}
+    assert missing[0].url.endswith("/jan2026/gr_261757_2026.html")
+    assert str(missing[0].date) == "2026-01-29"
+
+
+def test_crawl_collects_rows_without_a_page(tmp_path):
+    jan = (dt.date(2026, 1, 1), dt.date(2026, 1, 31))
+    no_page = []
+    got = list(crawl(fetcher(tmp_path), *jan, no_page))
+    assert len(got) == 3 and [x.gr_number for x in no_page] == ["GR-261757", "GR-279413"]
+
+
+def test_cli_reports_rows_without_a_page(offline, capsys):
+    args = ["--from", "2026-01-01", "--to", "2026-01-31", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 0
+    out = capsys.readouterr().out
+    assert "3 decisions logged" in out and "2 listed without an HTML page" in out
+    assert "GR-261757 2026-01-29" in out and "GR-279413 2026-01-14" in out

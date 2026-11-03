@@ -7,6 +7,11 @@ Page structure (checked on three saved decisions, 2026-11-03):
   2025 ]", "[ G.R. Nos. 262727-28, ... ]", sometimes without brackets), the
   caption, the spaced title "D E C I S I O N" (or "R E S O L U T I O N"), then
   the ponente ("GAERLAN, J.:").
+* Header variants seen in the v0 crawl (2026-11-03): a plain title ("DECISION",
+  "RESOLUTION"), a title with a note ("D E C I S I O N (BASED ON COMPROMISE
+  AGREEMENT)"), no title, the title after the ponente, "(Formerly UDK No. 17094)"
+  inside the G.R. line, a "SPECIAL THIRD DIVISION", "ACTING C.J." ponentes, and
+  dates typed as "April 2,2025" or "August 6 , 2025".
 * Body paragraphs until the last "SO ORDERED", then the concurrence line, then
   a "Footnotes" heading and the footnotes. Footnote markers are `<nt>N</nt>`.
 * Section headings are centred blocks (class "cb", "c" or "c i").
@@ -37,15 +42,25 @@ _TAG = re.compile(r"<[^>]+>")
 # it is not source text and is removed before parsing.
 WATERMARK = re.compile(r"<cite>.*?</cite>", re.S | re.I)
 _BR = re.compile(r"<br\s*/?>", re.I)
+_MONTH = (
+    r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+)
+# LawPhil sometimes types "April 2,2025" or "August 6 , 2025".
+_LONG_DATE = re.compile(rf"(?P<month>{_MONTH})\s+(?P<day>\d{{1,2}})\s*,\s*(?P<year>\d{{4}})", re.I)
 _GR_LINE = re.compile(
-    r"G\.\s*R\.\s*Nos?\.\s*(?P<nums>[\d\s,&\-–and]+?)\s*,\s*"
-    r"(?P<date>(?:January|February|March|April|May|June|July|August|September|October|"
-    r"November|December)\s+\d{1,2},\s+\d{4})",
+    r"G\.\s*R\.\s*Nos?\.\s*(?P<nums>[\d\s,&\-–and]+?)\s*"
+    r"(?:[(\[]\s*formerly\b[^)\]]*[)\]]\s*)?,\s*"  # "(Formerly UDK No. 17094)"
+    rf"(?P<date>{_MONTH}\s+\d{{1,2}}\s*,\s*\d{{4}})",
     re.I,
 )
-_DIVISION = re.compile(r"^(EN BANC|FIRST DIVISION|SECOND DIVISION|THIRD DIVISION)$", re.I)
-_SPACED_TITLE = re.compile(r"^[A-Z](?: [A-Z])+$")
-_PONENTE = re.compile(r"^(?P<name>.+?,\s*(?:S\.?A\.?J|C\.\s*J|J)\.|PER CURIAM)\s*:?\s*$", re.I)
+# A special division is recorded as the division it is drawn from.
+_DIVISION = re.compile(r"^(?:EN BANC|(?:SPECIAL )?(FIRST|SECOND|THIRD) DIVISION)$", re.I)
+# The title is spaced ("D E C I S I O N") on most pages and plain ("DECISION",
+# "RESOLUTION") on a second page layout.
+_TITLE = re.compile(r"^(?:[A-Z](?: [A-Z])+|DECISION|RESOLUTION)(?:\s*\([^)]*\))?$")
+_PONENTE = re.compile(
+    r"^(?P<name>.+?,\s*(?:S\.?A\.?J|(?:ACTING\s+)?C\.\s*J|J)\.|PER CURIAM)\s*:?\s*$", re.I
+)
 _SO_ORDERED = re.compile(r"^(?:IT IS )?SO ORDERED\b", re.I)
 _DISPOSITION = re.compile(r"^(?:WHEREFORE|ACCORDINGLY)\b", re.I)
 
@@ -62,6 +77,15 @@ _LOWER = re.compile(
 )
 _FACTS = re.compile(r"antecedent|\bfacts?\b|factual|^(?:the )?case$", re.I)
 _ISSUES = re.compile(r"\bissues?\b", re.I)
+
+
+def parse_long_date(text: str) -> dt.date:
+    """'January 27, 2025' -> date; also accepts 'April 2,2025' and 'August 6 , 2025'."""
+    m = _LONG_DATE.fullmatch(" ".join(text.split()))
+    if m is None:
+        raise ValueError(f"not a date: {text!r}")
+    month = m.group("month").capitalize()
+    return dt.datetime.strptime(f"{month} {m.group('day')} {m.group('year')}", "%B %d %Y").date()
 
 
 def clean(text: str) -> str:
@@ -153,23 +177,24 @@ def parse_decision(
         raise ValueError(f"{source_url}: no G.R. line found")
     gm = _GR_LINE.search(blocks[gr_i].text)
     numbers = gr_numbers(gm.group("nums"))
-    date = dt.datetime.strptime(" ".join(gm.group("date").split()), "%B %d, %Y").date()
-    division_b = next((b for b in blocks[:gr_i] if _DIVISION.match(b.text)), None)
-    if division_b is None:
+    date = parse_long_date(gm.group("date"))
+    division_m = next(
+        (m for b in blocks[:gr_i] if (m := _DIVISION.match(b.text)) is not None), None
+    )
+    if division_m is None:
         raise ValueError(f"{source_url}: no division line before the G.R. line")
-    division = division_b.text.lower().replace(" division", "").replace("en banc", "en_banc")
-    title_i = next(
-        (i for i in range(gr_i + 1, len(blocks)) if _SPACED_TITLE.match(blocks[i].text)), None
-    )
-    if title_i is None:
-        raise ValueError(f"{source_url}: no 'D E C I S I O N' line")
-    caption = " ".join(b.text for b in blocks[gr_i + 1 : title_i])
-    pon_i = next(
-        (i for i in range(title_i + 1, len(blocks)) if _PONENTE.match(blocks[i].text)), None
-    )
+    division = division_m.group(1).lower() if division_m.group(1) else "en_banc"
+    pon_i = next((i for i in range(gr_i + 1, len(blocks)) if _PONENTE.match(blocks[i].text)), None)
     if pon_i is None:
         raise ValueError(f"{source_url}: no ponente line")
     ponente = _PONENTE.match(blocks[pon_i].text).group("name")
+    # The title usually sits between the caption and the ponente; some pages put it
+    # just after the ponente, and some have none. It is never part of the caption.
+    title_i = next((i for i in range(gr_i + 1, pon_i) if _TITLE.match(blocks[i].text)), pon_i)
+    caption = " ".join(b.text for b in blocks[gr_i + 1 : title_i])
+    body_start = pon_i + 1
+    if body_start < len(blocks) and _TITLE.match(blocks[body_start].text):
+        body_start += 1
 
     # Footnotes ------------------------------------------------------------
     fn_i = next(
@@ -190,7 +215,7 @@ def parse_decision(
     end = max(
         (i for i in range(pon_i + 1, fn_i) if _SO_ORDERED.match(blocks[i].text)), default=fn_i - 1
     )
-    body = blocks[pon_i + 1 : end + 1]
+    body = blocks[body_start : end + 1]
 
     labelled: list[tuple[str, _Block]] = []
     current = "other"
