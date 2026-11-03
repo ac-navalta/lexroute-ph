@@ -1,0 +1,5 @@
+# C3 always R2.
+condition: C3
+router:
+  type: fixed
+  fixed_route: R2

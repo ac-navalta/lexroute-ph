@@ -1,0 +1,5 @@
+# C7 proposed: learned router on complexity and language. model_path and tau are set at P5.5 / P5.4.
+condition: C7
+router:
+  type: learned
+  features: [complexity, language]

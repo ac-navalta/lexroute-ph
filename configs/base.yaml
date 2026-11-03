@@ -1,0 +1,54 @@
+# Shared defaults for every condition (Build specs: Configs and defaults).
+# Condition files (c0.yaml ... c8.yaml) override only what differs.
+# Note: YAML reads `off` as false and `on` as true; `reranker: off` and `hyde: off` mean disabled.
+
+condition: null                 # C0 ... C8; each condition file sets it; a run refuses null
+corpus_version: v1
+questions_version: v1
+seed: 2026                      # frozen at P0.2
+
+index:
+  bm25: index/bm25_v1
+  dense: index/dense_v1
+  embedder: BAAI/bge-m3         # default; P4.1
+
+retrieval:
+  mode: hybrid                  # hybrid | dense_only | off
+  per_list_k: 20                # default; candidates kept from each ranked list
+  rrf_k: 60                     # fixed (Cormack et al., 2009)
+  reranker: off                 # default; P4.2
+
+budget:
+  articles: 5                   # default; P4.2
+  passages: 3                   # default; P4.2
+
+r2:
+  hyde: off                     # default; P4.2
+r3:
+  max_subqueries: 3             # frozen
+  link_hops: 1                  # frozen
+  decisions_per_article: 2      # default; P4.2
+  max_iterations: 1             # default 1, at most 3; P4.2
+
+abstain:
+  threshold: null               # provisional in M0; tuned at P4.5
+
+router:
+  type: none                    # none | fixed | rules | learned
+  fixed_route: null             # R1 | R2 | R3 when type = fixed
+  features: [complexity, language]
+  model_path: null
+  tau: null                     # P5.4
+
+generator:
+  backend: vllm                 # vllm | api | stub
+  model: null                   # pinned at P4.3
+  revision: null                # weights hash or dated API version
+  temperature: 0
+  max_output_tokens: 700
+
+prompts:
+  answer: prompts/answer_v1.txt
+  rewrite: prompts/rewrite_v1.txt
+  hyde: prompts/hyde_v1.txt
+  decompose: prompts/decompose_v1.txt

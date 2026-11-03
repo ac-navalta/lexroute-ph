@@ -1,0 +1,5 @@
+# C6 complexity-only learned router. model_path and tau are set at P5.5 / P5.4.
+condition: C6
+router:
+  type: learned
+  features: [complexity]

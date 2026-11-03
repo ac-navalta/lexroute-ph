@@ -1,0 +1,6 @@
+# C0 closed-book: no retrieval; the answer prompt uses the model's own knowledge.
+condition: C0
+retrieval:
+  mode: off
+prompts:
+  answer: prompts/answer_closed_v1.txt
