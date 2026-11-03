@@ -416,3 +416,18 @@ def test_listing_keeps_a_letter_prefixed_gr_number():
     assert len(found) == 10  # "November 3,2025" typo rows included
     e = found["GR-E-01837"]
     assert str(e.date) == "2025-11-03" and e.url.endswith("/nov2025/gr_01837_2025.html")
+
+
+def test_crawl_skips_a_failed_year_page_and_goes_on(tmp_path):
+    class No2025(FixtureClient):
+        def get(self, url, headers):
+            if url.endswith("/juri2025/juri2025.html"):
+                return Response(503, b"", {})
+            return super().get(url, headers)
+
+    notes = CrawlNotes()
+    got = list(
+        crawl(fetcher(tmp_path, No2025()), dt.date(2025, 12, 1), dt.date(2026, 1, 31), notes)
+    )
+    assert {x.url.rsplit("/", 2)[1] for x in got} == {"jan2026"}  # 2026 still crawled
+    assert [w.split("/")[-1] for w in notes.failed_pages] == ["juri2025.html: failed (HTTP 503)"]
