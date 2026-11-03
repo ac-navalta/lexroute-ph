@@ -1,0 +1,798 @@
+# Build specs
+
+## How to use these specs
+
+The Runbook says *what to do next*. This tab says *exactly what to build*: file shapes, field names, settings, prompts and commands. Whoever writes the code, a group member or Claude Code, should be able to build each piece from here without guessing.
+
+**How to read the values**
+
+- **default:** a starting value. Change it only in the pilot step named beside it (usually P4), and record the change in the pilot report.
+- **frozen:** locked at a gate. Changing it reopens that gate.
+- **proposed:** our best guess; confirm it in M0.
+
+**Rules for anyone writing code**
+
+1. Every file, field and command name in this tab is the contract. If code needs a different name, change this tab first, then the code.
+2. Every spec names the runbook step it serves, e.g. *(P2.4)*. Put the step ID in the commit message.
+3. Nothing here contains real data. Example values (article numbers, G.R. numbers, scores) only show the shape.
+
+## Repository layout and conventions
+
+One Python package, `lexroute`, with one command-line entry point, `lexroute`. Notebooks only install the package and call commands; all logic lives in `src/`. *(P0.1, P0.2)*
+
+```
+lexroute-ph/
+  pyproject.toml          package metadata, dependencies, the `lexroute` command
+  uv.lock                 pinned dependencies
+  README.md               setup steps and the everyday commands
+  CONVENTIONS.md          IDs, versions, code-switch counting rules (P0.2)
+  ETHICS.md               sources, rate limits, disclaimer text (P0.5)
+  .env.example            names of the environment variables (no values)
+  docs/                   this doc, exported as Markdown
+  configs/
+    base.yaml             shared defaults (see Configs and defaults)
+    c0.yaml … c8.yaml     one per condition; only what differs from base
+    frozen_v1.yaml        written at P4.6
+  prompts/                one versioned text file per prompt (see Prompt templates)
+  src/lexroute/
+    cli.py                the `lexroute` command and its subcommands
+    config.py             load and validate YAML configs
+    schemas.py            one record type per file shape in this tab
+    io.py                 JSONL read/write, SHA-256 hashing, data-card helpers
+    registry.py           run IDs and registry rows
+    scrape/               statutes.py  decisions.py  cache.py
+    ingest/               articles.py  segments.py  citations.py  validity.py
+    index/                bm25.py  dense.py  graph.py
+    features.py           language, code-switch ratio, complexity, probe
+    router.py             rule router, silver labels, training, threshold
+    routes/               r1.py  r2.py  r3.py
+    assemble.py           fuse, deduplicate, budget, abstain
+    llm/                  base.py  vllm_backend.py  api_backend.py  stub.py
+    generate.py           prompt contract, checkpointing, logging
+    questions/            plan.py  stage_a.py  stage_b.py  checks.py
+                          overlap.py  codeswitch.py  split.py  sheet.py
+    eval/                 retrieval.py  citations.py  answers.py
+                          judge.py  stats.py  cost.py
+  notebooks/              colab_template, colab_index, colab_generate, colab_run
+  tests/
+    unit/  integration/
+    fixtures/             corpus_small.jsonl, questions_small.jsonl, golden/
+  data/                   git-ignored; mirrored to Google Drive
+  runs/                   git-ignored except registry.csv
+```
+
+**Tooling**
+
+| Need | Choice |
+| --- | --- |
+| Python | 3.11 or newer |
+| Environment and lockfile | uv (`uv.lock` committed) |
+| Lint and format | ruff |
+| Tests | pytest + pytest-cov; tests needing a GPU or the network are marked `gpu` or `network` and skipped in CI |
+| CI | GitHub Actions on every push: `ruff check`, then pytest without the `gpu` and `network` markers |
+| Configs | YAML, validated on load; a bad key stops the run |
+| Command line | one `lexroute` command with subcommands (see Commands by step) |
+
+**Conventions**
+
+- **Every LLM call goes through `llm/`.** One interface, three backends: vLLM, API, and a stub that returns fixed text for tests.
+- **No secrets in git.** API keys come from environment variables named in `.env.example`.
+- **Versions are never overwritten.** Every command that writes data takes a `--version` and refuses to write over an existing one.
+- **Runs register first.** Every run command adds its registry row before it starts, then updates the status when it ends.
+- **Raw is read-only.** Nothing writes into `data/raw/` except the scrapers, and they only add files.
+- **Commit messages start with the step ID**, e.g. `P1.2: parse article headings`.
+
+## Corpus schemas
+
+Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named here. *(P1.2–P1.6)*
+
+**Statute unit**: `data/statutes_vN.jsonl`, one line per article (or article part)
+
+| Field | Type | Example | Notes |
+| --- | --- | --- | --- |
+| `unit_id` | string | `CC-1673`, `CC-1673#p2` | `#pN` only when a long article is split |
+| `cite_id` | string | `CC-1673` | What answers cite; parts share their article's `cite_id` |
+| `type` | string | `statute` |  |
+| `law` | string | `CC`, `RA9653`, `ROC70` | Short code of the source law |
+| `article` | string | `1673` | A string, so suffixes like `1673-A` work |
+| `part` | int or null | `2` | Paragraph number when split |
+| `book`, `title`, `chapter`, `section` | string or null | `IV`, `VII`, `II`, null | Position in the law's hierarchy |
+| `heading` | string or null |  | The article's caption, if any |
+| `text` | string |  | The exact source text, cleaned (see P1.2); never paraphrased |
+| `cross_refs` | list of `cite_id` | `["CC-1670", "CC-1687"]` | Found by regex |
+| `validity` | string | `in_force` | `in_force`, `amended`, `repealed` or `unverified` |
+| `validity_note` | string or null | `Repealed by the Family Code` | The reason, with the repealing law |
+| `source_url`, `retrieved_at`, `source_sha256` | strings |  | Provenance |
+
+**Decision metadata**: `data/decisions_meta_vN.jsonl`, one line per decision
+
+| Field | Type | Example | Notes |
+| --- | --- | --- | --- |
+| `cite_id` | string | `GR-123456` | The primary G.R. number, normalized |
+| `all_gr_numbers` | list | `["GR-123456", "GR-123789"]` | Consolidated cases |
+| `date` | ISO date | `2025-03-14` | Promulgation date |
+| `division` | string | `en_banc` | `en_banc`, `first`, `second`, `third` |
+| `ponente`, `caption` | strings |  | As printed |
+| `criminal_caption` | bool | `false` | True when the caption reads "People of the Philippines v." |
+| `civil_relevance` | int | `4` | Count of Civil Code citations in text and footnotes |
+| `cites` | list of `cite_id` | `["CC-1673"]` | Every statute the decision cites |
+| `segmentation` | string | `cues` | `cues` or `fallback` |
+| `footnotes` | list of strings |  | Kept apart from passage text; used for citation links |
+| `source_url`, `retrieved_at`, `source_sha256` | strings |  | Provenance |
+
+**Decision passage**: `data/decisions_vN.jsonl`, one line per passage
+
+| Field | Type | Example | Notes |
+| --- | --- | --- | --- |
+| `unit_id` | string | `GR-123456:ruling:3` | decision : segment : part |
+| `cite_id` | string | `GR-123456` | What answers cite |
+| `type` | string | `decision` |  |
+| `segment` | string | `ruling` | `facts`, `issues`, `ruling` or `other` |
+| `part` | int | `3` | Order within the segment |
+| `text` | string |  | The exact passage text |
+| `cites` | list of `cite_id` |  | Statutes cited in this passage or its footnotes |
+
+**Citation graph**: `data/graph_vN.json`
+
+```
+{
+  "article_to_decisions": { "CC-1673": ["GR-123456", "GR-130001"] },
+  "decision_to_articles": { "GR-123456": ["CC-1673", "ROC70-2"] },
+  "cross_refs":           { "CC-1670": ["CC-1682", "CC-1687"] }
+}
+```
+
+**Provenance logs**
+
+| File | Columns |
+| --- | --- |
+| `data/sources.csv` | source\_id, law, url, retrieved\_at, raw\_path, sha256 |
+| `data/scrape_log_vN.csv` | gr\_number, url, status (`ok`, `failed`, `skipped_robots`), http\_code, attempts, fetched\_at, raw\_path |
+
+**Cleaning rules** (P1.2, P1.4)
+
+- Normalize Unicode (NFC) and whitespace.
+- Rejoin words split by end-of-line hyphens.
+- Drop page headers, footers and page numbers.
+- Move decision footnotes into `footnotes`.
+- Never reword, summarize or "fix" legal text. Log suspected OCR errors in the data card instead.
+
+## Question and run schemas
+
+**Seed record**: `data/questions_vN.jsonl` (and the split files), one line per seed. Each seed holds both language versions. *(P2)*
+
+| Field | Type | Values or example | Filled at |
+| --- | --- | --- | --- |
+| `seed_id` | string | `S0142` | P2.1 |
+| `split` | string | `train`, `dev`, `test`, or `m0` | P2.5 |
+| `out_of_scope` | bool | `false` | P2.1 |
+| `spec.level` | string | `L1`, `L2`, `L3` | P2.1; may change at P2.4 |
+| `spec.source_units` | list of `cite_id` | `["CC-1670", "CC-1687"]` | P2.1 |
+| `spec.primary_article` | `cite_id` or null | `CC-1670` | P2.1; drives the split |
+| `spec.persona`, `spec.question_type`, `spec.book` | strings | `tenant`, `permission`, `IV` | P2.1 |
+| `spec.fil_band_target` | string | `low`, `mid`, `high` | P2.1 |
+| `stage_a.situation`, `stage_a.legal_issue` | strings |  | P2.2 |
+| `stage_a.answer_points` | list of strings | 2–4 points | P2.2 |
+| `stage_a.banned_terms` | list of strings | `["lessee", "implied new lease"]` | P2.2 |
+| `questions.EN.question_id`, `questions.EN.text` | strings | `S0142-EN` | P2.3 |
+| `questions.FIL.question_id`, `questions.FIL.text` | strings | `S0142-FIL` | P2.3; may be edited at P2.6 |
+| `questions.FIL.cs_ratio`, `questions.FIL.cs_band` | float, string | `0.07`, `low` | P2.4 |
+| `checks.*` | see below |  | P2.4 |
+| `review.naturalness` | string | `pass`, `fix`, `reject` | P2.6 |
+| `review.equivalent` | bool |  | P2.6 |
+| `review.edited`, `review.reviewer`, `review.notes` |  |  | P2.6 |
+| `gold.statutes` | list of `cite_id` |  | P2.1; validated at P2.8 on test |
+| `gold.decisions` | list of `cite_id` |  | P7.2 (test only) |
+| `reference.answer`, `reference.rubric_points`, `reference.signed_off` |  |  | P2.9 (test only) |
+| `provenance` | object | model names, prompt versions, timestamps | every step |
+| `history` | list | `{at, step, change}` | every change |
+
+The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`).
+
+**Run log line**: `runs/<run_id>.jsonl`, one line per question per run *(P3.6, M0.1, P5.1, P6.3)*
+
+| Field | Example | Notes |
+| --- | --- | --- |
+| `run_id`, `condition`, `split` | `C7_test_20261215_a1b2c3d`, `C7`, `test` |  |
+| `question_id`, `seed_id`, `lang` | `S0142-FIL`, `S0142`, `FIL` |  |
+| `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 |
+| `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite`, `hyde`, `sub1`…) |
+| `context_units` | list of `unit_id` | What the generator saw, in order |
+| `abstained` | `false` |  |
+| `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
+| `llm_calls` | list of `{purpose, model, prompt_version, tokens_in, tokens_out, latency_ms}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer` |
+| `retrieval_ops`, `router_ms`, `total_ms` | integers |  |
+| `hardware` | `NVIDIA RTX PRO 6000` or an API model ID | Read at run start |
+| `error` | null | Filled if the question failed; failed lines are retried, never dropped |
+
+**Registry row**: `runs/registry.csv` *(P0.3)*
+
+Columns: run\_id, condition, split, step, code\_tag, config\_path, config\_sha256, corpus\_version, questions\_version, index\_version, generator, generator\_version, judge, judge\_version, hardware, started, finished, status (`planned`, `running`, `done`, `failed`), n\_questions, notes.
+
+**Score files**: `scores/`, one row per run per question *(P7)*
+
+| File | Columns |
+| --- | --- |
+| `retrieval_vN.csv` | run\_id, question\_id, condition, lang, cs\_band, level, recall\_at\_5, recall\_at\_10, ndcg\_at\_10, mrr |
+| `citations_vN.csv` | run\_id, question\_id, n\_cited, n\_exist, n\_in\_force, n\_in\_context, n\_supported, precision, recall |
+| `answers_vN.csv` | run\_id, question\_id, points\_covered, points\_total, legally\_wrong, correct\_judge, correct\_human (blank unless sampled), faithfulness, relevance |
+| `language_vN.csv` | run\_id, question\_id, answer\_lang, expected\_lang, match |
+| `cost_vN.csv` | run\_id, question\_id, tokens\_in, tokens\_out, llm\_calls, retrieval\_ops, router\_ms, total\_ms, gpu\_seconds, pesos |
+
+## The question sheet
+
+P2 happens in one shared Google Sheet. Commands fill most columns; people fill the review columns with dropdowns. The JSONL files stay the source of truth: the sheet is just where people work. *(P2.1–P2.9, P7)*
+
+**Tabs**
+
+| Tab | Who works in it | When |
+| --- | --- | --- |
+| `questions` | Commands; everyone reads | P2.1–P2.5 |
+| `review` | The three group members, each in their own filter view | P2.6 |
+| `legal_test` | The law students and the lawyer (test rows only) | P2.8–P2.9 |
+| `pooling` | The law students | P7.2 |
+| `grading` | The law students, blind to condition | P7.5 |
+
+**Columns of `questions` and `review`**
+
+| Group | Columns | Filled by |
+| --- | --- | --- |
+| Spec | seed\_id, level, source\_units, primary\_article, persona, question\_type, book, fil\_band\_target, out\_of\_scope | `lexroute questions plan` |
+| Stage A | situation, legal\_issue, answer\_points, banned\_terms | `lexroute questions stage-a` |
+| Stage B | en\_text, fil\_text, fil\_generated (hidden copy) | `lexroute questions stage-b` |
+| Checks | banned\_terms\_ok, necessity, answerable, near\_duplicate\_of, language\_ok, cs\_ratio, cs\_band, band\_match, overlap\_en, overlap\_fil, overlap\_top10, status | `lexroute questions check` |
+| Split | split | `lexroute questions split` |
+| Review | naturalness (dropdown: pass / fix / reject), equivalent (dropdown: yes / no), reviewer, notes | People |
+
+**Colour rules**
+
+- A failing check cell turns red.
+- `overlap_top10` turns yellow, meaning "look at this one".
+- `status` = PASS turns green.
+
+**Sync rules**
+
+1. `lexroute sheet push` writes the JSONL into the sheet; `lexroute sheet pull` reads the sheet back into the JSONL.
+2. Commands write only their own columns. They never touch the review columns.
+3. People edit only the review columns and `fil_text`. On pull, a `fil_text` that differs from `fil_generated` sets `review.edited`, and the row's checks are rerun.
+4. After P2.5, the test rows' generation columns are protected (a Sheets protected range). After P2.7, the whole test set is read-only.
+
+**Columns of `legal_test`** (P2.8–P2.9)
+
+- seed\_id; en\_text; fil\_text
+- the gold articles' text, pasted in full beside them
+- the annotator's add/remove note
+- adjudication (lawyer)
+- draft answer; rubric points
+- sign-off (checkbox)
+
+**Columns of `pooling`** (P7.2)
+
+question\_id, question text, unit\_id, unit text, relevant (yes / no), annotator, notes. Each row is one pooled unit for one question.
+
+**Columns of `grading`** (P7.5)
+
+- answer\_id: a random ID. The answer-to-condition key stays in a file only the pipeline lead opens.
+- question text, answer text, reference answer
+- one column per rubric point: covered / partial / missing
+- legally\_wrong (yes / no), grader, notes
+
+## Configs and defaults
+
+One shared `configs/base.yaml`, plus one small file per condition that changes only what differs. A config is validated on load, and its SHA-256 goes into the registry row. *(P3.8, P4.6, P5.5)*
+
+**`configs/base.yaml`**
+
+```
+corpus_version: v1
+questions_version: v1
+seed: 2026                      # frozen at P0.2
+
+index:
+  bm25: index/bm25_v1
+  dense: index/dense_v1
+  embedder: BAAI/bge-m3         # default; P4.1
+
+retrieval:
+  mode: hybrid                  # hybrid | dense_only | off
+  per_list_k: 20                # default; candidates kept from each ranked list
+  rrf_k: 60                     # fixed (Cormack et al., 2009)
+  reranker: off                 # default; P4.2
+
+budget:
+  articles: 5                   # default; P4.2
+  passages: 3                   # default; P4.2
+
+r2:
+  hyde: off                     # default; P4.2
+r3:
+  max_subqueries: 3             # frozen
+  link_hops: 1                  # frozen
+  decisions_per_article: 2      # default; P4.2
+  max_iterations: 1             # default 1, at most 3; P4.2
+
+abstain:
+  threshold: null               # provisional in M0; tuned at P4.5
+
+router:
+  type: none                    # none | fixed | rules | learned
+  fixed_route: null             # R1 | R2 | R3 when type = fixed
+  features: [complexity, language]
+  model_path: null
+  tau: null                     # P5.4
+
+generator:
+  backend: vllm                 # vllm | api | stub
+  model: null                   # pinned at P4.3
+  revision: null                # weights hash or dated API version
+  temperature: 0
+  max_output_tokens: 700
+
+prompts:
+  answer: prompts/answer_v1.txt
+  rewrite: prompts/rewrite_v1.txt
+  hyde: prompts/hyde_v1.txt
+  decompose: prompts/decompose_v1.txt
+```
+
+**What each condition overrides**
+
+| Condition | Overrides |
+| --- | --- |
+| C0 closed-book | `retrieval.mode: off`; `prompts.answer: prompts/answer_closed_v1.txt` |
+| C1 conventional | `retrieval.mode: dense_only`; question used as written; no fusion, no routing |
+| C2 always R1 | `router.type: fixed`, `fixed_route: R1` |
+| C3 always R2 | `router.type: fixed`, `fixed_route: R2` |
+| C4 always R3 | `router.type: fixed`, `fixed_route: R3` |
+| C5 rule router | `router.type: rules` |
+| C6 complexity router | `router.type: learned`, `features: [complexity]`, `model_path` set at P5.5 |
+| C7 proposed | `router.type: learned`, `features: [complexity, language]`, `model_path` set at P5.5 |
+| C8 oracle | No run. Derived from C2–C4 at P7.8 |
+
+**Every tunable number in one place**
+
+| Parameter | Value | Status | Where it is set |
+| --- | --- | --- | --- |
+| Random seed | 2026 | frozen | P0.2 |
+| Seeds per split | 240 / 60 / 100; out-of-scope about 5% | frozen | P2.1 |
+| M0 seeds | about 50 + about 5 out-of-scope | default | M0 P2.1 |
+| Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed at M0 P2.4; frozen at P6.1 |
+| Near-duplicate similarity | 0.90 (bge-m3 cosine) | proposed | confirmed in M0 |
+| Overlap flag | top 10% by ROUGE-L | frozen | P2.4 |
+| Train/dev review sample | 20% | frozen | P2.6 |
+| Annotator calibration | 10 items | frozen | P2.8 |
+| Double annotation | 20% | frozen | P2.8, P7.2 |
+| Lawyer spot-check | 10% of single-annotated items | frozen | P2.8 |
+| Candidates per ranked list | 20 | default | P4.2 |
+| RRF constant | 60 | fixed | Cormack et al. (2009) |
+| Context budget | 5 articles + 3 passages | default | P4.2 |
+| Reranker, HyDE | off | default | P4.2 |
+| R3 sub-queries / hops / iterations | 3 / 1 / 1 (≤ 3) | frozen / frozen / default | P4.2 |
+| Decisions added per article | 2 | default | P4.2 |
+| Abstention threshold | provisional | default | P4.5 |
+| Router τ | none | tuned | P5.4 |
+| Temperature / max output | 0 / 700 tokens | frozen | P4.6 |
+| Judge calibration set | about 120 answers | frozen | P4.4 |
+| Cross-validation | 5 folds, grouped by primary article | frozen | P5.3 |
+| Pool depth | top 10 per condition | frozen | P7.1 |
+| Human grading sample | 15% of test answers, stratified | frozen | P7.5 |
+| Bootstrap resamples | 10,000 | frozen | P6.1 |
+| Significance | α = 0.05, Holm-corrected | frozen | P6.1 |
+
+## Prompt templates
+
+Each prompt is a versioned text file in `prompts/`. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them in M0.
+
+### Stage A: `qgen_a_v1.txt` (P2.2)
+
+```
+You help build a test set for a Philippine civil-law question-answering system.
+
+Read the legal sources below. Then imagine one real person in the Philippines
+whose everyday situation is governed by them.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+LEVEL: {level}
+  L1 = the situation needs only the first source.
+  L2 = the situation needs BOTH sources (a rule and its exception, or two linked articles).
+  L3 = the situation needs the article AND the court decision.
+
+SOURCES:
+{sources}
+
+BANNED TERMS (never use these in the situation, in any language):
+{banned_terms}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no article numbers, no quotes from the sources.
+2. legal_issue: one sentence naming the legal question (for our team; legal terms allowed).
+3. answer_points: 2-4 short points a correct answer must contain, each tied to one source ID.
+
+Return only JSON:
+{"situation": "...", "legal_issue": "...",
+ "answer_points": [{"point": "...", "source": "CC-1670"}]}
+```
+
+For out-of-scope seeds, `qgen_oos_v1.txt` keeps the same shape but replaces SOURCES with `TOPIC: {topic}` (labour, tax, criminal penalties…). It has one fixed answer point: the answer must say the question falls outside the civil-law sources and point to the right kind of help.
+
+### Stage B, English: `qgen_b_en_v1.txt` (P2.3)
+
+```
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in English.
+
+SITUATION: {situation}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+
+Rules:
+- Sound like a layperson: casual, first person, 1-2 sentences, under 40 words.
+- Ask about their own situation, using only facts they would mention.
+- No legal terms, no article numbers, no "under the Civil Code".
+
+Return only JSON: {"question": "..."}
+```
+
+### Stage B, Filipino: `qgen_b_fil_v1.txt` (P2.3)
+
+```
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in natural Filipino, the way Filipinos actually chat.
+
+SITUATION: {situation}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+CODE-SWITCHING LEVEL: {band}
+  low  = almost all Tagalog; English only where no common Tagalog word exists.
+  mid  = mostly Tagalog with some English words mixed in.
+  high = heavy Taglish; many English words and phrases inside Tagalog sentences.
+
+Rules:
+- Write directly in Filipino. Do not translate from English.
+- Casual, first person, 1-2 sentences, under 40 words.
+- No legal terms, no article numbers.
+
+Return only JSON: {"question": "..."}
+```
+
+The code must never pass provision text into either Stage B prompt. A test checks this.
+
+### Necessity and answerability check: `check_v1.txt` (P2.4)
+
+```
+You check whether some legal sources are enough to answer a question.
+
+QUESTION: {question}
+SOURCES:
+{sources}
+REQUIRED POINTS:
+{answer_points}
+
+For each required point, decide whether the sources ALONE fully support it.
+Return only JSON:
+{"points": [{"point": "...", "supported": true}], "all_supported": true}
+```
+
+- **Answerability:** run once with all gold units. `all_supported` must be true.
+- **Necessity** (L2/L3): run once per single gold unit. If any single unit gives `all_supported: true`, the seed fails necessity and is relabelled L1.
+
+### R2 rewrite: `rewrite_v1.txt` (P3.3)
+
+```
+Rewrite the user's question as a short English search query for Philippine
+statutes and Supreme Court decisions.
+- Translate any Filipino or Taglish into English.
+- Replace everyday words with the legal terms a Philippine lawyer would search for
+  (e.g. "paalisin" -> "eject the lessee").
+- Keep every fact that matters legally; drop greetings and feelings.
+- Do not answer the question.
+
+QUESTION: {question}
+Return only JSON: {"query": "..."}
+```
+
+### R2 HyDE: `hyde_v1.txt` (P3.3, off by default)
+
+```
+Write a short passage (60-100 words) in the style of a Philippine Civil Code
+article that would answer this question. It is used only for searching and does
+not need to be exactly right.
+
+QUESTION: {query}
+Return only JSON: {"passage": "..."}
+```
+
+### R3 decomposition: `decompose_v1.txt` (P3.4)
+
+```
+Split the user's legal question into at most 3 short English search queries.
+Each query asks for one rule, exception, procedure or court ruling the answer needs.
+If one query is enough, return one.
+
+QUESTION: {question}
+Return only JSON: {"subqueries": ["...", "..."]}
+```
+
+### Answer contract: `answer_v1.txt` (P3.6)
+
+```
+SYSTEM:
+You answer questions about Philippine civil law for ordinary people.
+1. Use ONLY the sources below. Do not use outside knowledge.
+2. After every claim, cite its source in square brackets with the exact ID shown,
+   e.g. [CC-1673] or [GR-123456]. Cite only IDs that appear below.
+3. If the sources do not answer the question, say so plainly and do not guess.
+   Start that reply with "INSUFFICIENT:".
+4. Reply in the language of the question. For Filipino or Taglish questions,
+   answer in natural Filipino; you may quote the English provision before explaining it.
+5. Under 250 words, plain words; explain any legal term you must use.
+6. End with this line, in the reply's language:
+   "This is legal information, not legal advice."
+
+USER:
+SOURCES:
+{context}
+QUESTION: {question}
+```
+
+- Each `{context}` entry is written as `[cite_id] (statute, in force) text` or `[cite_id] (decision, ruling) text`.
+- **C0 uses `answer_closed_v1.txt`.** It is the same, except rule 1 says to answer from the model's own knowledge, and rule 2 says to cite article numbers only when sure.
+- **When the assembler abstains, no LLM is called.** The system returns a fixed "the sources do not cover this" reply in the question's language.
+
+### Judge: `judge_v1.txt` (P4.4, P7.6)
+
+```
+You grade an answer to a Philippine civil-law question against a lawyer's rubric.
+
+QUESTION: {question}
+REFERENCE ANSWER: {reference}
+RUBRIC POINTS:
+{numbered_points}
+ANSWER TO GRADE:
+{answer}
+
+For each rubric point decide: covered (stated correctly), partial (mentioned but
+incomplete or vague), or missing. Then decide whether the answer states anything
+legally wrong or contradicts the reference. Judge meaning, not wording. Language
+does not matter: a correct Filipino answer counts the same as a correct English one.
+
+Return only JSON:
+{"points": [{"n": 1, "verdict": "covered"}], "legally_wrong": false,
+ "reason": "one sentence"}
+```
+
+An answer is **correct** when every point is `covered` and `legally_wrong` is false.
+
+### Citation support: `support_v1.txt` (P7.4)
+
+```
+CLAIM: {claim_sentence}
+SOURCE [{cite_id}]: {source_text}
+Does the source support the claim? Return only JSON: {"supported": true}
+```
+
+## Algorithms, step by step
+
+Plain-language recipes for every non-obvious computation. Each names the module that implements it and the step that uses it.
+
+### Code-switch ratio (`questions/codeswitch.py`, `features.py`; P2.4, P3.1)
+
+1. Split the question into tokens on spaces and punctuation, keeping hyphenated words whole.
+2. Skip numbers, peso amounts, unit IDs and personal or place names.
+3. Tag each remaining token, in this order:
+   - **Affixed English stem → English.** A Tagalog prefix (*i-, mag-, nag-, ma-, pa-, ipa-, mang-*) joined to a word in the English wordlist, with or without a hyphen: *i-evict*, *magfile*.
+   - **In the Tagalog wordlist → Tagalog.** Tagalog wins ties, so *may*, *para* and *ako* count as Tagalog.
+   - **In the English wordlist → English.**
+   - **Otherwise:** run language ID on the single token; if confidence is low, mark it *unknown* and leave it out.
+4. ratio = English ÷ (English + Tagalog).
+5. Band: low below 0.10, mid 0.10–0.30, high above 0.30.
+
+Record both wordlists' sources in `CONVENTIONS.md`.
+
+### Banned terms (`questions/stage_a.py`; P2.2)
+
+1. Treat every Civil Code article as one document. Compute TF-IDF over word unigrams and bigrams, with stopwords removed.
+2. For each article, take its 8 highest-scoring terms, plus any term in its heading, plus any legal role word it contains (from a fixed list: lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee…).
+3. For L2 and L3 seeds, take the union across the source units.
+4. **The check:** a case-insensitive match of any banned term (or its simple plural) in the question fails it.
+
+### Overlap (`questions/overlap.py`; P2.4)
+
+1. Lowercase both texts, tokenize, and drop stopwords.
+2. Overlap = the length of the longest common subsequence between the question and its source text, divided by the question's token count (ROUGE-L, measured against the question).
+3. Flag the top 10% separately for English and for Filipino. Filipino questions overlap little with English sources by nature, so they need their own top 10%.
+
+### Reciprocal rank fusion (`assemble.py`; P3.2)
+
+1. From each ranked list, keep the top `per_list_k` units, ranked from 1.
+2. Each unit's fused score = the sum, over the lists containing it, of 1 ÷ (60 + rank).
+3. Break ties by the unit's best single rank, then by `unit_id`.
+
+### Route mechanics (`routes/`; P3.2–P3.4)
+
+- **R1 lists:** BM25 on the question; dense on the question.
+- **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question.
+- **R3:**
+  1. Run the R1 lists for each sub-query.
+  2. **Link expansion.** For each article in the fused top results, add up to `decisions_per_article` citing decisions, using each one's best passage by dense similarity to the sub-query. For each decision passage, add the articles it cites.
+  3. **Links list.** Linked units enter fusion as an extra list called `links`, ranked by their parent's rank.
+
+### Context assembly and abstention (`assemble.py`; P3.5, P4.5)
+
+1. Rank fused units, then fill the budget separately: the best articles up to `budget.articles`, the best passages up to `budget.passages`.
+2. Order them strongest first. Label each with its `cite_id`, type and validity. Repealed articles stay in, labelled *repealed*, so the generator can say so.
+3. **Evidence score** = the top unit's fused score ÷ the highest score possible for that route (the number of lists × 1/61).
+4. If the evidence score is below `abstain.threshold`, abstain without calling the generator.
+5. **Tuning at P4.5:** first agree the most in-scope questions you will tolerate refusing. Then pick the threshold that catches the most out-of-scope questions within that limit.
+
+### Router features (`features.py`; P3.1)
+
+| Feature | Meaning |
+| --- | --- |
+| `lang` | `en` or `fil` |
+| `cs_ratio` | code-switch ratio (0 for English) |
+| `n_tokens`, `n_clauses`, `n_connectives` | length and structure |
+| `n_legal_terms`, `has_article_ref` | glossary hits; explicit article or G.R. number |
+| `qtype_*` | one-hot question type: definition, permission, procedure, consequence, other |
+| `probe_top1`, `probe_gap12` | top fused score of a cheap hybrid probe; gap between ranks 1 and 2 |
+| `probe_agree` | overlap of the BM25 and dense top-10 IDs (Jaccard) |
+| `probe_decision_share`, `probe_n_laws` | share of decisions in the top 10; number of distinct laws in the top 10 |
+
+The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of them.
+
+### Silver labels and router training (`router.py`; P5.2–P5.4)
+
+1. **Cost order:** R1, then R2, then R3, confirmed by the mean measured cost on train.
+2. **For each train question and route:**
+   - *hit*: any gold statute is in `context_units`
+   - *correct*: the judge marks the answer correct
+3. **Label** = the first route in cost order with hit and correct. If no route has both, fall back: L1 goes to R1 (English) or R2 (Filipino); L2 and L3 go to R3. Record `label_source` as `outcome` or `fallback`.
+4. **Train two models:**
+   - logistic regression: multinomial, balanced class weights, C chosen from {0.1, 1, 10} by inner cross-validation
+   - random forest: 300 trees, balanced class weights
+5. **Evaluate with 5-fold cross-validation, grouped by primary article.** Report macro-F1 and *routing regret* (correctness lost against the oracle, and cost saved against always-R3). Keep the model with lower mean regret; on a tie, keep logistic regression, because it is easier to explain.
+6. **Escalation:** when the top class probability is below τ, move to the next route in cost order.
+
+### Split assignment (`questions/split.py`; P2.5)
+
+1. Group seeds by `primary_article`. Each out-of-scope seed is its own group. M0 seeds go to train.
+2. Shuffle the groups with the fixed seed.
+3. Assign each group to the split that is furthest below its target within the group's stratum (level × band).
+4. Check that each split is within ±5% of its target. If not, reshuffle with the next seed and record the seed used.
+
+### Citation checker (`eval/citations.py`; P3.7, P7.4)
+
+1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`).
+2. For each ID, record:
+   - *exists*: it is in the corpus
+   - *in force*: for statutes only
+   - *in context*: it was among the `context_units`
+   - *supported*: the `support_v1` prompt passes on the sentence that cites it
+3. **Precision** = supported ÷ cited. **Recall** = gold statutes cited ÷ gold statutes.
+
+### Pooling and judge correction (`eval/`; P7.1, P7.6)
+
+- **Pool** = for each test question, the union of the top 10 fused units from every condition C1–C7 (C0 retrieves nothing).
+- **Prediction-powered correction of a rate:** corrected rate = the judge's rate on all answers + the mean of (human − judge) on the human-graded sample. Get its confidence interval by bootstrapping.
+
+### Statistics (`eval/stats.py`; P8)
+
+- **McNemar's test:** exact (binomial) when there are fewer than 25 discordant pairs.
+- **Bootstrap:** 10,000 resamples, drawing **seeds** (not questions), so both language versions move together.
+- **Gap (H3):** in each resample, compute (EN − FIL) under C1 minus (EN − FIL) under C7.
+- **Mixed model (H5):** logistic, with a random intercept per seed (statsmodels, or lme4 in R).
+
+## Commands by runbook step
+
+Every runbook step that touches data has one command. They all follow the same rules:
+
+- Each accepts `--dry-run`, which shows what it would read and write.
+- Long commands resume from their checkpoint.
+- Every command that writes data takes `--version`.
+
+Versions below show M0 (`v0`); full scale uses `v1`.
+
+**Setup and corpus**
+
+| Step | Command | Writes |
+| --- | --- | --- |
+| P0.3 | `lexroute registry init` | `runs/registry.csv` |
+| P1.1 | `lexroute scrape statutes --version v0` | `data/raw/statutes/`, `data/sources.csv` |
+| P1.2 | `lexroute ingest statutes --version v0` | `data/statutes_v0.jsonl` |
+| P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/`, `data/scrape_log_v0.csv` |
+| P1.4 | `lexroute ingest decisions --version v0` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl` |
+| P1.5 | `lexroute ingest links --version v0` | `data/graph_v0.json`, the `cites` fields |
+| P1.6 | `lexroute index build --version v0` (Colab) | `index/bm25_v0/`, `index/dense_v0/` |
+| P1.6 | `lexroute index sanity --version v0` | `sanity_queries_v0.md` |
+| P1.7 | `lexroute card corpus --version v0` | `corpus_card_v0.md` |
+
+**Questions**
+
+| Step | Command | Writes |
+| --- | --- | --- |
+| P2.1 | `lexroute questions plan --version v0 --n 50 --books <list>` | `generation_plan_v0.csv`, spec fields |
+| P2.2 | `lexroute questions stage-a --version v0` | `stage_a` fields |
+| P2.3 | `lexroute questions stage-b --version v0` | `questions` fields |
+| P2.4 | `lexroute questions check --version v0` | `checks` fields, `check_report_v0.md` |
+| P2.4–P2.9 | `lexroute sheet push` / `lexroute sheet pull --tab <tab>` | The sheet ↔ the JSONL |
+| P2.5 | `lexroute questions split --version v1` | `split` field |
+| P2.6 | People review in the sheet, then `lexroute sheet pull` and `lexroute questions check --changed-only` | `review` fields |
+| P2.7 | `lexroute questions seal --version v1` | `train_v1`, `dev_v1`, `test_v1`, `questions_card_v1.md`, the test hash |
+
+**Runs, pilots and router**
+
+| Step | Command | Writes |
+| --- | --- | --- |
+| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split m0` | `runs/<run_id>.jsonl`, a registry row |
+| P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `abstain --split dev` | Sections of `pilot_report.md` |
+| P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
+| P5.2 | `lexroute router labels --runs <run_ids>` | `silver_labels_v1.csv` |
+| P5.3 | `lexroute router train --features complexity` (C6), then `--features complexity,language` (C7) | `router_c6_v1`, `router_c7_v1`, the CV table |
+| P5.4 | `lexroute router tune-tau --split dev` | τ, written into `c6.yaml` and `c7.yaml` |
+| P6.2 | `lexroute validity --split dev` | `validity_report.md` |
+| P6.4 | `lexroute check-runs --split test` | The run-check section |
+
+**Scoring and analysis**
+
+| Step | Command | Writes |
+| --- | --- | --- |
+| P7.1 | `lexroute pool --split test` | `pools_v1.jsonl`, the sheet's `pooling` tab |
+| P7.3 | `lexroute score retrieval` | `scores/retrieval_v1.csv` |
+| P7.4 | `lexroute score citations` | `scores/citations_v1.csv` |
+| P7.5 | `lexroute sample grading --frac 0.15` | The sheet's `grading` tab, a private key file |
+| P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
+| P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
+| P7.8 | `lexroute oracle` | C8 rows in every score file |
+| P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
+| Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
+
+## M0 acceptance checklist for the code
+
+The code is ready for M0 when every box below is ticked. Build in this order. Each block is a sensible size for one coding session, and each ends with CI green.
+
+**Session 1: skeleton** (P0.1–P0.3)
+
+- [ ] `uv sync` installs everything, and `lexroute --help` lists every subcommand in *Commands by runbook step*. Unbuilt commands exit with "not implemented yet".
+- [ ] CI runs ruff and pytest on every push, and passes.
+- [ ] `schemas.py` defines every record in the two schema sections, with a write-then-read test for each.
+- [ ] Config loading merges `base.yaml` with a condition file and rejects unknown keys with a clear message.
+- [ ] `lexroute registry init` works, and a dummy run writes a complete row.
+- [ ] `llm/stub.py` returns fixed, valid JSON for every prompt name.
+
+**Session 2: scoring and fusion first** (P3.5, P3.7)
+
+- [ ] RRF, context assembly, budget and abstention, with hand-computed tests.
+- [ ] Retrieval metrics, the citation checker and the stats helpers, with hand-computed tests.
+- [ ] Coverage of 95% on `eval/` and `assemble.py`.
+
+**Session 3: corpus** (P1)
+
+- [ ] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
+- [ ] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
+- [ ] The segmenter (with fallback), the citation regex and the graph builder.
+- [ ] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
+
+**Session 4: questions** (P2.1–P2.4, P2.6)
+
+- [ ] `questions plan`, `stage-a`, `stage-b` and `check`, tested with the stub LLM.
+- [ ] The code-switch counter, with the Filipino fixtures (*i-evict*, *magfile*, *nang/ng*, enclitics).
+- [ ] A test proving no provision text ever reaches a Stage B prompt.
+- [ ] `sheet push` and `sheet pull`, tested against a fake sheet client.
+
+**Session 5: runs** (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
+
+- [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`.
+- [ ] The generator wrapper, with vLLM, API and stub backends.
+- [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
+- [ ] `lexroute run` end to end on the fixture corpus with the stub.
+
+**Final M0 code gate**
+
+- [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
+- [ ] **On Colab**, the same commands run on the real v0 corpus and M0 seeds with one real generator.
+
+**Not yet:** pilots (P4), learned routers (P5), judge scoring and PPI (P7.6) and analysis (P8). Their commands may stay as stubs until after the M0 gate.
+
+**Always left to people:** starting live scraping, choosing models, contacting reviewers, and anything that sends data outside the project.

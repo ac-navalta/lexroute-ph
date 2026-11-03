@@ -1,0 +1,121 @@
+# Evidence
+
+## Decision log
+
+Each design choice is listed with its evidence and the alternative it beat. Use this tab when a panelist asks "why this and not that?". Citations refer to your literature review unless they appear in the added references below.
+
+**Data**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Statute unit | One article, with metadata and a validity flag | Qin et al. (2024); Ma et al. (2024); Nghiem et al. (2026) | Fixed token chunks: they split rules from their exceptions |
+| Decision unit | Facts, issues and ruling passages | Ma et al. (2024); Tran et al. (2026) | Whole decisions: they exceed encoder limits |
+| Jurisprudence collection | Every decision in a date window, tagged after scraping | Cho et al. (2026); engineering judgment | Filtering by case type while scraping: unreliable |
+| M0 statutes | The whole Civil Code, with first-pass validity flags | Engineering judgment: real distractors and early edge cases | A lease-only slice: it would flatter M0's retrieval numbers |
+| Retriever | Hybrid BM25 + bge-m3, fused with RRF | Zhang et al. (2021, 2023); Chen et al. (2024a); Cormack et al. (2009) | Dense only: inconsistent against BM25 across languages |
+
+**Routing**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Router signals | Complexity + language ID + code-switch ratio | Jeong et al. (2024); Tiopes et al. (2026); Marina et al. (2025) | Binary language ID: hides the Taglish middle ground |
+| Router model | Logistic regression or random forest | Marina et al. (2025); Tiopes et al. (2026) | A fine-tuned classifier: needs more data than the study has |
+| Router labels | Silver labels from outcomes, with a complexity fallback | Jeong et al. (2024) | Hand-assigned routes: slow and subjective |
+| When to decide | Before generation | Jeong et al. (2024); Marina et al. (2025) | Reflection or low-confidence tokens (Asai et al., 2024; Jiang et al., 2023): need training or token probabilities |
+
+**Retrieval and context**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Routes | R1 single-step, R2 cross-lingual bridge, R3 multi-step with citation links | Lewis et al. (2020); Artetxe et al. (2023); Asai et al. (2021); Trivedi et al. (2023); Xu et al. (2025) | A no-retrieval route: legal answers must cite (Mallen et al., 2023; Magesh et al., 2025) |
+| R2 search aids | Rewrite, optionally with HyDE; generated text is never evidence | Ma et al. (2023); Gao et al. (2023); Wang et al. (2023) | Feeding generated text to the generator: unverifiable |
+| Context | One fixed budget, strongest first | Liu et al. (2024) | Route-specific budgets: they confound the comparison |
+
+**Generation and judging**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Generator | Best quality per peso among open (Colab G4) and API models, then frozen | Miranda et al. (2025); Kwon et al. (2023) | Picking by brand or leaderboard alone: FilBench shows rankings don't transfer |
+| Output contract | Unit-ID citations, the question's language, abstention | Gao et al. (2023); Chirkova et al. (2024); Liu et al. (2025); Chen et al. (2024b) | Free-form answers: cannot be verified |
+| Judge | Best agreement per peso, validated and PPI-corrected | Hada et al. (2024); Saad-Falcon et al. (2024) | An unvalidated judge: leans high in Filipino |
+| Model families | Question writer, generator and judge each from a different family | Panickssery et al. (2024) | One family throughout: self-preference and circular questions |
+
+**Evaluation**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Question set | Fully synthetic: two-stage blind generation, six automatic checks, human review | Rahmani et al. (2024); Zheng et al. (2025); Montalan et al. (2025) | Hand-written questions: too slow for the timeline; unguided generation: inflated retrieval; translated Filipino: translationese |
+| Split | By primary source article, with an overlap report | Engineering judgment: keeps test articles out of tuning and router training | Seed-only split: articles in test would also have shaped tuning |
+| Code-switch bands | Fixed at 0.10 and 0.30, confirmed in M0, then frozen | Montalan et al. (2025); engineering judgment | Data-driven thirds: balanced, but hard to interpret or pre-register |
+| Robustness | Main comparisons rerun on the low-overlap half and on unedited questions | Zheng et al. (2025) | A human-written replication set: dropped for time |
+| Gold labels | Generation source + pooled judgments, lawyer-adjudicated | Voorhees and Harman (2005); Cho et al. (2026) | Exhaustive judging: infeasible |
+| Pre-registration | Plan and thresholds locked before the test run | Magesh et al. (2025) | Deciding the analysis after seeing results |
+| Statistics | Paired tests, bootstrap CIs, Holm correction, difference-in-differences, mixed model | Dror et al. (2018); Koehn (2004); Barr et al. (2013); Holm (1979) | Unpaired tests: they ignore the paired design |
+| Development model | Spiral: four risk-driven loops; the evaluation freezes at an LCA-style gate | Boehm (1988, 2000); Boehm & Port (2001); Amershi et al. (2019); Nosek et al. (2018) | Agile/Scrum: cannot protect a frozen protocol; Waterfall: no early learning loop; CRISP-DM: not a software life cycle |
+
+## References added beyond the review
+
+These sources back decisions your review did not cover yet. Everything else cited in this doc is already in your review.
+
+**Checked against the publisher or ACL Anthology page**
+
+- Artetxe, M., Goswami, V., Bhosale, S., Fan, A., & Zettlemoyer, L. (2023). Revisiting machine translation for cross-lingual classification. In *Proceedings of EMNLP 2023* (pp. 6489–6499). [https://doi.org/10.18653/v1/2023.emnlp-main.399](https://aclanthology.org/2023.emnlp-main.399)
+- Asai, A., Kasai, J., Clark, J., Lee, K., Choi, E., & Hajishirzi, H. (2021). XOR QA: Cross-lingual open-retrieval question answering. In *Proceedings of NAACL-HLT 2021*. [https://doi.org/10.18653/v1/2021.naacl-main.46](https://aclanthology.org/2021.naacl-main.46/)
+- Gao, T., Yen, H., Yu, J., & Chen, D. (2023). Enabling large language models to generate text with citations. In *Proceedings of EMNLP 2023* (pp. 6465–6488). [https://doi.org/10.18653/v1/2023.emnlp-main.398](https://arxiv.org/abs/2305.14627)
+- Magesh, V., Surani, F., Dahl, M., Suzgun, M., Manning, C. D., & Ho, D. E. (2025). Hallucination-free? Assessing the reliability of leading AI legal research tools. *Journal of Empirical Legal Studies, 22*, 216–242. [Stanford Law page](https://law.stanford.edu/publications/hallucination-free-assessing-the-reliability-of-leading-ai-legal-research-tools)
+- Panickssery, A., Bowman, S. R., & Feng, S. (2024). LLM evaluators recognize and favor their own generations. *NeurIPS 2024*. [arXiv:2404.13076](https://arxiv.org/abs/2404.13076)
+- Rahmani, H. A., Craswell, N., Yilmaz, E., Mitra, B., & Campos, D. (2024). Synthetic test collections for retrieval evaluation. In *Proceedings of SIGIR '24*. [https://doi.org/10.1145/3626772.3657942](https://arxiv.org/abs/2405.07767)
+
+**Standard references cited from memory: confirm page numbers and DOIs before submission**
+
+- Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS 33*.
+- Kwon, W., et al. (2023). Efficient memory management for large language model serving with PagedAttention. *SOSP '23*. (This is the vLLM paper.)
+- Voorhees, E. M., & Harman, D. K. (Eds.). (2005). *TREC: Experiment and evaluation in information retrieval*. MIT Press. (This is the source for pooling.)
+- Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *SIGIR '09*.
+- Nogueira, R., & Cho, K. (2019). Passage re-ranking with BERT. arXiv:1901.04085.
+- Press, O., Zhang, M., Min, S., Schmidt, L., Smith, N. A., & Lewis, M. (2023). Measuring and narrowing the compositionality gap in language models. *Findings of EMNLP 2023*.
+- Joulin, A., Grave, E., Bojanowski, P., & Mikolov, T. (2017). Bag of tricks for efficient text classification. *EACL 2017*.
+- Dror, R., Baumer, G., Shlomov, S., & Reichart, R. (2018). The hitchhiker's guide to testing statistical significance in natural language processing. *ACL 2018*.
+- Koehn, P. (2004). Statistical significance tests for machine translation evaluation. *EMNLP 2004*.
+- Barr, D. J., Levy, R., Scheepers, C., & Tily, H. J. (2013). Random effects structure for confirmatory hypothesis testing: Keep it maximal. *Journal of Memory and Language, 68*(3).
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics, 6*(2), 65–70.
+
+List the pre-2021 entries as methods references, outside your 50-paper count.
+
+**Citation key fixes for the review**
+
+- Chen et al. (2024a) is M3-Embedding; Chen et al. (2024b) is RGB.
+- Li et al. (2025a) is BordIRLines; Li et al. (2025b) is LexRAG.
+- Cite SLR as Ma et al. (2024), the year of its journal issue.
+
+**References for the development model section**
+
+Taken from the evidence report *Spiral model evidence for LexRoute*, which records each entry's verification status. Entries marked *confirm* need checking on the publisher's site before submission.
+
+- Amershi, S., Begel, A., Bird, C., DeLine, R., Gall, H., Kamar, E., Nagappan, N., Nushi, B., & Zimmermann, T. (2019). Software engineering for machine learning: A case study. In *2019 IEEE/ACM 41st International Conference on Software Engineering: Software Engineering in Practice (ICSE-SEIP)* (pp. 291–300). IEEE. https://doi.org/10.1109/ICSE-SEIP.2019.00042 *(confirm pages and DOI)*
+- Barnett, S., Kurniawan, S., Thudumu, S., Brannelly, Z., & Abdelrazek, M. (2024). Seven failure points when engineering a retrieval augmented generation system. In *Proceedings of the IEEE/ACM 3rd International Conference on AI Engineering – Software Engineering for AI (CAIN 2024)* (pp. 194–199). ACM. https://doi.org/10.1145/3644815.3644945
+- Beck, K., Beedle, M., van Bennekum, A., Cockburn, A., Cunningham, W., Fowler, M., Grenning, J., Highsmith, J., Hunt, A., Jeffries, R., Kern, J., Marick, B., Martin, R. C., Mellor, S., Schwaber, K., Sutherland, J., & Thomas, D. (2001). *Manifesto for agile software development*. https://agilemanifesto.org/ *(confirm signatory list)*
+- Boehm, B. W. (1988). A spiral model of software development and enhancement. *Computer, 21*(5), 61–72. https://doi.org/10.1109/2.59 *(confirm pinpoint pages)*
+- Boehm, B. (1996). Anchoring the software process. *IEEE Software, 13*(4), 73–82. https://doi.org/10.1109/52.526834
+- Boehm, B. (2000). *Spiral development: Experience, principles, and refinements* (W. J. Hansen, Ed.; Special Report CMU/SEI-2000-SR-008). Software Engineering Institute, Carnegie Mellon University. https://apps.dtic.mil/sti/pdfs/ADA382590.pdf
+- Boehm, B. W., Gray, T. E., & Seewaldt, T. (1984). Prototyping versus specifying: A multiproject experiment. *IEEE Transactions on Software Engineering, SE-10*(3), 290–303. https://doi.org/10.1109/TSE.1984.5010238
+- Boehm, B., Lane, J. A., Koolmanojwong, S., & Turner, R. (2014). *The incremental commitment spiral model: Principles and practices for successful systems and software*. Addison-Wesley Professional.
+- Boehm, B., & Port, D. (2001). Educating software engineering students to manage risk. In *Proceedings of the 23rd International Conference on Software Engineering (ICSE 2001)* (pp. 591–600). IEEE. *(confirm DOI)*
+- Cawley, G. C., & Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research, 11*(70), 2079–2107. http://jmlr.org/papers/v11/cawley10a.html
+- Chapman, P., Clinton, J., Kerber, R., Khabaza, T., Reinartz, T., Shearer, C., & Wirth, R. (2000). *CRISP-DM 1.0: Step-by-step data mining guide*. CRISP-DM Consortium.
+- Cooper, R. G., & Sommer, A. F. (2018). Agile–Stage-Gate for manufacturers: Changing the way new products are developed. *Research-Technology Management, 61*(2), 17–26. https://doi.org/10.1080/08956308.2018.1421380
+- Dwork, C., Feldman, V., Hardt, M., Pitassi, T., Reingold, O., & Roth, A. (2015). The reusable holdout: Preserving validity in adaptive data analysis. *Science, 349*(6248), 636–638. https://doi.org/10.1126/science.aaa9375
+- Dybå, T., & Dingsøyr, T. (2008). Empirical studies of agile software development: A systematic review. *Information and Software Technology, 50*(9–10), 833–859. https://doi.org/10.1016/j.infsof.2008.01.006
+- Haakman, M., Cruz, L., Huijgens, H., & van Deursen, A. (2021). AI lifecycle models need to be revised: An exploratory study in Fintech. *Empirical Software Engineering, 26*(5), Article 95. https://doi.org/10.1007/s10664-021-09993-1
+- Kapoor, S., & Narayanan, A. (2023). Leakage and the reproducibility crisis in machine-learning-based science. *Patterns, 4*(9), Article 100804. https://doi.org/10.1016/j.patter.2023.100804
+- Larman, C., & Basili, V. R. (2003). Iterative and incremental development: A brief history. *Computer, 36*(6), 47–56. https://doi.org/10.1109/MC.2003.1204375
+- Nahar, N., Zhang, H., Lewis, G., Zhou, S., & Kästner, C. (2023). A meta-summary of challenges in building products with ML components – Collecting experiences from 4758+ practitioners. In *2023 IEEE/ACM 2nd International Conference on AI Engineering – Software Engineering for AI (CAIN)* (pp. 171–183). IEEE. https://doi.org/10.1109/CAIN58948.2023.00034 *(confirm pages and DOI)*
+- Nosek, B. A., Ebersole, C. R., DeHaven, A. C., & Mellor, D. T. (2018). The preregistration revolution. *Proceedings of the National Academy of Sciences, 115*(11), 2600–2606. https://doi.org/10.1073/pnas.1708274114
+- Royce, W. W. (1970). Managing the development of large software systems. In *Proceedings of IEEE WESCON* (pp. 1–9). IEEE. *(cite the reprint you use, with "Original work published 1970")*
+- Saltz, J. S., Shamshurin, I., & Crowston, K. (2017). Comparing data science project management methodologies via a controlled experiment. In *Proceedings of the 50th Hawaii International Conference on System Sciences* (pp. 1013–1022). http://hdl.handle.net/10125/41273
+- Schwaber, K., & Sutherland, J. (2020). *The Scrum guide*. https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf
+- Sculley, D., Holt, G., Golovin, D., Davydov, E., Phillips, T., Ebner, D., Chaudhary, V., Young, M., Crespo, J.-F., & Dennison, D. (2015). Hidden technical debt in machine learning systems. In *Advances in Neural Information Processing Systems 28* (pp. 2503–2511). Curran Associates.
+- Studer, S., Bui, T. B., Drescher, C., Hanuschkin, A., Winkler, L., Peters, S., & Müller, K.-R. (2021). Towards CRISP-ML(Q): A machine learning process model with quality assurance methodology. *Machine Learning and Knowledge Extraction, 3*(2), 392–413. https://doi.org/10.3390/make3020020
+- Wan, Z., Xia, X., Lo, D., & Murphy, G. C. (2021). How does machine learning change software development practices? *IEEE Transactions on Software Engineering, 47*(9), 1857–1871. https://doi.org/10.1109/TSE.2019.2937083
+
+Magesh et al. (2025) is listed above. The ICSM points on review outcomes and short increments come from a 2014 CrossTalk article by Boehm, Turner, Lane and Koolmanojwong (https://apps.dtic.mil/sti/pdfs/ADA604677.pdf); confirm its title before citing it separately from the book.

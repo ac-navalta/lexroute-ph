@@ -1,0 +1,92 @@
+# Testing and reproducibility
+
+## Test plan
+
+Software tests keep the pipeline correct. A bug in the scoring or citation code changes the thesis's conclusions without raising an error, so those modules get the strictest coverage.
+
+**Test levels**
+
+| Level | Scope | When it runs | Volume |
+| --- | --- | --- | --- |
+| Unit | Pure functions: parsing, features, fusion, metrics, citation parsing | Every push, on CPU, in GitHub Actions | Many |
+| Integration | Each route and the router on a fixture corpus, with a stub LLM that returns fixed outputs | Every push, on CPU | Some |
+| End-to-end smoke | One condition on 10 questions with the real model on Colab | Before every experiment run (P3.9) | Few |
+| Experiment validity | Oracle and random context, determinism, completeness, judge agreement | P6.2 and P6.4 | Few, all mandatory |
+
+The fixture corpus holds about 30 articles and 10 decision passages, stored in `tests/fixtures/`. It is small enough for CPU and varied enough to exercise every code path.
+
+**What to test, by module**
+
+| Module | Test type | Example case | Coverage target |
+| --- | --- | --- | --- |
+| `eval/retrieval.py` | Unit, hand-computed cases | Gold {a}, ranking \[b, a, c\] → MRR 0.5, Recall@1 = 0, Recall@3 = 1 | 95% |
+| `eval/citations.py` | Unit | Parses \[CC-1673\] and \[GR-123456\]; a citation to a repealed article is invalid; one outside the retrieved set is flagged | 95% |
+| `assemble.py` | Unit | Lists \[a, b, c\] and \[b, c, d\] under RRF → b ranks first; output never exceeds the budget; a weak top score → abstain | 95% |
+| `eval/stats.py` | Unit, published worked examples | McNemar and Holm results match a textbook example | 90% |
+| `features.py` | Unit | "Pwede ba akong i-evict ng landlord?" → Filipino with a ratio above 0; *i-evict* counts as English; a pure-English question → ratio 1 | 90% |
+| `router.py` | Unit + integration | Silver label = cheapest correct route; no route correct → complexity fallback; a seed split across folds fails the test | 90% |
+| `questions/overlap.py` | Unit | A question containing one of its article's banned terms fails; a lay paraphrase passes; ROUGE-L matches a hand-computed value | 90% |
+| `questions/checks.py` | Unit + integration, stub LLM | An L2 seed answerable from one unit is relabelled L1; of two near-duplicates only the first is kept; a Filipino question measured at 0.05 against a 'high' target fails the band check; Stage B's prompt never contains the provision text | 90% |
+| `ingest/` | Unit + golden files | Art. 1673 parses whole; "Article 1670 in relation to Article 1687" → two links; duplicate G.R. numbers → one record; "WHEREFORE" starts a ruling segment | 85% |
+| `generate.py` | Unit + integration, stub LLM | Every log line has route, unit IDs, tokens, latency, and GPU or API model; a killed run resumes with nothing missing or duplicated | 85% |
+| `routes/` | Integration, stub LLM | R3 issues at most three sub-queries and one link hop; R2's generated text never reaches the generator | 80% |
+| `scrape/` | Smoke only | Site reachable; rate limit respected; second fetch hits the cache | None |
+
+**Write first.** The four 95% modules come first, in M0. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
+
+## Validity and data checks
+
+These checks protect the *results*, not just the code. Each one catches a failure that passing tests cannot see.
+
+**Data pipeline checks** (run at every data version)
+
+| Check | What passes | When |
+| --- | --- | --- |
+| Schema | Every record in the corpus and question files has its required fields | P1.7, P2.7 |
+| Idempotency | Running ingest twice on the same raw files gives byte-identical output (same hash) | P1.2, P1.4 |
+| Integrity | Every gold ID exists in the corpus; every seed has both language versions; no seed or primary article sits in two splits | P2.7 |
+| Test seal | The test file's hash matches the data card before and after every test run | P6.4 |
+
+**Experiment validity checks**
+
+| Check | How | What a failure means |
+| --- | --- | --- |
+| Oracle context | Feed the gold units straight to the generator | Low citation precision means the prompt or generator is at fault, not retrieval |
+| Random context | Feed random units | Correctness above closed-book level means the judge is too lenient |
+| Determinism | Rerun 20 questions | Different outputs mean the variance must be measured and reported |
+| Hardware consistency | Read the GPU or API model in every log line | A mixed setup means latency cannot be compared; rerun or split the analysis |
+| Completeness | Count question × condition pairs | Gaps or duplicates mean those runs are redone before scoring |
+| Judge agreement | Compare judge and human grades on the calibration set and the P7.5 sample | Below the bar means human grades replace the judge for that metric |
+| Overlap audit | Report the overlap distribution, and have humans review the top 10% | High-overlap items are fixed or dropped, and the main results are rerun on the low-overlap half (P8.5) |
+
+## Reproducing any reported number
+
+Every number in the thesis can be traced back to the exact code, data, model and hardware that produced it, and rescored from raw logs without rerunning a model.
+
+**The trace, from a number back to its source**
+
+1. **Reported number:** a cell in a results table.
+2. **Table note:** lists the run IDs behind the table (P8.7).
+3. **Score file:** `scores/*_v1.csv`, computed only from raw logs.
+4. **Raw log:** one line per question per call, never edited.
+5. **Registry row:** the run ID gives the code tag, the config, the corpus, question and index versions, the generator and judge versions, and the hardware.
+6. **Data cards:** each data version's SHA-256 hash proves the files are the ones used.
+
+**Recipe: re-derive a table**
+
+1. Read the run IDs in the table note.
+2. Look them up in `runs/registry.csv`.
+3. Check out the recorded code tag, and restore the data versions, confirming their hashes against the data cards.
+4. Rerun only the scoring scripts on the raw logs. Scoring is deterministic, so the numbers must match exactly.
+5. To regenerate answers instead (rarely needed), run the recorded config on the same hardware or the same pinned API version. Expect differences no larger than the P6.2 determinism check measured.
+
+**Archive at the end of the study**
+
+- [ ] Code: the final tag, plus every gate tag.
+- [ ] Data: corpus and question versions, with their data cards and hashes.
+- [ ] Indexes and router files, with their hashes.
+- [ ] Configs, prompts and `prereg.md`.
+- [ ] Raw logs, score files and `runs/registry.csv`.
+- [ ] Reports: pilot, validity, agreement, judge agreement.
+
+Store the archive on Google Drive and attach it to a GitHub release of `ac-navalta/lexroute-ph`.
