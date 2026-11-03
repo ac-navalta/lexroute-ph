@@ -48,7 +48,7 @@ _MONTH = (
 # LawPhil sometimes types "April 2,2025" or "August 6 , 2025".
 _LONG_DATE = re.compile(rf"(?P<month>{_MONTH})\s+(?P<day>\d{{1,2}})\s*,\s*(?P<year>\d{{4}})", re.I)
 _GR_LINE = re.compile(
-    r"G\.\s*R\.\s*Nos?\.\s*(?P<nums>[\d\s,&\-–and]+?)\s*"
+    r"G\.\s*R\.\s*Nos?\.\s*(?P<nums>(?:[A-Z]{1,3}\s*[-–]\s*)?\d[\d\s,&\-–and]*?)\s*"
     r"(?:[(\[]\s*formerly\b[^)\]]*[)\]]\s*)?,\s*"  # "(Formerly UDK No. 17094)"
     rf"(?P<date>{_MONTH}\s+\d{{1,2}}\s*,\s*\d{{4}})",
     re.I,
@@ -120,11 +120,16 @@ def _blocks(page: str) -> list[_Block]:
 
 
 def gr_numbers(spec: str) -> list[str]:
-    """'251903' -> [GR-251903]; '262727-28' -> [GR-262727, GR-262728]; '1 & 2' -> both."""
+    """'251903' -> [GR-251903]; '262727-28' -> [GR-262727, GR-262728]; '1 & 2' -> both;
+    'E-01837' -> [GR-E-01837] (a letter prefix is kept, digits as printed)."""
     out: list[str] = []
     for part in re.split(r"\s*(?:,|&|\band\b)\s*", spec.strip()):
         part = part.strip()
         if not part:
+            continue
+        prefixed = re.fullmatch(r"([A-Z]{1,3})\s*[-–]\s*(\d+)", part)
+        if prefixed:
+            out.append(f"GR-{prefixed.group(1)}-{prefixed.group(2)}")
             continue
         m = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", part)
         if m:

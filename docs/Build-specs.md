@@ -108,7 +108,7 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 
 | Field | Type | Example | Notes |
 | --- | --- | --- | --- |
-| `cite_id` | string | `GR-123456` | The primary G.R. number, normalized |
+| `cite_id` | string | `GR-123456` | The primary G.R. number, normalized; a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`) |
 | `all_gr_numbers` | list | `["GR-123456", "GR-123789"]` | Consolidated cases |
 | `date` | ISO date | `2025-03-14` | Promulgation date |
 | `division` | string | `en_banc` | `en_banc`, `first`, `second`, `third` |

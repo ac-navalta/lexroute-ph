@@ -17,6 +17,7 @@ Full, unmodified copies of LawPhil pages, saved on 2026-11-03 by `lexroute.scrap
 | `.../jan2025/gr_258710_2025.html` | Criminal caption ("People of the Philippines vs. ...") |
 | `www.lawphil.net/judjuris/juri2025/apr2025/apr2025.html` | Month page with a date typed `April 2,2025` (no space after the comma). From the v0 crawl cache |
 | `www.lawphil.net/judjuris/juri2025/aug2025/aug2025.html` | Month page with dates typed `August 6 , 2025` (a space before the comma). From the v0 crawl cache |
+| `www.lawphil.net/judjuris/juri2025/nov2025/nov2025.html` | Month page with a letter-prefixed G.R. number (`G.R.No. E-01837`) and dates typed `November 3,2025`. From the v0 crawl cache |
 | `www.lawphil.net/judjuris/juri2026/jan2026/jan2026.html` | Month page with greyed-out rows (`<a class=nya xref=...>`): listed, but no HTML page yet. From the v0 crawl cache |
 | `.../juri2026/feb2026/gr_268658_2026.html` | Second page layout: plain `RESOLUTION` title. From the v0 crawl cache |
 | `.../juri2025/feb2025/gr_259051_2025.html` | `(Formerly UDK No. 17094)` inside the G.R. line. From the v0 crawl cache |

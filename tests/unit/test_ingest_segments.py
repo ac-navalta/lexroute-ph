@@ -209,6 +209,7 @@ def test_malformed_pages_raise(missing, header):
         ("1 & 2", ["GR-1", "GR-2"]),
         ("100, 200 and 300", ["GR-100", "GR-200", "GR-300"]),
         ("262727-262700", ["GR-262727", "GR-262700"]),  # not an increasing range: both kept
+        ("E-000001", ["GR-E-000001"]),  # letter prefix kept, digits as printed
     ],
 )
 def test_gr_numbers(spec, ids):
@@ -350,3 +351,14 @@ def test_parse_long_date(text, date):
 def test_parse_long_date_rejects_other_text():
     with pytest.raises(ValueError, match="not a date"):
         parse_long_date("Sometime in 2025")
+
+
+def test_letter_prefixed_gr_line():
+    header = (
+        '<p class="cb">THIRD DIVISION</p><p>G.R. No. E-000002, March 4, 2025</p>'
+        '<p>FAKE PETITIONER VS. FAKE RESPONDENT</p><p class="c">DECISION</p><p>FAKE, J.:</p>'
+    )
+    body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
+    d = parse_decision(fake_page(body, header=header), source_url="u", **PROV)
+    assert d.meta.cite_id == "GR-E-000002" and d.meta.all_gr_numbers == ["GR-E-000002"]
+    assert d.passages[0].unit_id == "GR-E-000002:other:1"

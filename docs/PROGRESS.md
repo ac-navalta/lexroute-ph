@@ -139,7 +139,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
   - 1 `failed`: `GR-278101` (Jul 2025), HTTP 404 in both runs, so a dead link on LawPhil.
 - **Not fetched:**
   - 3 rows listed without an HTML page (`nya`): `GR-261757` (2026-01-29), `GR-279413` (2026-01-14), and `GR-278353`. LawPhil lists `GR-278353` on the January 2026 page but dates it 2025-01-28.
-  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` does not accept, and the right `cite_id` form is a naming question (open).
+  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` did not accept. The user chose `GR-E-01837` as its `cite_id`; the code accepts it from commit `P1.4: keep the letter prefix…`, but v0b does not include this decision.
 - **Actual date window:** 2025-01-14 to 2026-08-26.
   - 2026 has only January, February, April and August on LawPhil.
   - June 2025 lists one decision.
@@ -198,7 +198,6 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 **Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. It goes to the same Drive folder.
 
 **Open:**
-- The `cite_id` form for G.R. numbers with a letter prefix (`E-01837`).
 - Whether to drop or flag the 18% of fallback decisions for M0.
 
 
@@ -251,6 +250,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Run IDs: a new run that would collide gets `_2`, `_3`; resuming keeps the ID | Same-day reruns (e.g. P6.2) need distinct IDs |
 | 2026-11-03 | Citation checker: "in force" means not repealed | M0 validity is mostly `unverified`; see Evidence |
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
+| 2026-11-03 | Decision `cite_id`: a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`); also in CONVENTIONS.md, and the citation checker accepts it | Found in the v0 crawl; the user chose the form |
 
 ## Small choices made in code (veto any of them)
 

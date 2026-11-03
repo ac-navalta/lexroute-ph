@@ -57,6 +57,7 @@ def test_parses_statute_and_decision_ids():
     [
         ("[RA9653-9] and [ROC70-2]", ["RA9653-9", "ROC70-2"]),
         ("[CC-1673-A]", ["CC-1673-A"]),
+        ("[GR-E-000001]", ["GR-E-000001"]),  # letter-prefixed G.R. number
         ("[CC-1673, GR-123456; CC-1670]", ["CC-1673", "GR-123456", "CC-1670"]),
         ("Twice [CC-1673]. Again [CC-1673].", ["CC-1673"]),
         ("[Art. 1673] [1] [cc-1673] [CC-1673#p2] [GR-12A] [FAM-1]", []),

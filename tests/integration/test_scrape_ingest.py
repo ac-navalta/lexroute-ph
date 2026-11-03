@@ -360,3 +360,12 @@ def test_cli_reports_rows_without_a_page(offline, capsys):
     out = capsys.readouterr().out
     assert "3 decisions logged" in out and "2 listed without an HTML page" in out
     assert "GR-261757 2026-01-29" in out and "GR-279413 2026-01-14" in out
+
+
+def test_listing_keeps_a_letter_prefixed_gr_number():
+    month = ("juri2025", "nov2025", "nov2025.html")
+    url = "https://www.lawphil.net/judjuris/" + "/".join(month)
+    found = {x.gr_number: x for x in listings(url, _read(*month), *WIDE)}
+    assert len(found) == 10  # "November 3,2025" typo rows included
+    e = found["GR-E-01837"]
+    assert str(e.date) == "2025-11-03" and e.url.endswith("/nov2025/gr_01837_2025.html")

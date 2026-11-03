@@ -15,7 +15,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 - **Law codes:** `CC` for the Civil Code; `RA<number>` for other Republic Acts; `ROC<rule>` for a Rule of Court. A new source gets a new code here first.
 - **Splitting a long article:** `#pN` is added only when the article is split; the parts are numbered from 1 in source order.
-- **G.R. numbers:** "G.R. No. 123456" becomes `GR-123456`. A consolidated case lists every number in `all_gr_numbers`. *Proposed:* the primary `cite_id` is the first G.R. number printed in the caption. Digits are kept as printed, with no padding.
+- **G.R. numbers:** "G.R. No. 123456" becomes `GR-123456`. A letter prefix is kept with its hyphen: "G.R. No. E-01837" becomes `GR-E-01837` (agreed 2026-11-03). A consolidated case lists every number in `all_gr_numbers`. *Proposed:* the primary `cite_id` is the first G.R. number printed in the caption. Digits are kept as printed, with no padding.
 - **Citation pattern:** answers cite with square brackets, `[CC-1673]` or `[GR-123456]`. The checker accepts `CC-`, `RA…-`, `ROC…-` and `GR-` IDs.
 - **Fake placeholders:** fixtures and tests use clearly fake IDs: `CC-9001` and up, `GR-000001` and up. Fake text says FAKE. Real legal text enters only through the scrapers (CLAUDE.md rule 5).
 
