@@ -56,7 +56,7 @@ Findings on decision pages (from the three fixtures):
 - **Footnotes** follow a `Footnotes` heading. Markers are `<nt>N</nt>`. Body text also uses the footnote CSS class for quoted provisions.
 - **Separate opinions** (concurring or dissenting) are separate pages.
 
-### v0 build (2026-11-03): done, but two parser problems found
+### v0 build (2026-11-03): superseded by v0b because of two parser problems
 
 Live run on 2026-11-03, 17:56–18:23 UTC, authorized by the user for this session. Only `lawphil.net` and `www.lawphil.net` were contacted, through the project's `Fetcher`. The LawPhil terms of use were read by Anthony Cedric Navalta (ETHICS.md).
 
@@ -115,7 +115,91 @@ Live run on 2026-11-03, 17:56–18:23 UTC, authorized by the user for this sessi
 | `data/decisions_v0.jsonl` | 7,613,061 | `e8c7d0923d0d77fe6423bfef20f940d370f5d7d562e1b000b1111bb078012a2e` |
 | `data/graph_v0.json` | 22,017 | `fb11ec3f90efde739cc6a94b5f2a39e6fd5752ea6b97d6674c85b80f6387d263` |
 
-v0 is kept as it is. The fixes (listing dates, the second page layout) go to a new version, with tests on newly saved fixture pages. The name of that version is still to be chosen.
+v0 is kept as it is. Archive: `corpus_v0_2026-11-03.tar.gz` (all of `data/`, 6.9 MB, SHA-256 `0379f3da85e11e1e974b3931842bdbe7c7c0171e53af3314c65857fe84a9c185`), on the team Drive: https://drive.google.com/drive/u/0/folders/1-JFeLGgLRNrMnFp2IR5esSu7WhDdwa-K
+
+### v0b build (2026-11-03): the M0 corpus to use
+
+The user chose the name `v0b` (CONVENTIONS.md keeps `v1` for full scale).
+
+**What was fixed** (commits `4549561`, `5096390`; each fix is tested on a page copied byte for byte from the v0 cache):
+- **Decision header variants:** plain `DECISION`/`RESOLUTION` titles, a title with a note, a title after the ponente or none at all, `(Formerly UDK …)` in the G.R. line, `SPECIAL THIRD DIVISION` (recorded as `third`), and `ACTING C.J.` ponentes.
+- **Dates:** typed as `April 2,2025` or `August 6 , 2025`, in both the listing and the header.
+- **Rows without an HTML page:** `nya` rows are reported by `scrape decisions` instead of being dropped silently.
+- **Provenance:** a cache hit now reports when the page was saved, so `retrieved_at` is the real fetch time.
+
+Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed in v0 came out byte-identical.
+
+**Live requests:** 9, at 18:36:51–18:37:33 UTC: robots.txt, the 6 decisions the date typos had hidden, and `GR-278101` again (HTTP 404 twice). Everything else came from the v0 cache, including the index, year and month pages saved between 17:56 and 18:22.
+
+**Statutes:** `statutes_v0b.jsonl` is byte-identical to `statutes_v0.jsonl`: 2,270 units; 2,000 `unverified`, 269 `repealed`, 1 `amended`.
+
+**Decisions**
+- **Listed:** 294 G.R. URLs with an HTML page (295 rows; one URL is listed twice).
+  - 293 `ok`.
+  - 1 `failed`: `GR-278101` (Jul 2025), HTTP 404 in both runs, so a dead link on LawPhil.
+- **Not fetched:**
+  - 3 rows listed without an HTML page (`nya`): `GR-261757` (2026-01-29), `GR-279413` (2026-01-14), and `GR-278353`. LawPhil lists `GR-278353` on the January 2026 page but dates it 2025-01-28.
+  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` does not accept, and the right `cite_id` form is a naming question (open).
+- **Actual date window:** 2025-01-14 to 2026-08-26.
+  - 2026 has only January, February, April and August on LawPhil.
+  - June 2025 lists one decision.
+- **Per month (parsed):**
+
+  | Month | Decisions |
+  | --- | --- |
+  | 2025-01 | 29 |
+  | 2025-02 | 42 |
+  | 2025-03 | 12 |
+  | 2025-04 | 51 |
+  | 2025-05 | 29 |
+  | 2025-06 | 1 |
+  | 2025-07 | 29 |
+  | 2025-08 | 20 |
+  | 2025-09 | 7 |
+  | 2025-10 | 10 |
+  | 2025-11 | 9 |
+  | 2025-12 | 3 |
+  | 2026-01 | 3 |
+  | 2026-02 | 34 |
+  | 2026-04 | 10 |
+  | 2026-08 | 4 |
+
+**Ingest**
+- **Parsed:** 293 decisions (242 from 2025, 51 from 2026). **0 parse failures**, 0 duplicates skipped.
+- **Divisions:** 113 third, 77 second, 55 en banc, 48 first. 56 criminal captions.
+- **Segmentation:** 242 `cues`, 51 `fallback`, so the **fallback rate is 17.4%**. The 18 new fallbacks were checked by hand: their headings are bare Roman numerals, statute titles or "Criminal Case No." lines, with no facts/issues/ruling cue, so the fallback is correct under the spec.
+- **Passages:** 7,920 (ruling 3,495, other 2,900, facts 1,308, issues 217).
+  - Words per passage: min 2, median 210, max 453 (mean 194.2).
+  - 248 passages are under 50 words: one-line issues and short dispositions.
+- **Civil relevance:** **78 of 293** decisions cite at least one Civil Code article (64 from 2025, 14 from 2026). Citing decisions per Code book (a decision can count in several):
+
+  | Book | Citing decisions |
+  | --- | --- |
+  | Preliminary Title (Arts. 1–36, no book) | 9 |
+  | I | 5 |
+  | II | 8 |
+  | III | 15 |
+  | IV | 56 |
+
+  Three decisions cite Rule 70.
+- **Graph:** 152 Civil Code articles cited by decisions; 226 articles with cross-references.
+
+**SHA-256 of v0b outputs**
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `data/sources.csv` (shared, unchanged) | 522 | `39cfdda6fae44eca3e4d425a2cdd5d5423af0808c4b4852ee863aa4bdaad07c3` |
+| `data/statutes_v0b.jsonl` | 1,833,142 | `819c4675b554b65a5075f5dabd3f99ab5be95f2bf8170d0380d3d96f21ba4204` |
+| `data/scrape_log_v0b.csv` | 56,138 | `d313735dce86e076e37eada11bd7fddd557eca335cfa9a15075651f1d4d204fd` |
+| `data/decisions_meta_v0b.jsonl` | 1,750,912 | `9f7ddc98e41fded54927dc89ad40c340fa3f4e21f131863b33c5fc0787dcbb9d` |
+| `data/decisions_v0b.jsonl` | 10,587,896 | `8fe784dbcef46954905533983895930af3545b44005775b0a3ca15954130f8d4` |
+| `data/graph_v0b.json` | 25,665 | `19c35eac0167df2456dcf9914258900055550e3feb1038dfce9253965a061806` |
+
+**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. It goes to the same Drive folder.
+
+**Open:**
+- The `cite_id` form for G.R. numbers with a letter prefix (`E-01837`).
+- Whether to drop or flag the 18% of fallback decisions for M0.
 
 
 
@@ -169,6 +253,10 @@ v0 is kept as it is. The fixes (listing dates, the second page layout) go to a n
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
 
 ## Small choices made in code (veto any of them)
+
+- A special division ("SPECIAL THIRD DIVISION") is recorded as the division it is drawn from (`third`); the schema has no special divisions.
+- Month-page rows with no HTML page (`<a class=nya xref=…>`) get no scrape-log row (the log's status values are unchanged); `scrape decisions` prints them.
+- A ponente is recorded as printed, even when LawPhil doubles the title (`LOPEZ, J., J.`).
 
 - `retrieval.mode: off`, `reranker: off` and `hyde: off`: YAML reads a bare `off` as false, so the loader treats false as "off" (and `hyde` is a bool).
 - The config hash is the SHA-256 of the merged config as canonical JSON, so a change to `base.yaml` changes every condition's hash.
