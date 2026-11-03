@@ -172,7 +172,7 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `spec.persona`, `spec.question_type`, `spec.book` | strings | `tenant`, `permission`, `IV` | P2.1 |
 | `spec.fil_band_target` | string | `low`, `mid`, `high` | P2.1 |
 | `stage_a.situation`, `stage_a.legal_issue` | strings |  | P2.2 |
-| `stage_a.answer_points` | list of strings | 2–4 points | P2.2 |
+| `stage_a.answer_points` | list of `{point, source}` | 2–4 points, e.g. `{"point": "...", "source": "CC-1670"}` | P2.2; `source` is the `cite_id` the point rests on (`null` for the out-of-scope point). In the sheet: `point [CC-1670]; point [CC-1687]` |
 | `stage_a.banned_terms` | list of strings | `["lessee", "implied new lease"]` | P2.2 |
 | `questions.EN.question_id`, `questions.EN.text` | strings | `S0142-EN` | P2.3 |
 | `questions.FIL.question_id`, `questions.FIL.text` | strings | `S0142-FIL` | P2.3; may be edited at P2.6 |
@@ -279,11 +279,12 @@ question\_id, question text, unit\_id, unit text, relevant (yes / no), annotator
 
 ## Configs and defaults
 
-One shared `configs/base.yaml`, plus one small file per condition that changes only what differs. A config is validated on load, and its SHA-256 goes into the registry row. *(P3.8, P4.6, P5.5)*
+One shared `configs/base.yaml`, plus one small file per condition that changes only what differs. Every condition file sets `condition` (e.g. `condition: C3`), so the condition is part of the config's content and its hash, never inferred from a file name. `c8.yaml` sets only `condition: C8`; `lexroute run` refuses it, since C8 is derived by `lexroute oracle`. A config is validated on load, and its SHA-256 goes into the registry row. *(P3.8, P4.6, P5.5)*
 
 **`configs/base.yaml`**
 
 ```
+condition: null                 # C0 … C8; each condition file sets it; a run refuses null
 corpus_version: v1
 questions_version: v1
 seed: 2026                      # frozen at P0.2
@@ -662,6 +663,13 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 3. Assign each group to the split that is furthest below its target within the group's stratum (level × band).
 4. Check that each split is within ±5% of its target. If not, reshuffle with the next seed and record the seed used.
 
+### Retrieval metrics (`eval/retrieval.py`; P3.7, P7.3)
+
+1. **The ranking scored** is the fused ranking, recomputed with RRF from the run log's `retrieved` lists (not `context_units`, which the budget caps below 10).
+2. **Statutes are scored by `cite_id`.** Map each ranked `unit_id` to its `cite_id` (`CC-1673#p2` → `CC-1673`; `GR-123456:ruling:3` → `GR-123456`) and keep only each `cite_id`'s first appearance, so the parts of one split article take one rank, not several. Gold is `gold.statutes`. (Decision gold at P7.2 is pooled by unit; how it is scored is settled there.)
+3. Recall@k = gold found in the top k ÷ gold. MRR = 1 ÷ rank of the first gold item (0 if none). nDCG@10 uses binary relevance: DCG = Σ rel_i ÷ log2(i + 1), divided by the DCG of an ideal ranking with min(gold, 10) relevant items first.
+4. Questions with no gold (out-of-scope) get blank retrieval metrics.
+
 ### Citation checker (`eval/citations.py`; P3.7, P7.4)
 
 1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`).
@@ -698,7 +706,7 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P0.3 | `lexroute registry init` | `runs/registry.csv` |
+| P0.3 | `lexroute registry init` (`--dummy` also adds one complete test row: condition `C0`, split `m0`, step `P0.3`, notes `dummy`) | `runs/registry.csv` |
 | P1.1 | `lexroute scrape statutes --version v0` | `data/raw/statutes/`, `data/sources.csv` |
 | P1.2 | `lexroute ingest statutes --version v0` | `data/statutes_v0.jsonl` |
 | P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/`, `data/scrape_log_v0.csv` |

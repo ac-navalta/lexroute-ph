@@ -5,29 +5,22 @@ build-backend = "hatchling.build"
 [project]
 name = "lexroute"
 version = "0.1.0"
-description = "Language- and complexity-aware adaptive RAG for Philippine civil law QA"
+description = "Adaptive retrieval-augmented generation for Philippine civil-law questions in English and Filipino"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "pyyaml>=6.0",
-    "python-dotenv>=1.0",
     "numpy>=1.26",
-    "pandas>=2.0",
-    "tqdm>=4.66",
+    "pydantic>=2.6",
+    "pyyaml>=6.0",
 ]
 
-[project.optional-dependencies]
-scrape = [
-    "requests>=2.31",
-    "beautifulsoup4>=4.12",
-    "pdfplumber>=0.11",
-]
-rag = [
-    "faiss-cpu>=1.8",
-    "sentence-transformers>=3.0",
-]
+[project.scripts]
+lexroute = "lexroute.cli:main"
+
+[dependency-groups]
 dev = [
     "pytest>=8.0",
+    "pytest-cov>=5.0",
     "ruff>=0.5",
 ]
 
@@ -36,8 +29,19 @@ packages = ["src/lexroute"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+addopts = "-ra --strict-markers"
+markers = [
+    "gpu: needs a GPU; skipped in CI",
+    "network: needs network access; skipped in CI",
+]
+
+[tool.coverage.run]
+source = ["lexroute"]
+branch = true
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

@@ -53,6 +53,42 @@ Each design choice is listed with its evidence and the alternative it beat. Use 
 | Statistics | Paired tests, bootstrap CIs, Holm correction, difference-in-differences, mixed model | Dror et al. (2018); Koehn (2004); Barr et al. (2013); Holm (1979) | Unpaired tests: they ignore the paired design |
 | Development model | Spiral: four risk-driven loops; the evaluation freezes at an LCA-style gate | Boehm (1988, 2000); Boehm & Port (2001); Amershi et al. (2019); Nosek et al. (2018) | Agile/Scrum: cannot protect a frozen protocol; Waterfall: no early learning loop; CRISP-DM: not a software life cycle |
 
+**Implementation (M0 code, Sessions 1–2, 2026-11-03)**
+
+These choices come from building the skeleton and the scoring code. Most of them rest on engineering judgment and serve three goals:
+
+- every reported number can be rebuilt exactly from the raw logs;
+- mistakes stop the run instead of quietly skewing results;
+- each metric and test measures what the hypothesis states.
+
+*Reproducibility*
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| RRF arithmetic | Exact fractions; ties broken by best rank, then `unit_id` | Cormack et al. (2009) for RRF; engineering judgment for exactness | Floating-point sums. Their result depends on the order the lists are added (e.g. `(0.1 + 0.2) + 0.3 ≠ 0.1 + (0.2 + 0.3)`), so equal scores can compare unequal. The tie-break rule then never applies, and a rescore can disagree with the live run |
+| Config identity | Hash the merged config (`base.yaml` plus the condition file) as canonical JSON | Engineering judgment | Hashing the condition file alone. Editing `base.yaml` (e.g. the budget) would leave two differently configured runs with the same hash, and the registry couldn't tell them apart |
+| Condition label | A `condition` key inside each config | Engineering judgment | Taking it from the file name. That lives outside the hashed content, and it breaks for copied files and for `frozen_v1.yaml` |
+| Run registry | Register before running; refuse duplicate run IDs; rewrite the file in one atomic step; `registry init --dummy` for the G0 row | Runbook rule 2 | Writing the row at the end. A crashed run would leave no trace, and a half-written CSV could corrupt the record |
+
+*Failing loudly*
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Record schemas | Typed records that reject unknown fields and bad values | Testing tab: scoring bugs change conclusions without raising an error | Plain dictionaries. A typo such as `recal_at_5` would make a question look gold-less and drop it from averages without any error, and `r3` vs `R3` would split one route into two groups |
+| Config keys | Unknown keys stop the run, naming the dotted path | Engineering judgment | Ignoring them. A typo such as `per_list: 10` would leave the default of 20 in place, and you would believe a setting was tuned when it never changed |
+| Test-split seal | Reading any `test_*` file fails unless the code passes `sealed_test_ok=True` | Runbook rule 1; CLAUDE.md rule 4 | A written rule alone. It's easy to break by accident (a script that loads every `*_v1.jsonl`); the explicit flag makes every legitimate test read easy to find and audit |
+| Test LLM | A stub with fixed, clearly fake replies; the answer stub cites its first source or replies `INSUFFICIENT:` | CLAUDE.md rule 3 | Real models in tests. They cost money, need the network, and vary between runs, so a failure couldn't separate a code bug from model behaviour |
+
+*Measuring the claim*
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Retrieval metric unit | Map units to `cite_id` and keep only each one's first appearance; score the fused ranking rebuilt from the logged lists | Gold is defined by `cite_id` (Build specs); engineering judgment | Scoring raw units. Gold behind a split article drops in rank because of how the text was split, not retrieval quality (rank 4 vs rank 2 in the worked example), which confounds condition comparisons. Scoring `context_units` won't work either, since the budget caps it at 8 and recall@10 can't be computed |
+| Answer points | Each point stores the `cite_id` it rests on | Engineering judgment, for the necessity check (P2.4) | Plain strings. They lose which source backs which point, so an L2 seed that really needs only one source is harder to spot and review |
+| Bootstrap unit | Resample seeds, so the EN and FIL versions move together | Build specs (Statistics); Koehn (2004) for paired bootstrap | Resampling questions. That breaks the EN–FIL pairing, so seed difficulty leaks back into the H3 difference and the interval comes out the wrong width |
+| McNemar variant | Exact binomial below 25 discordant pairs; otherwise chi-square with continuity correction | Build specs; Dror et al. (2018). Tests use the worked example in Agresti's *Categorical Data Analysis* | Chi-square throughout: unreliable with few discordant pairs. Uncorrected chi-square for large counts is also acceptable; with large counts the two hardly differ |
+| Multiple comparisons | Holm step-down adjustment | Holm (1979) | No correction. Six tests at α = 0.05 give a 1 − 0.95⁶ ≈ 26% chance of at least one false positive. Bonferroni controls the same error but has less power |
+
 ## References added beyond the review
 
 These sources back decisions your review did not cover yet. Everything else cited in this doc is already in your review.

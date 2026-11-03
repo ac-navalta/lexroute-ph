@@ -1,0 +1,3 @@
+# C8 oracle: no run. Derived from the C2-C4 runs by `lexroute oracle` at P7.8.
+# `lexroute run` refuses this config.
+condition: C8

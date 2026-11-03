@@ -1,0 +1,399 @@
+"""One record type per file shape in Build specs (Corpus schemas; Question and run schemas).
+
+Field names are the contract. Every model forbids unknown fields, so a typo in a
+writer or a hand-edited file fails loudly instead of silently adding a column.
+Fields that are filled at a later runbook step are optional and default to None
+(or an empty list), so a seed can be written at P2.1 and grow as steps run.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# Shared value sets ----------------------------------------------------------
+
+Validity = Literal["in_force", "amended", "repealed", "unverified"]
+Division = Literal["en_banc", "first", "second", "third"]
+Segment = Literal["facts", "issues", "ruling", "other"]
+Split = Literal["train", "dev", "test", "m0"]
+Level = Literal["L1", "L2", "L3"]
+Band = Literal["low", "mid", "high"]
+Condition = Literal["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
+Route = Literal["R1", "R2", "R3", "none"]
+Lang = Literal["EN", "FIL"]
+RunStatus = Literal["planned", "running", "done", "failed"]
+
+SEED_ID = r"^S\d{4}$"
+
+
+class Record(BaseModel):
+    """Base for every record: unknown fields are an error."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+# Corpus schemas (P1.2-P1.6) -------------------------------------------------
+
+
+class Provenance(Record):
+    source_url: str
+    retrieved_at: str
+    source_sha256: str
+
+
+class StatuteUnit(Provenance):
+    """`data/statutes_vN.jsonl`: one line per article (or article part)."""
+
+    unit_id: str
+    cite_id: str
+    type: Literal["statute"] = "statute"
+    law: str
+    article: str
+    part: int | None = None
+    book: str | None = None
+    title: str | None = None
+    chapter: str | None = None
+    section: str | None = None
+    heading: str | None = None
+    text: str
+    cross_refs: list[str] = Field(default_factory=list)
+    validity: Validity = "unverified"
+    validity_note: str | None = None
+
+
+class DecisionMeta(Provenance):
+    """`data/decisions_meta_vN.jsonl`: one line per decision."""
+
+    cite_id: str
+    all_gr_numbers: list[str]
+    date: dt.date
+    division: Division
+    ponente: str
+    caption: str
+    criminal_caption: bool
+    civil_relevance: int = Field(ge=0)
+    cites: list[str] = Field(default_factory=list)
+    segmentation: Literal["cues", "fallback"]
+    footnotes: list[str] = Field(default_factory=list)
+
+
+class DecisionPassage(Record):
+    """`data/decisions_vN.jsonl`: one line per passage."""
+
+    unit_id: str
+    cite_id: str
+    type: Literal["decision"] = "decision"
+    segment: Segment
+    part: int = Field(ge=1)
+    text: str
+    cites: list[str] = Field(default_factory=list)
+
+
+class CitationGraph(Record):
+    """`data/graph_vN.json`."""
+
+    article_to_decisions: dict[str, list[str]] = Field(default_factory=dict)
+    decision_to_articles: dict[str, list[str]] = Field(default_factory=dict)
+    cross_refs: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class SourceRow(Record):
+    """`data/sources.csv`."""
+
+    source_id: str
+    law: str
+    url: str
+    retrieved_at: str
+    raw_path: str
+    sha256: str
+
+
+class ScrapeLogRow(Record):
+    """`data/scrape_log_vN.csv`."""
+
+    gr_number: str
+    url: str
+    status: Literal["ok", "failed", "skipped_robots"]
+    http_code: int | None = None
+    attempts: int = Field(ge=0)
+    fetched_at: str
+    raw_path: str | None = None
+
+
+# Seed record (P2) -----------------------------------------------------------
+
+
+class SeedSpec(Record):
+    level: Level
+    source_units: list[str] = Field(default_factory=list)
+    primary_article: str | None = None
+    persona: str
+    question_type: str
+    book: str | None = None
+    fil_band_target: Band
+
+
+class AnswerPoint(Record):
+    point: str
+    source: str | None = None  # the cite_id the point rests on; None for the out-of-scope point
+
+
+class StageA(Record):
+    situation: str
+    legal_issue: str
+    answer_points: list[AnswerPoint]
+    banned_terms: list[str] = Field(default_factory=list)
+
+
+class QuestionEN(Record):
+    question_id: str
+    text: str
+
+
+class QuestionFIL(Record):
+    question_id: str
+    text: str
+    cs_ratio: float | None = Field(default=None, ge=0, le=1)
+    cs_band: Band | None = None
+
+
+class Questions(Record):
+    EN: QuestionEN | None = None
+    FIL: QuestionFIL | None = None
+
+
+class Checks(Record):
+    banned_terms_ok: bool | None = None
+    necessity: Literal["pass", "fail", "n/a"] | None = None
+    answerable: bool | None = None
+    near_duplicate_of: str | None = None
+    language_ok: bool | None = None
+    band_match: bool | None = None
+    overlap_en: float | None = None
+    overlap_fil: float | None = None
+    overlap_top10: bool | None = None
+    status: Literal["PASS", "REGENERATE", "RELABEL", "DROP"] | None = None
+
+
+class Review(Record):
+    naturalness: Literal["pass", "fix", "reject"] | None = None
+    equivalent: bool | None = None
+    edited: bool = False
+    reviewer: str | None = None
+    notes: str | None = None
+
+
+class Gold(Record):
+    statutes: list[str] = Field(default_factory=list)
+    decisions: list[str] = Field(default_factory=list)
+
+
+class Reference(Record):
+    answer: str | None = None
+    rubric_points: list[str] = Field(default_factory=list)
+    signed_off: bool = False
+
+
+class HistoryEntry(Record):
+    at: str
+    step: str
+    change: str
+
+
+class Seed(Record):
+    """`data/questions_vN.jsonl` and the split files: one line per seed, both languages."""
+
+    seed_id: str = Field(pattern=SEED_ID)
+    split: Split | None = None
+    out_of_scope: bool = False
+    spec: SeedSpec
+    stage_a: StageA | None = None
+    questions: Questions = Field(default_factory=Questions)
+    checks: Checks = Field(default_factory=Checks)
+    review: Review = Field(default_factory=Review)
+    gold: Gold = Field(default_factory=Gold)
+    reference: Reference = Field(default_factory=Reference)
+    provenance: dict = Field(default_factory=dict)
+    history: list[HistoryEntry] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _question_ids_match_seed(self) -> Seed:
+        for lang in ("EN", "FIL"):
+            q = getattr(self.questions, lang)
+            if q is not None and q.question_id != f"{self.seed_id}-{lang}":
+                raise ValueError(
+                    f"questions.{lang}.question_id must be {self.seed_id}-{lang}, "
+                    f"got {q.question_id}"
+                )
+        return self
+
+
+# Run log line (P3.6, M0.1, P5.1, P6.3) --------------------------------------
+
+
+class RetrievedItem(Record):
+    unit_id: str
+    score: float
+    rank: int = Field(ge=1)
+    list_: str = Field(alias="list")  # bm25, dense, rewrite, hyde, sub1, links, ...
+
+
+class LlmCall(Record):
+    purpose: Literal["rewrite", "hyde", "decompose", "answer"]
+    model: str
+    prompt_version: str
+    tokens_in: int = Field(ge=0)
+    tokens_out: int = Field(ge=0)
+    latency_ms: int = Field(ge=0)
+
+
+class RunLogLine(Record):
+    """`runs/<run_id>.jsonl`: one line per question per run."""
+
+    run_id: str
+    condition: Condition
+    split: Split
+    question_id: str
+    seed_id: str = Field(pattern=SEED_ID)
+    lang: Lang
+    route: Route
+    router_confidence: float | None = None
+    retrieved: list[RetrievedItem] = Field(default_factory=list)
+    context_units: list[str] = Field(default_factory=list)
+    abstained: bool = False
+    answer: str | None = None
+    citations: list[str] = Field(default_factory=list)
+    llm_calls: list[LlmCall] = Field(default_factory=list)
+    retrieval_ops: int = Field(default=0, ge=0)
+    router_ms: int = Field(default=0, ge=0)
+    total_ms: int = Field(default=0, ge=0)
+    hardware: str
+    error: str | None = None
+
+
+# Registry row (P0.3) --------------------------------------------------------
+
+
+class RegistryRow(Record):
+    """One row of `runs/registry.csv`. Column order is the field order."""
+
+    run_id: str
+    condition: Condition
+    split: Split
+    step: str
+    code_tag: str
+    config_path: str
+    config_sha256: str
+    corpus_version: str
+    questions_version: str
+    index_version: str
+    generator: str
+    generator_version: str
+    judge: str | None = None
+    judge_version: str | None = None
+    hardware: str
+    started: str | None = None
+    finished: str | None = None
+    status: RunStatus = "planned"
+    n_questions: int | None = Field(default=None, ge=0)
+    notes: str | None = None
+
+
+# Score files (P7) ----------------------------------------------------------
+
+
+class RetrievalScore(Record):
+    """`scores/retrieval_vN.csv`. Metrics are None for questions with no gold."""
+
+    run_id: str
+    question_id: str
+    condition: Condition
+    lang: Lang
+    cs_band: Band | None = None
+    level: Level
+    recall_at_5: float | None = None
+    recall_at_10: float | None = None
+    ndcg_at_10: float | None = None
+    mrr: float | None = None
+
+
+class CitationScore(Record):
+    """`scores/citations_vN.csv`."""
+
+    run_id: str
+    question_id: str
+    n_cited: int = Field(ge=0)
+    n_exist: int = Field(ge=0)
+    n_in_force: int = Field(ge=0)
+    n_in_context: int = Field(ge=0)
+    n_supported: int | None = Field(default=None, ge=0)
+    precision: float | None = None
+    recall: float | None = None
+
+
+class AnswerScore(Record):
+    """`scores/answers_vN.csv`."""
+
+    run_id: str
+    question_id: str
+    points_covered: int = Field(ge=0)
+    points_total: int = Field(ge=0)
+    legally_wrong: bool
+    correct_judge: bool
+    correct_human: bool | None = None  # blank unless sampled
+    faithfulness: float | None = None
+    relevance: float | None = None
+
+
+class LanguageScore(Record):
+    """`scores/language_vN.csv`."""
+
+    run_id: str
+    question_id: str
+    answer_lang: str
+    expected_lang: str
+    match: bool
+
+
+class CostScore(Record):
+    """`scores/cost_vN.csv`."""
+
+    run_id: str
+    question_id: str
+    tokens_in: int = Field(ge=0)
+    tokens_out: int = Field(ge=0)
+    llm_calls: int = Field(ge=0)
+    retrieval_ops: int = Field(ge=0)
+    router_ms: int = Field(ge=0)
+    total_ms: int = Field(ge=0)
+    gpu_seconds: float | None = None
+    pesos: float | None = None
+
+
+# Which record each file holds, and in what format.
+JSONL_RECORDS: tuple[type[Record], ...] = (
+    StatuteUnit,
+    DecisionMeta,
+    DecisionPassage,
+    Seed,
+    RunLogLine,
+)
+JSON_RECORDS: tuple[type[Record], ...] = (CitationGraph,)
+CSV_RECORDS: tuple[type[Record], ...] = (
+    SourceRow,
+    ScrapeLogRow,
+    RegistryRow,
+    RetrievalScore,
+    CitationScore,
+    AnswerScore,
+    LanguageScore,
+    CostScore,
+)
+
+
+def csv_columns(model: type[Record]) -> list[str]:
+    """CSV column names for a record type, in field order (aliases applied)."""
+    return [f.alias or name for name, f in model.model_fields.items()]

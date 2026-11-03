@@ -1,0 +1,4 @@
+# C1 conventional RAG: dense retrieval on the question as written; no fusion, no routing.
+condition: C1
+retrieval:
+  mode: dense_only

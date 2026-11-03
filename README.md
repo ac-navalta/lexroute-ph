@@ -9,44 +9,36 @@ LexRoute-PH is a query router for retrieval-augmented generation (RAG) over Phil
 
 ## Repository layout
 
+The full layout, schemas, configs and commands are in [`docs/Build-specs.md`](docs/Build-specs.md).
+Progress against the M0 acceptance checklist is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
 ```
-configs/          YAML configs (models, retrieval, one file per experiment)
-data/             raw → processed → indexes, plus eval sets (gitignored)
-src/lexroute/
-  scraper/        download statutes, IRRs and SC decisions
-  ingestion/      clean, chunk, embed, index
-  retrieval/      shared retriever (+ reranker)
-  generation/     LLM client and prompts
-  pipelines/      conventional, single-step, translate, multi-step, adaptive
-  router/         complexity + language features → strategy policy
-  evaluation/     answer/retrieval metrics and cost accounting
-  utils/          config loading, logging
-experiments/      one runnable script per research question
-results/          run outputs (runs/) and figures for the paper
-notebooks/        exploration only, no core logic
-tests/            unit tests
-docs/             decision log, literature notes
+configs/          base.yaml plus one small file per condition (c0.yaml … c8.yaml)
+prompts/          versioned prompt templates
+src/lexroute/     the package; one command-line entry point, `lexroute`
+tests/            unit/, integration/, fixtures/
+notebooks/        thin Colab notebooks: install at a git tag, call one command
+docs/             specs, runbooks, design, testing, evidence
+data/ index/ runs/  git-ignored (except runs/registry.csv); mirrored to Google Drive
 ```
 
 ## Setup
 
-```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"            # add ,scrape and/or ,rag as needed
-cp .env.example .env               # then fill in your API keys
-```
-
-## Workflow
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-make scrape      # 1. collect source documents into data/raw
-make index       # 2. clean, chunk, embed into data/indexes
-make baselines   # 3. run conventional + fixed-strategy baselines
-make test
+uv sync                 # create .venv and install pinned dependencies from uv.lock
+cp .env.example .env    # then fill in keys; never commit .env
 ```
 
-Every pipeline implements the same interface (`src/lexroute/pipelines/base.py`), so experiments can loop over all of them and compare results fairly.
+## Everyday commands
+
+```bash
+uv run lexroute --help  # every subcommand, by runbook step
+uv run pytest           # tests (CPU, stub LLM, no network)
+uv run ruff check .     # lint
+uv run ruff format .    # format
+```
 
 ## Research questions (draft)
 
@@ -57,4 +49,4 @@ Every pipeline implements the same interface (`src/lexroute/pipelines/base.py`),
 
 ## Contributing
 
-One branch per component (`scraper`, `baseline-rag`, `router`, ...), merged into `main` through pull requests. Never commit `.env` or anything under `data/` except small samples.
+Commit messages start with the runbook step ID, e.g. `P1.2: parse article headings`. Never commit `.env`, `data/`, `index/` or `runs/` (except `runs/registry.csv`).

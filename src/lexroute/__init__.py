@@ -1,3 +1,3 @@
-"""LexRoute-PH: language- and complexity-aware adaptive RAG for Philippine civil law QA."""
+"""LexRoute-PH: adaptive RAG for Philippine civil-law questions."""
 
 __version__ = "0.1.0"

@@ -1,0 +1,4 @@
+# C5 rule router.
+condition: C5
+router:
+  type: rules
