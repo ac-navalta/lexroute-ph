@@ -36,6 +36,18 @@ Team decisions (2026-11-03):
 
 Done so far:
 - `scrape/cache.py`: robots first, at most 1 request per 5 s per host (a longer Crawl-delay wins), an add-only raw cache, one retry with backoff. Tested offline with a fake client.
+- Network access was granted and the fixtures are saved in `tests/fixtures/raw/`: 10 requests, robots.txt included. Neither LawPhil host serves a robots.txt.
+- `ingest/articles.py`: the Civil Code page parses into all 2,270 articles with their hierarchy and cross-references. The Art. 1673 golden file is `tests/fixtures/golden/cc_1673.json`.
+  - First-pass validity comes from the page's own notes. Only Art. 1146 has one (amended by PD 1755).
+  - The page has **no** Family Code repeal notes, so that rule needs a cited source (open question).
+
+Findings on decision pages (from the three fixtures):
+- **Header:** division, a G.R. line (bracketed or not; `No.` or `Nos. 262727-28`), the caption, then "D E C I S I O N" and the ponente. CSS classes vary between pages.
+- **Section headings vary:** "Antecedents", "Issues" and "Ruling of the Court"; "The Antecedents" through "The Ruling of the Court"; or bare Roman numerals "I", "II" with no cue words, which needs the fallback.
+- **"WHEREFORE" also opens quoted lower-court rulings** (block quotes), not just the Court's own disposition. One decision ends with "ACCORDINGLY" instead.
+- **Footnotes** follow a `Footnotes` heading. Markers are `<nt>N</nt>`. Body text also uses the footnote CSS class for quoted provisions.
+- **Separate opinions** (concurring or dissenting) are separate pages.
+
 
 
 - [ ] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
