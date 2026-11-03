@@ -23,24 +23,18 @@ derivation notes such as "(1569a)" and "(n)" are kept as printed.
 
 from __future__ import annotations
 
-import html
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from lexroute.ingest.pages import BR as _BR
+from lexroute.ingest.pages import ENCODING, WATERMARK, clean
+from lexroute.ingest.pages import TAG as _TAG
+from lexroute.ingest.pages import P as _P
 from lexroute.ingest.validity import apply_repeal, family_code_repeal
 from lexroute.schemas import StatuteUnit
 
 LAW = "CC"
-ENCODING = "cp1252"  # the page declares windows-1252
-
-_P = re.compile(r"<p\b([^>]*)>(.*?)</p>", re.S | re.I)
-_TAG = re.compile(r"<[^>]+>")
-# LawPhil hides an obfuscated "lawphil" watermark in <cite> tags (e.g. "(awÞhi(");
-# it is not source text and is removed before parsing.
-WATERMARK = re.compile(r"<cite>.*?</cite>", re.S | re.I)
-_BR = re.compile(r"<br\s*/?>", re.I)
 _LEVEL = re.compile(r"^(BOOK|TITLE|CHAPTER|SECTION)\s+([0-9IVXLC]+)\.?$")
 _UNNUMBERED_TITLES = ("PRELIMINARY TITLE", "TRANSITIONAL PROVISIONS", "REPEALING CLAUSE")
 # An article marker: bold "Article N." at the start of a paragraph, or plain "ARTICLE N."
@@ -50,12 +44,6 @@ _AMENDED = re.compile(r"\((As amended by [^)]*)\)")
 _FOOTNOTE_MARK = re.compile(r"<a\s+class=\"?nt\"?[^>]*>.*?</a>", re.S | re.I)
 # The enactment line ends the Code; the page's footnotes follow it.
 _END = re.compile(r"^Approved:")
-
-
-def clean(text: str) -> str:
-    """NFC, unescape entities, collapse whitespace. Never rewords."""
-    text = unicodedata.normalize("NFC", html.unescape(text)).replace("\xa0", " ")
-    return " ".join(text.split())
 
 
 def _text(fragment: str) -> str:

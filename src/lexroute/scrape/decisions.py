@@ -24,12 +24,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from lexroute import io
+from lexroute.ingest.pages import ENCODING
 from lexroute.ingest.segments import gr_numbers, parse_long_date
 from lexroute.schemas import ScrapeLogRow, csv_columns
 from lexroute.scrape.cache import Fetcher
 
 INDEX_URL = "https://www.lawphil.net/judjuris/judjuris.html"
-ENCODING = "cp1252"
 _MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
 _ROW = re.compile(r"<tr[^>]*class=\"?xy\"?[^>]*>(.*?)</tr>", re.S | re.I)
 _FIRST_LINK = re.compile(

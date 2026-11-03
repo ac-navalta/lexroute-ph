@@ -20,28 +20,23 @@ Page structure (checked on three saved decisions, 2026-11-03):
 from __future__ import annotations
 
 import datetime as dt
-import html
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lexroute.ingest.citations import civil_relevance, find_citations, unique
-from lexroute.io import sha256_file
+from lexroute.ingest.citations import find_citations, unique
+from lexroute.ingest.pages import BR as _BR
+from lexroute.ingest.pages import ENCODING, WATERMARK, clean
+from lexroute.ingest.pages import TAG as _TAG
+from lexroute.ingest.pages import P as _P
+from lexroute.io import sha256_bytes
 from lexroute.schemas import DecisionMeta, DecisionPassage
 
-ENCODING = "cp1252"
 PASSAGE_WORDS = 250  # default; confirm in M0
 HEADING_MAX_WORDS = 12
 
-_P = re.compile(r"<p\b([^>]*)>(.*?)</p>", re.S | re.I)
 _CLASS = re.compile(r'class\s*=\s*"?([^">]*)"?', re.I)
 _NT = re.compile(r"<nt>(.*?)</nt>", re.S | re.I)
-_TAG = re.compile(r"<[^>]+>")
-# LawPhil hides an obfuscated "lawphil" watermark in <cite> tags (e.g. "(awÞhi(");
-# it is not source text and is removed before parsing.
-WATERMARK = re.compile(r"<cite>.*?</cite>", re.S | re.I)
-_BR = re.compile(r"<br\s*/?>", re.I)
 _MONTH = (
     r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
 )
@@ -86,11 +81,6 @@ def parse_long_date(text: str) -> dt.date:
         raise ValueError(f"not a date: {text!r}")
     month = m.group("month").capitalize()
     return dt.datetime.strptime(f"{month} {m.group('day')} {m.group('year')}", "%B %d %Y").date()
-
-
-def clean(text: str) -> str:
-    text = unicodedata.normalize("NFC", html.unescape(text)).replace("\xa0", " ")
-    return " ".join(text.split())
 
 
 @dataclass
@@ -278,6 +268,7 @@ def parse_decision(
     flush()
 
     all_text = [b.text for b in body] + footnotes
+    all_cites = [c for t in all_text for c in find_citations(t)]  # one scan, with repeats
     meta = DecisionMeta(
         cite_id=cite_id,
         all_gr_numbers=numbers,
@@ -286,8 +277,8 @@ def parse_decision(
         ponente=ponente,
         caption=caption,
         criminal_caption=caption.upper().startswith("PEOPLE OF THE PHILIPPINES"),
-        civil_relevance=civil_relevance(all_text),
-        cites=unique(c for t in all_text for c in find_citations(t)),
+        civil_relevance=sum(c.startswith("CC-") for c in all_cites),
+        cites=unique(all_cites),
         segmentation="cues" if cue_found else "fallback",
         footnotes=footnotes,
         source_url=source_url,
@@ -321,12 +312,13 @@ def ingest_decisions(log_rows, passage_words: int = PASSAGE_WORDS) -> IngestResu
     for row in log_rows:
         if row.status != "ok" or not row.raw_path:
             continue
+        raw = Path(row.raw_path).read_bytes()  # read once: parsed and hashed
         try:
             d = parse_decision(
-                Path(row.raw_path).read_bytes(),
+                raw,
                 source_url=row.url,
                 retrieved_at=row.fetched_at,
-                source_sha256=sha256_file(row.raw_path),
+                source_sha256=sha256_bytes(raw),
                 passage_words=passage_words,
             )
         except ValueError as e:
