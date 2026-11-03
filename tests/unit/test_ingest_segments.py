@@ -210,6 +210,11 @@ def test_malformed_pages_raise(missing, header):
         ("100, 200 and 300", ["GR-100", "GR-200", "GR-300"]),
         ("262727-262700", ["GR-262727", "GR-262700"]),  # not an increasing range: both kept
         ("E-000001", ["GR-E-000001"]),  # letter prefix kept, digits as printed
+        ("E-000001 & 000002", ["GR-E-000001", "GR-E-000002"]),  # the prefix carries
+        ("E-000001-02", ["GR-E-000001", "GR-E-000002"]),  # zero padding kept in a range
+        ("000099-01", ["GR-000099", "GR-000100", "GR-000101"]),  # suffix rolls over: carry
+        ("000099-50", ["GR-000099"]),  # carry would span 51 numbers: never made up
+        ("262727-99", ["GR-262727", "GR-262799"]),  # increasing but too long: both
     ],
 )
 def test_gr_numbers(spec, ids):
@@ -234,6 +239,13 @@ def test_gr_numbers(spec, ids):
         ("The Ruling of the Court", "ruling"),
         ("Our Ruling", "ruling"),
         ("The Court's Ruling", "ruling"),
+        ("The Court\u2019s Ruling", "ruling"),  # curly apostrophe, as LawPhil prints it
+        ("THIS COURT\u2019S RULING", "ruling"),
+        ("Ruling of the Supreme Court", "ruling"),
+        ("Ruling of the Honorable Supreme Court", "ruling"),
+        ("Decision of the Court", "other"),  # the Supreme Court, not a lower court
+        ("Proceedings before the Court", "other"),
+        ("Proceedings before this Court", "other"),
         ("Ruling", "ruling"),
         ("Ruling of this Court", "ruling"),
         ("Ruling of the Court of Tax Appeals", "facts"),

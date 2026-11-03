@@ -626,7 +626,7 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 3. **Cues: headings.** A heading is a short centred line (at most 12 words, not ending in a full stop) that matches a cue. Centred only, because transcript lines such as "COURT:" are also short:
    - "antecedent", "facts", "factual", "the case", or "ruling/decision/proceedings of the" a lower court or agency (RTC, MTC, MeTC, MTCC, CA, Sandiganbayan, CSC, NLRC, …) → **facts**
    - "issue" → **issues**
-   - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**
+   - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**. "The Court" is the Supreme Court, so "Ruling of the Supreme Court" counts, and "Decision of the Court" or "Proceedings before the Court" is not a lower court. A curly apostrophe (’) counts as an apostrophe.
    - any other heading, such as the parties' arguments → **other**
 4. **"WHEREFORE" alone is not a cue,** because decisions quote lower-court dispositions that also start with it.
 5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".

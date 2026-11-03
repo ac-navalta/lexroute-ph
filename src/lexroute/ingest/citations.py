@@ -6,8 +6,10 @@ Recognised forms (case-insensitive), for the M0 sources:
 * Civil Code: "Article 1673 of the (New) Civil Code", "Arts. 1670 and 1687 of the
   Civil Code", "Article 1670 in relation to Article 1687 of the Civil Code" (both),
   "Article 1673, Civil Code", "CIVIL CODE, art. 1673", "Civil Code,
-  Article 1673". An article number with no Civil Code named next to it is not
-  counted (it may belong to another law, e.g. the Family Code).
+  Article 1673", and with a comma before "of": "Article 1159, of the Civil
+  Code", "Article 2176, in relation to Article 2180, of the Civil Code". An
+  article number with no Civil Code named next to it is not counted (it may
+  belong to another law, e.g. the Family Code).
 * Rule 70 of the Rules of Court: "Rule 70, Section 2", "Section 2, Rule 70",
   "Section 2 of Rule 70" -> ROC70-2.
 * RA 9653: "Section 9 of Republic Act No. 9653", "Sec. 9, R.A. No. 9653" -> RA9653-9.
@@ -21,11 +23,12 @@ from collections.abc import Iterable
 CC_MAX = 2270
 _N = r"\d+(?:-[A-Z])?"
 _REL = r"in\s+relation\s+to\s+(?:articles?|arts?\.)"
-_LIST = rf"{_N}(?:\s*(?:,\s*(?:and|or)?|and|or|&|{_REL})\s*{_N})*"
+_LIST = rf"{_N}(?:\s*(?:,\s*(?:and|or|{_REL})?|and|or|&|{_REL})\s*{_N})*"
 _ARTS = rf"\b(?:articles?|arts?\.)\s*({_LIST})"
 _CIVIL = r"(?:new\s+|philippine\s+)?civil\s+code(?:\s+of\s+the\s+philippines)?"
 
-_CC_AFTER = re.compile(rf"{_ARTS}\s*(?:,\s*|\s+of\s+(?:the\s+|our\s+)?){_CIVIL}", re.I)
+_OF = r"of\s+(?:the\s+|our\s+)?"
+_CC_AFTER = re.compile(rf"{_ARTS}(?:\s*,\s*(?:{_OF})?|\s+{_OF}){_CIVIL}", re.I)
 _CC_BEFORE = re.compile(rf"\b{_CIVIL}\s*,\s*{_ARTS}", re.I)
 _SECS = r"\b(?:sections?|secs?\.)\s*(\d+(?:\s*(?:,|and|&)\s*\d+)*)"
 _ROC70 = re.compile(

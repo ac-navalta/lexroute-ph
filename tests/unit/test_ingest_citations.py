@@ -18,6 +18,13 @@ from lexroute.ingest.citations import civil_relevance, find_citations, unique
         ("CIVIL CODE, art. 1146.", ["CC-1146"]),
         ("Civil Code, Article 1159", ["CC-1159"]),
         ("Article 1670 in relation to Article 1687 of the Civil Code", ["CC-1670", "CC-1687"]),
+        ("Article 1159, of the Civil Code", ["CC-1159"]),
+        (
+            "Article 2176, in relation to Article 2180, of the Civil Code",
+            ["CC-2176", "CC-2180"],
+        ),
+        ("Articles 19, 20, and 21, of the New Civil Code", ["CC-19", "CC-20", "CC-21"]),
+        ("Article 36, of the Family Code", []),
         ("Article 36 of the Family Code", []),
         ("Article 9999 of the Civil Code", []),
         ("Rule 70, Section 2 of the Rules of Court", ["ROC70-2"]),

@@ -61,13 +61,16 @@ _DISPOSITION = re.compile(r"^(?:WHEREFORE|ACCORDINGLY)\b", re.I)
 
 _RULING = re.compile(
     # "the Court" alone is the Supreme Court; "the Court of Appeals" is a lower court.
-    r"\bruling of (?:this|the) (?:honorable )?court\b(?!\s+of\b)"
+    r"\bruling of (?:this|the) (?:honorable )?(?:supreme )?court\b(?!\s+of\b)"
     r"|\bour ruling\b|\bthe court'?s ruling\b|^(?:the )?ruling$|^this court'?s ruling\b",
     re.I,
 )
 _LOWER = re.compile(
-    r"\b(?:ruling|rulings|decision|decisions|proceedings?|judgment)s?\s+(?:of|before)\s+(?:the\s+)?"
-    r"(?!(?:this\s+|honorable\s+|supreme\s+)?court\b(?!\s+of\b))\S+",
+    r"\b(?:ruling|rulings|decision|decisions|proceedings?|judgment)s?\s+(?:of|before)\s+"
+    # The Supreme Court check comes before the optional "the", so backtracking over
+    # "the" cannot slip past it ("Ruling of the Supreme Court" is not a lower court).
+    r"(?!(?:the\s+)?(?:this\s+|honorable\s+|supreme\s+)*court\b(?!\s+of\b))"
+    r"(?:the\s+)?\S+",
     re.I,
 )
 _FACTS = re.compile(r"antecedent|\bfacts?\b|factual|^(?:the )?case$", re.I)
@@ -109,33 +112,53 @@ def _blocks(page: str) -> list[_Block]:
     return out
 
 
+MAX_GR_RANGE = 20  # a longer "range" is read as two separate numbers
+
+
 def gr_numbers(spec: str) -> list[str]:
     """'251903' -> [GR-251903]; '262727-28' -> [GR-262727, GR-262728]; '1 & 2' -> both;
-    'E-01837' -> [GR-E-01837] (a letter prefix is kept, digits as printed)."""
+    'E-01837' -> [GR-E-01837] (a letter prefix is kept, digits as printed, and carries
+    to the bare numbers after it: 'E-01837 & 01838' -> both with the prefix)."""
     out: list[str] = []
+    prefix = ""
     for part in re.split(r"\s*(?:,|&|\band\b)\s*", spec.strip()):
-        part = part.strip()
-        if not part:
+        m = re.fullmatch(r"(?:([A-Z]{1,3})\s*[-–]\s*)?(\d+)(?:\s*[-–]\s*(\d+))?", part.strip())
+        if m is None:
             continue
-        prefixed = re.fullmatch(r"([A-Z]{1,3})\s*[-–]\s*(\d+)", part)
-        if prefixed:
-            out.append(f"GR-{prefixed.group(1)}-{prefixed.group(2)}")
-            continue
-        m = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", part)
-        if m:
-            first, tail = m.groups()
-            last = first[: len(first) - len(tail)] + tail if len(tail) < len(first) else tail
-            if int(last) > int(first) and int(last) - int(first) <= 20:
-                out += [f"GR-{n}" for n in range(int(first), int(last) + 1)]
-                continue
-            out += [f"GR-{first}", f"GR-{last}"]
-        elif part.isdigit():
-            out.append(f"GR-{part}")
+        letters, first, second = m.groups()
+        if letters:
+            prefix = f"{letters}-"
+        out += [f"GR-{prefix}{n}" for n in _gr_range(first, second)]
     return list(dict.fromkeys(out))
 
 
+def _gr_range(first: str, second: str | None) -> list[str]:
+    """Expand 'first-second'. A short second part replaces the last digits of the first
+    ('262727-28'); if that is not larger, the digits before it carry ('262799-01' ->
+    262799..262801). A number that would have to be guessed is never made up: an
+    unusable short suffix keeps the first number only."""
+    if second is None:
+        return [first]
+    width = len(first)
+
+    def span(last: str) -> list[str] | None:
+        if len(last) == width and 0 < int(last) - int(first) <= MAX_GR_RANGE:
+            return [str(n).zfill(width) for n in range(int(first), int(last) + 1)]
+        return None
+
+    if len(second) >= width:  # two full numbers, as printed
+        return span(second) or [first, second]
+    head = first[: width - len(second)]
+    last = head + second
+    if int(last) > int(first):
+        return span(last) or [first, last]
+    carried = str(int(head) + 1).zfill(len(head)) + second
+    return span(carried) or [first]
+
+
 def segment_of(heading: str) -> str:
-    h = heading.strip().rstrip(":")
+    # LawPhil pages use the curly apostrophe (cp1252 0x92): "The Court’s Ruling".
+    h = heading.strip().rstrip(":").replace("\u2019", "'")
     if _RULING.search(h):
         return "ruling"
     if _LOWER.search(h) or _FACTS.search(h):

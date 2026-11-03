@@ -251,12 +251,15 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Citation checker: "in force" means not repealed | M0 validity is mostly `unverified`; see Evidence |
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
 | 2026-11-03 | Decision `cite_id`: a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`); also in CONVENTIONS.md, and the citation checker accepts it | Found in the v0 crawl; the user chose the form |
+| 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
 
 ## Small choices made in code (veto any of them)
 
 - A special division ("SPECIAL THIRD DIVISION") is recorded as the division it is drawn from (`third`); the schema has no special divisions.
 - Month-page rows with no HTML page (`<a class=nya xref=…>`) get no scrape-log row (the log's status values are unchanged); `scrape decisions` prints them.
 - A ponente is recorded as printed, even when LawPhil doubles the title (`LOPEZ, J., J.`).
+- G.R. ranges: a short suffix that is not larger than the first number carries ("262799-01" → 262799–262801). If the result would span more than 20 numbers, only the first number is kept, so no G.R. number is ever made up. A letter prefix carries to the bare numbers after it ("E-01837 & 01838").
+- The fetcher retries only transient failures (network error, 429, 5xx); a 404 is final for that run. A 401/403 robots.txt means "disallow everything".
 
 - `retrieval.mode: off`, `reranker: off` and `hyde: off`: YAML reads a bare `off` as false, so the loader treats false as "off" (and `hyde` is a bool).
 - The config hash is the SHA-256 of the merged config as canonical JSON, so a change to `base.yaml` changes every condition's hash.
