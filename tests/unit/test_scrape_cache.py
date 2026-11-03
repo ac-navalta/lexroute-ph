@@ -87,6 +87,16 @@ def test_fetch_saves_raw_and_second_fetch_hits_cache(tmp_path):
     assert len(client.calls) == n  # no new request
 
 
+def test_cache_hit_reports_when_the_page_was_saved(tmp_path):
+    import os
+
+    f, _, _ = make(tmp_path, {f"{HOST}/a.html": page()})
+    first = f.fetch(f"{HOST}/a.html")
+    saved = 1_762_192_620  # 2025-11-03T17:57:00Z
+    os.utime(first.raw_path, (saved, saved))
+    assert f.fetch(f"{HOST}/a.html").fetched_at == "2025-11-03T17:57:00Z"
+
+
 def test_user_agent_sent(tmp_path):
     f, client, _ = make(tmp_path, {f"{HOST}/a.html": page()})
     f.fetch(f"{HOST}/a.html")

@@ -7,7 +7,8 @@
 * **Rate limit.** One request at a time, at least `min_interval` seconds apart
   per host; a longer robots.txt Crawl-delay wins.
 * **Cache.** Every page is saved raw under the cache root, mirroring the URL
-  path, and is never fetched twice or overwritten.
+  path, and is never fetched twice or overwritten. A cache hit reports the
+  time the page was saved (the file's modification time) as `fetched_at`.
 * **Retry once.** A failed request is retried once; HTTP 429 and 5xx wait
   `backoff` seconds (or the server's Retry-After) first.
 """
@@ -76,8 +77,16 @@ class FetchResult:
         return self.status == "ok"
 
 
+def _iso(t: dt.datetime) -> str:
+    return t.astimezone(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
 def _now() -> str:
-    return dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return _iso(dt.datetime.now(dt.UTC))
+
+
+def _saved_at(path: Path) -> str:
+    return _iso(dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC))
 
 
 def cache_path(root: Path, url: str) -> Path:
@@ -177,7 +186,14 @@ class Fetcher:
         if path.exists():
             data = path.read_bytes()
             return FetchResult(
-                url, "ok", 200, 0, _now(), str(path), hashlib.sha256(data).hexdigest(), True
+                url,
+                "ok",
+                200,
+                0,
+                _saved_at(path),
+                str(path),
+                hashlib.sha256(data).hexdigest(),
+                True,
             )
         if not self.allowed(url):
             return FetchResult(url, "skipped_robots", None, 0, _now(), None, None, False)
