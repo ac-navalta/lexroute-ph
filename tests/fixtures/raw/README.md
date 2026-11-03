@@ -7,6 +7,7 @@ Full, unmodified copies of LawPhil pages, saved on 2026-11-03 by `lexroute.scrap
 | File | Why it is a fixture |
 | --- | --- |
 | `lawphil.net/statutes/repacts/ra1949/ra_386_1949.html` | The Civil Code (RA 386), the whole page: statute parser, Art. 1673 golden test |
+| `lawphil.net/executive/execord/eo1987/eo_209_1987.html` | The Family Code (EO 209): its repealing clause (Art. 253 on this page) is the source of the first-pass `repealed` flags |
 | `www.lawphil.net/judjuris/judjuris.html` | Main jurisprudence index: links to the year pages |
 | `www.lawphil.net/judjuris/juri2025/juri2025.html` | 2025 year page: links to all 12 month pages |
 | `www.lawphil.net/judjuris/juri2026/juri2026.html` | 2026 year page, partial: only Jan, Feb, Apr and Aug were listed when saved |
