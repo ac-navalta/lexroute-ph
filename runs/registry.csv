@@ -1,0 +1,2 @@
+run_id,condition,split,step,code_tag,config_path,config_sha256,corpus_version,questions_version,index_version,generator,generator_version,judge,judge_version,hardware,started,finished,status,n_questions,notes
+C0_m0_20261103_01f9864,C0,m0,P0.3,01f9864,configs/c0.yaml,4e9951b251a4da3118bbf6ddced9458ce260882fa6c16da62e80823daabcae83,v0,v0,v0,stub,stub-v1,none,none,cpu,2026-11-03T16:10:42Z,2026-11-03T16:10:42Z,done,0,dummy
