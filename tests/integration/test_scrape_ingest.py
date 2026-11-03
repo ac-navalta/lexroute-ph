@@ -19,6 +19,7 @@ from lexroute.schemas import (
 from lexroute.scrape import cache
 from lexroute.scrape.cache import Fetcher, Response, cache_path
 from lexroute.scrape.decisions import (
+    CrawlNotes,
     crawl,
     listings,
     month_urls,
@@ -124,7 +125,7 @@ def test_scrape_decisions_logs_every_listing_and_resumes(tmp_path):
     ok = [r for r in rows if r.status == "ok"]
     assert sorted(r.gr_number for r in ok) == ["GR-251903", "GR-258710", "GR-262727"]
     failed = [r for r in rows if r.status == "failed"]
-    assert len(failed) == 4 and all(r.http_code == 404 and r.attempts == 2 for r in failed)
+    assert len(failed) == 4 and all(r.http_code == 404 and r.attempts == 1 for r in failed)
     # Resume: ok decisions are skipped; failed ones are tried again and logged again.
     again = scrape_decisions(f, JAN27, JAN27, log)
     assert len(again) == 4 and {r.status for r in again} == {"failed"}
@@ -349,9 +350,55 @@ def test_rows_without_an_html_page_are_reported_not_fetched():
 
 def test_crawl_collects_rows_without_a_page(tmp_path):
     jan = (dt.date(2026, 1, 1), dt.date(2026, 1, 31))
-    no_page = []
-    got = list(crawl(fetcher(tmp_path), *jan, no_page))
-    assert len(got) == 3 and [x.gr_number for x in no_page] == ["GR-261757", "GR-279413"]
+    notes = CrawlNotes()
+    got = list(crawl(fetcher(tmp_path), *jan, notes))
+    assert len(got) == 3 and [x.gr_number for x in notes.no_page] == ["GR-261757", "GR-279413"]
+    assert notes.failed_pages == []
+
+
+def test_crawl_skips_a_failed_month_page_and_goes_on(tmp_path):
+    class NoFeb(FixtureClient):
+        def get(self, url, headers):
+            if url.endswith("/feb2026/feb2026.html"):
+                self.calls.append(url)
+                return Response(503, b"", {})
+            return super().get(url, headers)
+
+    notes = CrawlNotes()
+    got = list(crawl(fetcher(tmp_path, NoFeb()), dt.date(2026, 1, 1), dt.date(2026, 4, 30), notes))
+    # Jan is listed; Feb fails (503) and the crawl goes on to Apr (not saved: 404).
+    assert {x.url.rsplit("/", 2)[1] for x in got} == {"jan2026"}
+    assert [w.split("/")[-1] for w in notes.failed_pages] == [
+        "feb2026.html: failed (HTTP 503)",
+        "apr2026.html: failed (HTTP 404)",
+    ]
+
+
+def test_cli_reports_failed_listing_pages(offline, monkeypatch, capsys):
+    class NoFeb(FixtureClient):
+        def get(self, url, headers):
+            if url.endswith("/feb2026/feb2026.html"):
+                return Response(503, b"", {})
+            return super().get(url, headers)
+
+    monkeypatch.setattr(cache, "UrllibClient", NoFeb)
+    args = ["--from", "2026-02-01", "--to", "2026-02-28", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 1
+    err = capsys.readouterr().err
+    assert "listing page skipped" in err and "1 listing pages failed; rerun to resume" in err
+
+
+def test_cli_index_failure_is_a_clean_error(offline, monkeypatch, capsys):
+    class NoIndex(FixtureClient):
+        def get(self, url, headers):
+            if url.endswith("/judjuris.html"):
+                return Response(500, b"", {})
+            return super().get(url, headers)
+
+    monkeypatch.setattr(cache, "UrllibClient", NoIndex)
+    args = ["--from", "2026-02-01", "--to", "2026-02-28", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 1
+    assert "error: index page" in capsys.readouterr().err
 
 
 def test_cli_reports_rows_without_a_page(offline, capsys):

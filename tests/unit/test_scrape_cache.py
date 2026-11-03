@@ -133,17 +133,20 @@ def test_two_failures_logged_as_failed(tmp_path):
     assert 30 in t.sleeps  # unparseable Retry-After -> default backoff
 
 
-def test_404_retried_once_without_backoff(tmp_path):
-    f, client, t = make(tmp_path, {})
-    r = f.fetch(f"{HOST}/missing.html")
-    assert r.status == "failed" and r.http_code == 404 and r.attempts == 2
-    assert sum(u.endswith("missing.html") for u, _ in client.calls) == 2
+@pytest.mark.parametrize("code", [404, 410, 403])
+def test_final_answers_are_not_retried(tmp_path, code):
+    f, client, t = make(tmp_path, {f"{HOST}/gone.html": Response(code, b"", {})})
+    r = f.fetch(f"{HOST}/gone.html")
+    assert (r.status, r.http_code, r.attempts) == ("failed", code, 1)
+    assert sum(u.endswith("gone.html") for u, _ in client.calls) == 1
+    assert t.sleeps == [5.0]  # only the rate-limit wait after robots.txt; no backoff
 
 
 def test_network_error_counts_as_failure(tmp_path):
-    f, _, _ = make(tmp_path, {f"{HOST}/a.html": [OSError("reset")]})
+    f, _, t = make(tmp_path, {f"{HOST}/a.html": [OSError("reset")]}, backoff=30)
     r = f.fetch(f"{HOST}/a.html")
-    assert r.status == "failed" and r.http_code is None
+    assert r.status == "failed" and r.http_code is None and r.attempts == 2
+    assert 30 in t.sleeps  # a network error is transient: backoff, then one retry
 
 
 def test_missing_robots_allows_everything(tmp_path):
@@ -157,7 +160,22 @@ def test_missing_robots_allows_everything(tmp_path):
 def test_unreachable_robots_disallows_host(tmp_path, robots):
     f, client, _ = make(tmp_path, {f"{HOST}/robots.txt": robots, f"{HOST}/a.html": page()})
     assert f.fetch(f"{HOST}/a.html").status == "skipped_robots"
-    assert len(client.calls) == 1
+    assert [u for u, _ in client.calls] == [f"{HOST}/robots.txt"] * 2  # one retry, no page
+
+
+@pytest.mark.parametrize("code", [401, 403])
+def test_refused_robots_disallows_host(tmp_path, code):
+    routes = {f"{HOST}/robots.txt": Response(code, b"", {}), f"{HOST}/a.html": page()}
+    f, client, _ = make(tmp_path, routes)
+    assert f.fetch(f"{HOST}/a.html").status == "skipped_robots"
+    assert len(client.calls) == 1  # refused is an answer: no retry, no page
+
+
+def test_robots_retried_once_after_a_blip(tmp_path):
+    robots = [Response(503, b"", {"Retry-After": "2"}), ROBOTS]
+    f, client, t = make(tmp_path, {f"{HOST}/robots.txt": robots, f"{HOST}/a.html": page()})
+    assert f.fetch(f"{HOST}/a.html").ok
+    assert 2.0 in t.sleeps and sum(u.endswith("robots.txt") for u, _ in client.calls) == 2
 
 
 def test_robots_fetched_once_per_host(tmp_path):

@@ -19,10 +19,10 @@ Both LawPhil start URLs were given by the team. `lawphil.net` and `www.lawphil.n
 
 All scraping follows these rules. The scraper code enforces them, and live scraping runs only when a person starts it.
 
-- **Robots first.** The scraper reads each host's robots.txt before the first request and skips any disallowed URL, logging it as `skipped_robots`.
+- **Robots first.** The scraper reads each host's robots.txt before the first request and skips any disallowed URL, logging it as `skipped_robots`. A robots.txt that refuses us (401, 403) or stays unreachable after one retry counts as "disallow everything".
 - **Rate limit (proposed):** one request at a time, at most one request every 5 seconds per host. A robots.txt `Crawl-delay` that is longer wins.
 - **Cache everything.** Every page is saved raw under `data/raw/` with its URL, retrieval time and SHA-256, and is never fetched twice. Parsing reads only the cache.
-- **Failures.** Retry once after a failure (P1.3), and back off on HTTP 429 or 5xx. Every failure is logged in `data/scrape_log_vN.csv`.
+- **Failures.** Retry once after a transient failure (a network error, HTTP 429 or 5xx), backing off first (P1.3). Other answers, such as 404, are final and are not requested again in that run. Every failure is logged in `data/scrape_log_vN.csv`, and a rerun of the same version tries failed decisions once more.
 - **Identify honestly.** The User-Agent names the project (`LexRoute-PH thesis research scraper`), with no impersonation of a browser and no personal contact details.
 - **Scope.** Only the pages the study needs: the statutes above and one year of decisions in M0, then the chosen date window at full scale.
 

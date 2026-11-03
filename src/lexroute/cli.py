@@ -265,7 +265,7 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
     import datetime as dt
 
     from lexroute.scrape.cache import Fetcher
-    from lexroute.scrape.decisions import INDEX_URL, scrape_decisions
+    from lexroute.scrape.decisions import INDEX_URL, CrawlNotes, scrape_decisions
 
     try:
         start, end = dt.date.fromisoformat(ns.date_from), dt.date.fromisoformat(ns.date_to)
@@ -278,14 +278,21 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
         print(f"would crawl {INDEX_URL} for decisions dated {start} to {end}")
         print(f"would save pages under {DATA / 'raw/decisions'} and log them in {log}")
         return 0
-    no_page: list = []
-    rows = scrape_decisions(Fetcher(DATA / "raw" / "decisions"), start, end, log, no_page)
+    notes = CrawlNotes()
+    try:
+        rows = scrape_decisions(Fetcher(DATA / "raw" / "decisions"), start, end, log, notes)
+    except RuntimeError as e:
+        return _fail(f"{e}; nothing more was crawled (rerun to resume)")
     failed = [r for r in rows if r.status != "ok"]
     print(f"{len(rows)} decisions logged in {log}; {len(failed)} not ok")
-    if no_page:
-        print(f"{len(no_page)} listed without an HTML page (not fetched):")
-        for item in no_page:
+    if notes.no_page:
+        print(f"{len(notes.no_page)} listed without an HTML page (not fetched):")
+        for item in notes.no_page:
             print(f"  {item.gr_number} {item.date} {item.url}")
+    if notes.failed_pages:
+        for why in notes.failed_pages:
+            print(f"error: listing page skipped: {why}", file=sys.stderr)
+        return _fail(f"{len(notes.failed_pages)} listing pages failed; rerun to resume")
     return 0
 
 

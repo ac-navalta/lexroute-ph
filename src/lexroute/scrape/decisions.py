@@ -5,9 +5,11 @@ Only G.R. cases are kept, and only the main decision (the first link in the
 row); separate opinions are separate links and are skipped. A row whose main
 link is greyed out (`<a class=nya xref=...>`: listed, but no HTML page yet) is
 not fetched; it is reported as unavailable. Every decision
-fetched or failed gets a row in data/scrape_log_vN.csv. Re-running with the
-same version resumes: decisions already logged `ok` are skipped, and pages
-already in the cache are never fetched again.
+fetched or failed gets a row in data/scrape_log_vN.csv. A year or month page
+that cannot be fetched is reported and skipped, and the crawl goes on; only the
+main index is required. Re-running with the same version resumes: decisions
+already logged `ok` are skipped, and pages already in the cache are never
+fetched again.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import datetime as dt
 import html
 import re
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from lexroute import io
@@ -106,16 +108,34 @@ def unavailable(month_url: str, month_html: str, start: dt.date, end: dt.date) -
     return _rows(_NO_PAGE, month_url, month_html, start, end)
 
 
+@dataclass
+class CrawlNotes:
+    """What a crawl could not collect, for the caller to report."""
+
+    no_page: list[Listing] = field(default_factory=list)  # listed, no HTML page yet
+    failed_pages: list[str] = field(default_factory=list)  # year/month pages, with reason
+
+
 def crawl(
-    fetcher: Fetcher, start: dt.date, end: dt.date, no_page: list[Listing] | None = None
+    fetcher: Fetcher, start: dt.date, end: dt.date, notes: CrawlNotes | None = None
 ) -> Iterator[Listing]:
-    """Yield every fetchable listing; rows without an HTML page go into `no_page`."""
+    """Yield every fetchable listing. The main index must load (RuntimeError if not);
+    a year or month page that fails is noted in `notes.failed_pages` and skipped."""
+    notes = notes if notes is not None else CrawlNotes()
     index = _page(fetcher, INDEX_URL)
     for y in year_urls(index, start, end):
-        for m in month_urls(y, _page(fetcher, y), start, end):
-            page = _page(fetcher, m)
-            if no_page is not None:
-                no_page.extend(unavailable(m, page, start, end))
+        try:
+            year_html = _page(fetcher, y)
+        except RuntimeError as e:
+            notes.failed_pages.append(str(e))
+            continue
+        for m in month_urls(y, year_html, start, end):
+            try:
+                page = _page(fetcher, m)
+            except RuntimeError as e:
+                notes.failed_pages.append(str(e))
+                continue
+            notes.no_page.extend(unavailable(m, page, start, end))
             yield from listings(m, page, start, end)
 
 
@@ -124,7 +144,7 @@ def scrape_decisions(
     start: dt.date,
     end: dt.date,
     log_path: str | Path,
-    no_page: list[Listing] | None = None,
+    notes: CrawlNotes | None = None,
 ) -> list[ScrapeLogRow]:
     """Fetch every listed decision in [start, end]; append one log row per decision."""
     p = Path(log_path)
@@ -136,7 +156,7 @@ def scrape_decisions(
         with open(p, "w", encoding="utf-8", newline="") as f:
             csv.writer(f, lineterminator="\n").writerow(csv_columns(ScrapeLogRow))
     rows = []
-    for item in crawl(fetcher, start, end, no_page):
+    for item in crawl(fetcher, start, end, notes):
         if item.url in done:
             continue
         r = fetcher.fetch(item.url)

@@ -2,15 +2,18 @@
 
 * **Robots first.** Each host's robots.txt is read once per Fetcher before any
   other request. Disallowed URLs are skipped and logged as `skipped_robots`.
-  A missing robots.txt (4xx) allows everything; an unreachable one (5xx or a
-  network error) disallows everything for that host, to stay on the safe side.
+  A missing robots.txt (404 and other 4xx) allows everything. A 401 or 403
+  disallows everything (as the standard library's parser does). An unreachable
+  one (5xx or a network error, after one retry) disallows everything for that
+  host, to stay on the safe side.
 * **Rate limit.** One request at a time, at least `min_interval` seconds apart
   per host; a longer robots.txt Crawl-delay wins.
 * **Cache.** Every page is saved raw under the cache root, mirroring the URL
   path, and is never fetched twice or overwritten. A cache hit reports the
   time the page was saved (the file's modification time) as `fetched_at`.
-* **Retry once.** A failed request is retried once; HTTP 429 and 5xx wait
-  `backoff` seconds (or the server's Retry-After) first.
+* **Retry once, transient failures only.** A network error, HTTP 429 or 5xx is
+  retried once after `backoff` seconds (or the server's Retry-After). Any other
+  answer (404, 410, ...) is final and is not requested again.
 """
 
 from __future__ import annotations
@@ -26,6 +29,9 @@ from pathlib import Path
 from typing import Literal, Protocol
 from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
+
+from lexroute.io import sha256_bytes
+from lexroute.registry import now_iso
 
 USER_AGENT = "LexRoute-PH thesis research scraper"
 MIN_INTERVAL = 5.0
@@ -77,16 +83,14 @@ class FetchResult:
         return self.status == "ok"
 
 
-def _iso(t: dt.datetime) -> str:
-    return t.astimezone(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-
-
-def _now() -> str:
-    return _iso(dt.datetime.now(dt.UTC))
-
-
 def _saved_at(path: Path) -> str:
-    return _iso(dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC))
+    t = dt.datetime.fromtimestamp(path.stat().st_mtime, dt.UTC)
+    return t.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _transient(resp: Response | None) -> bool:
+    """Worth one retry: a network error, 429 or 5xx. Other answers are final."""
+    return resp is None or resp.status == 429 or resp.status >= 500
 
 
 def cache_path(root: Path, url: str) -> Path:
@@ -163,9 +167,13 @@ class Fetcher:
         parts = urlsplit(url)
         host = parts.netloc.lower()
         if host not in self._robots:
-            resp = self._request(host, f"{parts.scheme}://{parts.netloc}/robots.txt")
-            if resp is None or resp.status >= 500:
-                self._robots[host] = None
+            url = f"{parts.scheme}://{parts.netloc}/robots.txt"
+            resp = self._request(host, url)
+            if _transient(resp):
+                self.sleep(_retry_after(resp, self.backoff))
+                resp = self._request(host, url)
+            if resp is None or resp.status >= 500 or resp.status in (401, 403, 429):
+                self._robots[host] = None  # unreachable or refused: disallow all
             else:
                 rp = RobotFileParser()
                 if 400 <= resp.status < 500:
@@ -184,37 +192,34 @@ class Fetcher:
     def fetch(self, url: str) -> FetchResult:
         path = cache_path(self.root, url)
         if path.exists():
-            data = path.read_bytes()
-            return FetchResult(
-                url,
-                "ok",
-                200,
-                0,
-                _saved_at(path),
-                str(path),
-                hashlib.sha256(data).hexdigest(),
-                True,
-            )
+            digest = sha256_bytes(path.read_bytes())
+            return FetchResult(url, "ok", 200, 0, _saved_at(path), str(path), digest, True)
         if not self.allowed(url):
-            return FetchResult(url, "skipped_robots", None, 0, _now(), None, None, False)
+            return FetchResult(url, "skipped_robots", None, 0, now_iso(), None, None, False)
 
         host = urlsplit(url).netloc.lower()
         code: int | None = None
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        attempt = 0
+        while attempt < MAX_ATTEMPTS:
+            attempt += 1
             resp = self._request(host, url)
             code = resp.status if resp is not None else None
             if resp is not None and resp.status == 200:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with open(path, "xb") as f:  # add-only: never overwrite
                     f.write(resp.body)
-                digest = hashlib.sha256(resp.body).hexdigest()
-                return FetchResult(url, "ok", 200, attempt, _now(), str(path), digest, False)
-            if attempt < MAX_ATTEMPTS and resp is not None and (code == 429 or code >= 500):
+                digest = sha256_bytes(resp.body)
+                return FetchResult(url, "ok", 200, attempt, now_iso(), str(path), digest, False)
+            if not _transient(resp):
+                break  # 404, 410, ...: final, never requested again
+            if attempt < MAX_ATTEMPTS:
                 self.sleep(_retry_after(resp, self.backoff))
-        return FetchResult(url, "failed", code, MAX_ATTEMPTS, _now(), None, None, False)
+        return FetchResult(url, "failed", code, attempt, now_iso(), None, None, False)
 
 
-def _retry_after(resp: Response, default: float) -> float:
+def _retry_after(resp: Response | None, default: float) -> float:
+    if resp is None:
+        return default
     value = {k.lower(): v for k, v in resp.headers.items()}.get("retry-after")
     try:
         return max(float(value), 0.0) if value is not None else default
