@@ -65,6 +65,8 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 | 2026-11-03 | `stage_a.answer_points` is a list of `{point, source}` | Matches the Stage A prompt; keeps the link from each point to its source for the necessity check |
 | 2026-11-03 | `condition` key in configs (null in base; set in each `cN.yaml`); `run` refuses C8 | The condition is part of the config's content and hash, never taken from the file name |
 | 2026-11-03 | `registry init --dummy` | Writes the G0 test row with one command |
+| 2026-11-03 | Run IDs: a new run that would collide gets `_2`, `_3`; resuming keeps the ID | Same-day reruns (e.g. P6.2) need distinct IDs |
+| 2026-11-03 | Citation checker: "in force" means not repealed | M0 validity is mostly `unverified`; see Evidence |
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
 
 ## Small choices made in code (veto any of them)
@@ -73,7 +75,6 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 - The config hash is the SHA-256 of the merged config as canonical JSON, so a change to `base.yaml` changes every condition's hash.
 - `abstain.threshold: null` means never abstain.
 - Citation checker:
-  - "In force" means a statute that is not repealed; amended and unverified articles count as in force.
   - Decisions get no in-force value.
   - Precision is blank when nothing is cited or support isn't checked.
   - Recall is blank when there is no gold.

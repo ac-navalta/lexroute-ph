@@ -207,6 +207,8 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 
 **Registry row**: `runs/registry.csv` *(P0.3)*
 
+Run IDs are condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d`. Resuming a run keeps its ID. A new run whose ID is already in the registry gets `_2`, `_3`, … (e.g. `C3_m0_20261110_a1b2c3d_2`).
+
 Columns: run\_id, condition, split, step, code\_tag, config\_path, config\_sha256, corpus\_version, questions\_version, index\_version, generator, generator\_version, judge, judge\_version, hardware, started, finished, status (`planned`, `running`, `done`, `failed`), n\_questions, notes.
 
 **Score files**: `scores/`, one row per run per question *(P7)*
@@ -675,7 +677,7 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`).
 2. For each ID, record:
    - *exists*: it is in the corpus
-   - *in force*: for statutes only
+   - *in force*: for statutes only; a statute counts as in force unless its `validity` is `repealed` (`amended` and `unverified` count as in force; decisions and unknown IDs get no value)
    - *in context*: it was among the `context_units`
    - *supported*: the `support_v1` prompt passes on the sentence that cites it
 3. **Precision** = supported ÷ cited. **Recall** = gold statutes cited ÷ gold statutes.

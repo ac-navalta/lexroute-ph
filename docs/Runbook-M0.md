@@ -51,7 +51,7 @@ P0 is done once, here, and serves both scales. It is the same as in the Full sca
   - **Unit IDs:** `CC-1673`, `RA9653-9`, `ROC70-2`, `GR-123456:ruling:3`.
   - **Seed and question IDs:** `S0001`, `S0001-EN`, `S0001-FIL`.
   - **Data versions:** v0 for M0 and v1 onward for full scale, each with a SHA-256 hash in its data card.
-  - **Run IDs:** condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d`. M0 runs use `m0` as the split name.
+  - **Run IDs:** condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d`. A second new run with the same ID gets `_2`, `_3`, …; resuming keeps the ID. M0 runs use `m0` as the split name.
   - **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, and so on.
   - **Random seed:** one fixed value, stored in the configs.
 - **Output:** `CONVENTIONS.md`.
