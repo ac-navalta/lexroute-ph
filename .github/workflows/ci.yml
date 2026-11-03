@@ -28,3 +28,6 @@ jobs:
 
       - name: Test
         run: uv run pytest -m "not gpu and not network" --cov --cov-report=term-missing
+
+      - name: Coverage gate (eval/ and assemble.py at 95%)
+        run: uv run coverage report --include="src/lexroute/eval/*,src/lexroute/assemble.py" --fail-under=95
