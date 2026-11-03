@@ -11,6 +11,7 @@ import argparse
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 SPLITS = ("train", "dev", "test", "m0")
 NOT_IMPLEMENTED = "not implemented yet"
@@ -46,6 +47,7 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--path",), {"default": "runs/registry.csv", "help": "registry file"}),
             Arg(("--dummy",), {"action": "store_true", "help": "also add one complete test row"}),
         ),
+        handler="registry_init",
     ),
     Command(("scrape", "statutes"), "P1.1", "download the statutes into data/raw/", (VERSION,)),
     Command(("ingest", "statutes"), "P1.2", "parse statutes into article units", (VERSION,)),
@@ -190,20 +192,25 @@ COMMANDS: tuple[Command, ...] = (
 def _registry_init(ns: argparse.Namespace) -> int:
     from lexroute import registry
 
+    path = Path(ns.path)
     if ns.dry_run:
-        print(f"would write {ns.path}" + (" with one dummy row" if ns.dummy else ""))
+        action = "append to" if path.exists() else "create"
+        print(f"would {action} {path}" + (" with one dummy row" if ns.dummy else ""))
         return 0
-    try:
-        registry.init(ns.path)
-    except FileExistsError as e:
+    if path.exists():
         if not ns.dummy:
+            print(f"error: {path} already exists; the registry is never recreated", file=sys.stderr)
+            return 1
+    else:
+        registry.init(path)
+        print(f"created {path}")
+    if ns.dummy:
+        try:
+            row = registry.add_dummy_run(path)
+        except ValueError as e:
             print(f"error: {e}", file=sys.stderr)
             return 1
-    if ns.dummy:
-        row = registry.add_dummy_run(ns.path)
-        print(f"added dummy run {row.run_id} to {ns.path}")
-    else:
-        print(f"created {ns.path}")
+        print(f"added dummy run {row.run_id} ({row.status}) to {path}")
     return 0
 
 
