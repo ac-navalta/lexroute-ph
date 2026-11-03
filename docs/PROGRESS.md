@@ -56,6 +56,67 @@ Findings on decision pages (from the three fixtures):
 - **Footnotes** follow a `Footnotes` heading. Markers are `<nt>N</nt>`. Body text also uses the footnote CSS class for quoted provisions.
 - **Separate opinions** (concurring or dissenting) are separate pages.
 
+### v0 build (2026-11-03): done, but two parser problems found
+
+Live run on 2026-11-03, 17:56–18:23 UTC, authorized by the user for this session. Only `lawphil.net` and `www.lawphil.net` were contacted, through the project's `Fetcher`. The LawPhil terms of use were read by Anthony Cedric Navalta (ETHICS.md).
+
+**Statutes** (`scrape statutes`, `ingest statutes`): 2,270 units. Validity: 2,000 `unverified`, 269 `repealed`, 1 `amended`. Both live pages are byte-identical to the committed fixtures.
+
+**Decisions** (`scrape decisions --from 2025-01-01 --to 2026-12-31`):
+- **Listed and fetched:** the month pages yielded 288 G.R. main-decision URLs (289 rows; one URL is listed twice).
+  - 287 `ok`.
+  - 1 `failed` with HTTP 404 on both tries: `GR-278101` (Jul 2025).
+- **Actual window:** decisions dated 2025-01-14 to 2026-08-26.
+  - The 2025 year page lists all 12 months. **June 2025 lists only one decision** on LawPhil itself.
+  - The 2026 year page lists only **January, February, April and August**. March, May–July and September–December are not on LawPhil.
+- **Listing bug (not yet fixed): 10 G.R. rows were skipped and never logged.**
+  - 7 have date typos on LawPhil's month pages: `April 2,2025`, `July 7,2025`, `August 6 , 2025`, `August 4 , 2025`, `November 3,2025` (×2), `February 3,2026`. `strptime` rejects them, so the row is skipped silently.
+  - 3 (January 2026) have `<a class=nya xref=…>` instead of `href`. These seem to be LawPhil's "not yet available" marker: there is no HTML page yet, only a PDF.
+
+**Ingest** (`ingest decisions`, `ingest links`):
+- **Parsed:** 208 decisions; 0 duplicates skipped.
+- **79 pages failed to parse (27.5% of 287). Parser problem, not fixed.** Grouped by the spaced title line found in the page:
+
+  | Count | Error | What the page has |
+  | --- | --- | --- |
+  | 68 | no 'D E C I S I O N' line | A second LawPhil layout: an unspaced `DECISION`/`RESOLUTION` line, the ponente split over two lines (`SINGH,` / `J.:`; `LEONEN, SA` / `J.:`), sometimes a table of contents above the header. E.g. `gr_248932_2025`, `gr_268658_2026` |
+  | 3 | no 'D E C I S I O N' line | Has the spaced title; something else in the header. E.g. `gr_260983_2025`, `gr_258705_2025`, `gr_252875_2025` |
+  | 4 | no G.R. line found | `gr_259051_2025`, `gr_260038_2025`, `gr_259589_2025`, `gr_259337_2025` |
+  | 2 | no division line before the G.R. line | `R E S O L U T I O N` pages: `gr_222448_2025`, `gr_255602_2025` |
+  | 2 | no ponente line | `gr_223845_2025` (resolution), `gr_260640_2025` |
+
+  All four August 2026 decisions failed, so the parsed decisions end at 2026-04-22.
+- **Parsed decisions by year:** 182 from 2025 and 26 from 2026. Divisions: 74 third, 58 second, 39 en banc, 37 first. 43 criminal captions.
+- **Segmentation:** 177 `cues`, 31 `fallback`, so the **fallback rate is 14.9%**.
+- **Passages:** 5,700 (ruling 2,463, other 2,137, facts 945, issues 155).
+  - Words per passage: min 2, median 210, max 453 (mean 194.3).
+  - 177 passages are under 50 words: mostly one-line issue statements and short dispositions.
+- **Civil relevance:** 51 of the 208 parsed decisions cite at least one Civil Code article. Citing decisions per Code book (a decision can count in several):
+
+  | Book | Citing decisions |
+  | --- | --- |
+  | Preliminary Title (no book) | 8 |
+  | I | 4 |
+  | II | 5 |
+  | III | 11 |
+  | IV | 35 |
+
+  Two decisions cite Rule 70 (`ROC70`).
+- **Graph:** 114 Civil Code articles cited by decisions; 226 articles with cross-references.
+
+**SHA-256 of v0 outputs**
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `data/sources.csv` | 522 | `39cfdda6fae44eca3e4d425a2cdd5d5423af0808c4b4852ee863aa4bdaad07c3` |
+| `data/statutes_v0.jsonl` | 1,833,142 | `819c4675b554b65a5075f5dabd3f99ab5be95f2bf8170d0380d3d96f21ba4204` |
+| `data/scrape_log_v0.csv` | 54,992 | `972a3ca37681e6683d1f7aa0af38b0daee54b9a6fec4c2f5c08bf89a0bc2663a` |
+| `data/decisions_meta_v0.jsonl` | 1,226,712 | `681d5e7d71bc55ed4002d6251ed7a280c01b7634fc49877df6fef70d65e87a11` |
+| `data/decisions_v0.jsonl` | 7,613,061 | `e8c7d0923d0d77fe6423bfef20f940d370f5d7d562e1b000b1111bb078012a2e` |
+| `data/graph_v0.json` | 22,017 | `fb11ec3f90efde739cc6a94b5f2a39e6fd5752ea6b97d6674c85b80f6387d263` |
+
+v0 is kept as it is. The fixes (listing dates, the second page layout) go to a new version, with tests on newly saved fixture pages. The name of that version is still to be chosen.
+
 
 
 - [x] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
