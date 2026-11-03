@@ -6,8 +6,8 @@
 
 | Source | Used for | Start URL | robots.txt | Terms of use | Checked by, on |
 | --- | --- | --- | --- | --- | --- |
-| LawPhil: Civil Code (RA 386) | Statutes (P1.1) | `https://lawphil.net/statutes/repacts/ra1949/ra_386_1949.html` | None: `/robots.txt` returns 404, so nothing is disallowed and there is no crawl-delay; our 5 s limit applies | **TO CHECK** by a person. Pages carry a CC BY-NC 4.0 notice: non-commercial use with attribution | robots.txt: Claude Code, 2026-11-03 |
-| LawPhil: SC decisions index | Jurisprudence (P1.3) | `https://www.lawphil.net/judjuris/judjuris.html` (main index), crawling to the 2025 and 2026 year pages (e.g. `juri2026/juri2026.html`) | None: `/robots.txt` returns 404 on `www.lawphil.net` too | **TO CHECK** by a person. Same CC BY-NC 4.0 notice | robots.txt: Claude Code, 2026-11-03 |
+| LawPhil: Civil Code (RA 386) | Statutes (P1.1) | `https://lawphil.net/statutes/repacts/ra1949/ra_386_1949.html` | None: `/robots.txt` returns 404, so nothing is disallowed and there is no crawl-delay; our 5 s limit applies | Read by a person. Pages carry a CC BY-NC 4.0 notice: non-commercial use with attribution | robots.txt: Claude Code, 2026-11-03; terms: Anthony Cedric Navalta (confirmed 2026-11-03) |
+| LawPhil: SC decisions index | Jurisprudence (P1.3) | `https://www.lawphil.net/judjuris/judjuris.html` (main index), crawling to the 2025 and 2026 year pages (e.g. `juri2026/juri2026.html`) | None: `/robots.txt` returns 404 on `www.lawphil.net` too | Read by a person. Same CC BY-NC 4.0 notice | robots.txt: Claude Code, 2026-11-03; terms: Anthony Cedric Navalta (confirmed 2026-11-03) |
 | RA 9653 (Rent Control Act of 2009) | Statutes (P1.1) | **TO CHOOSE** | **TO CHECK** | **TO CHECK** | |
 | Rules of Court, Rule 70 | Statutes (P1.1) | **TO CHOOSE** | **TO CHECK** | **TO CHECK** | |
 
@@ -43,6 +43,7 @@ The abstention reply (when the sources don't cover the question) carries the sam
 
 ## Sign-off
 
-- [ ] Every M0 source row above is complete.
+- [x] The two LawPhil rows are complete (terms read by Anthony Cedric Navalta, confirmed 2026-11-03).
+- [ ] The RA 9653 and Rule 70 rows are complete.
 - [ ] The rate limit is confirmed against each site's robots.txt.
 - [ ] The Filipino disclaimer is agreed.
