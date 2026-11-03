@@ -1,9 +1,0 @@
-# Model choices. Provider and API key come from .env.
-llm:
-  model: null            # fill in once the group picks a model
-  temperature: 0.0
-  max_tokens: 1024
-
-embedding:
-  model: null            # e.g. a multilingual sentence-transformers model
-  batch_size: 32
