@@ -240,7 +240,22 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 **Known-item check** (`lexroute index sanity --version v0b`, in `docs/cards/sanity_queries_v0b.md`):
 - **Sample:** 40 units from 10 strata, 4 each: six Code-book groups and four decision segments.
 - **Result:** 40 of 40 pass. 38 rank first. CC-239 ranks 2nd, behind the neighbouring family-home article CC-245. GR-271304:other:1 ranks 4th; its opening is a near-boilerplate "This Court resolves the Verified Petition under Rule 65…".
-- **Still to add:** the dense section, from Colab.
+- **Still to add:** the dense section, from the second Colab run.
+
+**Dense index** (`notebooks/colab_index.ipynb` at tag `m0-p1.6`, first run: `index build --version v0b --part dense`, 2026-11-04):
+- **Size:** 10,190 entries for 10,190 units (OK), `BAAI/bge-m3`, dimension 1024.
+- **Hardware:** NVIDIA RTX PRO 6000 Blackwell Server Edition (Colab G4), Python 3.13.
+- **Time:** 69.3 s, of which embedding took 42 s (319 batches of 32). The model download is not included.
+- GPU arithmetic differs between GPU types, so a rebuild on an A100 may not give these exact bytes (Build specs: *Dense index*).
+
+  | File | Bytes | SHA-256 |
+  | --- | --- | --- |
+  | `index/dense_v0b/embeddings.npy` | 41,738,368 | `28ee7ec298d10b7fdbf292a1bddb4d5142a189a2e1211cbf2d6c485f67bcafda` |
+  | `index/dense_v0b/faiss.index` | 41,738,285 | `c8824cb02f4f8fb327ba83628f963e31d992465225885970a5b2820a4ddffb8d` |
+  | `index/dense_v0b/meta.json` | 741 | `d235ed115b79097ce7c3b6274567f517c9b399fea72fbd48df8a5249d0c7a76b` |
+  | `index/dense_v0b/units.jsonl` | 708,660 | `12b6fa55f37ff6739da845decc84df06dc2054dd959f4521838f870f0645041d` |
+
+  `embeddings.npy` is 10,190 × 1,024 × 4 bytes plus its 128-byte header. The index stays on the team Drive, never in git.
 
 **Corpus card** (`lexroute card corpus --version v0b`, in `docs/cards/corpus_card_v0b.md`):
 - Written at `4801690`, before the P1.4 fixes, so its re-parse section shows only the 7 relabelled passages.
@@ -248,8 +263,9 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - **Waiting for:** review by all three members.
 
 **Still to do for P1 in M0:**
-- [ ] Tag `m0-p1.6` on `main` after the merge.
-- [ ] Run `notebooks/colab_index.ipynb` on Colab twice: `index build --part dense`, then `index sanity`. Then commit the updated `docs/cards/sanity_queries_v0b.md`, and record the dense file hashes and the GPU.
+- [x] Tag `m0-p1.6` on `main` after the merge (at `4bbda80`, the merge of PR #5).
+- [x] First Colab run: `index build --part dense` (above).
+- [ ] Second Colab run: `index sanity`. Then commit the updated `docs/cards/sanity_queries_v0b.md`.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
@@ -261,7 +277,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] The segmenter (with fallback), the citation regex and the graph builder.
   `ingest/{segments,citations}.py`.
 - [x] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
-  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The first Colab run of the dense build is still to do.
+  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The dense build ran on Colab (G4); its known-item check is still to do.
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
 
