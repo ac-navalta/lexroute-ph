@@ -8,6 +8,7 @@ Every command in the spec exists here. Commands that are not built yet print
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -49,8 +50,20 @@ COMMANDS: tuple[Command, ...] = (
         ),
         handler="registry_init",
     ),
-    Command(("scrape", "statutes"), "P1.1", "download the statutes into data/raw/", (VERSION,)),
-    Command(("ingest", "statutes"), "P1.2", "parse statutes into article units", (VERSION,)),
+    Command(
+        ("scrape", "statutes"),
+        "P1.1",
+        "download the statutes into data/raw/",
+        (VERSION,),
+        handler="scrape_statutes",
+    ),
+    Command(
+        ("ingest", "statutes"),
+        "P1.2",
+        "parse statutes into article units",
+        (VERSION,),
+        handler="ingest_statutes",
+    ),
     Command(
         ("scrape", "decisions"),
         "P1.3",
@@ -60,9 +73,18 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--to",), {"dest": "date_to", "required": True, "help": "YYYY-MM-DD"}),
             VERSION,
         ),
+        handler="scrape_decisions",
     ),
-    Command(("ingest", "decisions"), "P1.4", "parse, deduplicate, segment decisions", (VERSION,)),
-    Command(("ingest", "links"), "P1.5", "citation links and graph", (VERSION,)),
+    Command(
+        ("ingest", "decisions"),
+        "P1.4",
+        "parse, deduplicate, segment decisions",
+        (VERSION,),
+        handler="ingest_decisions",
+    ),
+    Command(
+        ("ingest", "links"), "P1.5", "citation links and graph", (VERSION,), handler="ingest_links"
+    ),
     Command(("index", "build"), "P1.6", "build BM25 and dense indexes (Colab)", (VERSION,)),
     Command(("index", "sanity"), "P1.6", "run the sanity queries", (VERSION,)),
     Command(("card", "corpus"), "P1.7", "write the corpus data card", (VERSION,)),
@@ -214,8 +236,155 @@ def _registry_init(ns: argparse.Namespace) -> int:
     return 0
 
 
+DATA = Path("data")
+
+
+def _fail(msg: str) -> int:
+    print(f"error: {msg}", file=sys.stderr)
+    return 1
+
+
+def _scrape_statutes(ns: argparse.Namespace) -> int:
+    from lexroute.scrape.cache import Fetcher
+    from lexroute.scrape.statutes import SOURCES, scrape_statutes
+
+    if ns.dry_run:
+        for src in SOURCES:
+            print(f"would fetch {src.url} -> {DATA / 'raw/statutes'}")
+        print(f"would log them in {DATA / 'sources.csv'}")
+        return 0
+    try:
+        rows = scrape_statutes(Fetcher(DATA / "raw" / "statutes"), DATA / "sources.csv")
+    except RuntimeError as e:
+        return _fail(str(e))
+    for r in rows:
+        print(f"{r.source_id}: {r.raw_path} ({r.sha256[:12]})")
+    return 0
+
+
+def _scrape_decisions(ns: argparse.Namespace) -> int:
+    import datetime as dt
+
+    from lexroute.scrape.cache import Fetcher
+    from lexroute.scrape.decisions import INDEX_URL, CrawlNotes, scrape_decisions
+
+    try:
+        start, end = dt.date.fromisoformat(ns.date_from), dt.date.fromisoformat(ns.date_to)
+    except ValueError as e:
+        return _fail(f"--from/--to must be YYYY-MM-DD ({e})")
+    if end < start:
+        return _fail("--to is before --from")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ns.version) or ".." in ns.version:
+        return _fail(f"--version {ns.version!r} must be a plain name such as v1")
+    log = DATA / f"scrape_log_{ns.version}.csv"
+    raw = DATA / "raw" / "decisions"
+    listing_root = raw / "_listings" / ns.version
+    if ns.dry_run:
+        print(f"would crawl {INDEX_URL} for decisions dated {start} to {end}")
+        print(f"would keep this version's listing pages under {listing_root}")
+        print(f"would save decision pages under {raw} and log them in {log}")
+        return 0
+    notes = CrawlNotes()
+    try:
+        rows = scrape_decisions(Fetcher(raw), start, end, log, notes, listing_root)
+    except RuntimeError as e:
+        return _fail(f"{e}; nothing more was crawled (rerun to resume)")
+    failed = [r for r in rows if r.status != "ok"]
+    print(f"{len(rows)} decisions logged in {log}; {len(failed)} not ok")
+    if notes.no_page:
+        print(f"{len(notes.no_page)} listed without an HTML page (not fetched):")
+        for item in notes.no_page:
+            print(f"  {item.gr_number} {item.date} {item.url}")
+    if notes.failed_pages:
+        for why in notes.failed_pages:
+            print(f"error: listing page skipped: {why}", file=sys.stderr)
+        return _fail(f"{len(notes.failed_pages)} listing pages failed; rerun to resume")
+    return 0
+
+
+def _ingest_statutes(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.ingest.articles import ingest_statutes
+    from lexroute.scrape.statutes import read_sources
+
+    out = DATA / f"statutes_{ns.version}.jsonl"
+    if ns.dry_run:
+        print(f"would read {DATA / 'sources.csv'} and write {out}")
+        return 0
+    try:
+        units = ingest_statutes(read_sources(DATA / "sources.csv"))
+        io.write_jsonl(out, units)
+    except (ValueError, FileExistsError) as e:
+        return _fail(str(e))
+    counts: dict[str, int] = {}
+    for u in units:
+        counts[u.validity] = counts.get(u.validity, 0) + 1
+    print(f"wrote {len(units)} units to {out}; validity {counts}")
+    return 0
+
+
+def _ingest_decisions(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.ingest.segments import ingest_decisions
+    from lexroute.schemas import ScrapeLogRow
+
+    log = DATA / f"scrape_log_{ns.version}.csv"
+    meta_out = DATA / f"decisions_meta_{ns.version}.jsonl"
+    pass_out = DATA / f"decisions_{ns.version}.jsonl"
+    if ns.dry_run:
+        print(f"would read {log} and write {meta_out} and {pass_out}")
+        return 0
+    if not log.exists():
+        return _fail(f"{log} not found; run `lexroute scrape decisions` first")
+    for p in (meta_out, pass_out):
+        if p.exists():
+            return _fail(f"{p} already exists; versions are never overwritten")
+    res = ingest_decisions(io.read_csv(log, ScrapeLogRow))
+    io.write_jsonl(meta_out, res.metas)
+    io.write_jsonl(pass_out, res.passages)
+    print(
+        f"{len(res.metas)} decisions, {len(res.passages)} passages; "
+        f"fallback rate {res.fallback_rate:.1%}; {len(res.duplicates)} duplicates skipped; "
+        f"{len(res.errors)} failed to parse"
+    )
+    for url, why in res.errors:
+        print(f"  parse failed: {url}: {why}", file=sys.stderr)
+    return 0
+
+
+def _ingest_links(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.ingest.citations import build_graph
+    from lexroute.schemas import DecisionMeta, StatuteUnit
+
+    statutes = DATA / f"statutes_{ns.version}.jsonl"
+    metas = DATA / f"decisions_meta_{ns.version}.jsonl"
+    out = DATA / f"graph_{ns.version}.json"
+    if ns.dry_run:
+        print(f"would read {statutes} and {metas} and write {out}")
+        return 0
+    for p in (statutes, metas):
+        if not p.exists():
+            return _fail(f"{p} not found")
+    graph = build_graph(io.read_jsonl(statutes, StatuteUnit), io.read_jsonl(metas, DecisionMeta))
+    try:
+        io.write_json(out, graph)
+    except FileExistsError as e:
+        return _fail(str(e))
+    print(
+        f"wrote {out}: {len(graph.article_to_decisions)} articles cited by decisions, "
+        f"{len(graph.cross_refs)} articles with cross-references"
+    )
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
+    "scrape_statutes": _scrape_statutes,
+    "scrape_decisions": _scrape_decisions,
+    "ingest_statutes": _ingest_statutes,
+    "ingest_decisions": _ingest_decisions,
+    "ingest_links": _ingest_links,
 }
 
 

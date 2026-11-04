@@ -23,7 +23,7 @@ P0 makes the study reproducible before any data exists: one codebase, one set of
   - **Unit IDs:** `CC-1673`, `RA9653-9`, `ROC70-2`, `GR-123456:ruling:3`.
   - **Seed and question IDs:** `S0001`, `S0001-EN`, `S0001-FIL`.
   - **Data versions:** `corpus_v1`, `questions_v1`, each with a SHA-256 hash recorded in its data card.
-  - **Run IDs:** condition\_split\_date\_commit, e.g. `C7_test_20261215_a1b2c3d`.
+  - **Run IDs:** condition\_split\_date\_commit, e.g. `C7_test_20261215_a1b2c3d`. A second new run with the same ID gets `_2`, `_3`, …; resuming keeps the ID.
   - **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, and so on.
   - **Random seed:** one fixed value, stored in the configs, used for sampling, cross-validation and bootstrapping.
 - **Output:** `CONVENTIONS.md`.

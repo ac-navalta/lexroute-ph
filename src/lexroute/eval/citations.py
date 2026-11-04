@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from lexroute.eval.retrieval import cite_of
 from lexroute.schemas import DecisionPassage, StatuteUnit
 
-CITE_ID = re.compile(r"^(?:(?:CC|RA\d+|ROC\d+)-\d+(?:-[A-Z])?|GR-\d+)$")
+CITE_ID = re.compile(r"^(?:(?:CC|RA\d+|ROC\d+)-\d+(?:-[A-Z])?|GR-(?:[A-Z]{1,3}-)?\d+)$")
 _BRACKET = re.compile(r"\[([^\[\]]+)\]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 

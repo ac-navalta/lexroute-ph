@@ -37,6 +37,17 @@ def test_make_run_id():
     )
 
 
+def test_new_run_id_adds_suffix_only_on_collision(tmp_path):
+    p = registry.init(tmp_path / "registry.csv")
+    day = dt.date(2026, 11, 3)
+    assert registry.new_run_id(p, "C2", "m0", day, "abcdef0") == "C2_m0_20261103_abcdef0"
+    registry.add_run(p, _row())
+    assert registry.new_run_id(p, "C2", "m0", day, "abcdef0") == "C2_m0_20261103_abcdef0_2"
+    registry.add_run(p, _row(run_id="C2_m0_20261103_abcdef0_2"))
+    assert registry.new_run_id(p, "C2", "m0", day, "abcdef0") == "C2_m0_20261103_abcdef0_3"
+    assert registry.new_run_id(p, "C3", "m0", day, "abcdef0") == "C3_m0_20261103_abcdef0"
+
+
 def test_init_writes_header_and_refuses_existing(tmp_path):
     p = registry.init(tmp_path / "runs" / "registry.csv")
     assert p.read_text(encoding="utf-8") == ",".join(csv_columns(RegistryRow)) + "\n"
@@ -122,11 +133,21 @@ def test_cli_registry_init_and_dummy(tmp_path, capsys):
     assert cli.main(["registry", "init", "--path", str(p)]) == 1
     assert "already exists" in capsys.readouterr().err
     assert cli.main(["registry", "init", "--path", str(p), "--dummy"]) == 0
-    assert len(registry.read(p)) == 1
-    # Same day, same commit -> same run ID -> refused, not duplicated.
+    assert cli.main(["registry", "init", "--path", str(p), "--dummy"]) == 0
+    first, second = (r.run_id for r in registry.read(p))
+    # Same day, same commit: the second new run gets the _2 suffix.
+    assert second == f"{first}_2"
+
+
+def test_cli_registry_dummy_error_reported(tmp_path, monkeypatch, capsys):
+    p = registry.init(tmp_path / "registry.csv")
+
+    def boom(*a, **k):
+        raise ValueError("run X is already registered")
+
+    monkeypatch.setattr(registry, "add_dummy_run", boom)
     assert cli.main(["registry", "init", "--path", str(p), "--dummy"]) == 1
     assert "already registered" in capsys.readouterr().err
-    assert len(registry.read(p)) == 1
 
 
 def test_cli_registry_init_dummy_on_new_file(tmp_path):

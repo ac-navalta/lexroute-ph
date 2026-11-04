@@ -108,7 +108,7 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 
 | Field | Type | Example | Notes |
 | --- | --- | --- | --- |
-| `cite_id` | string | `GR-123456` | The primary G.R. number, normalized |
+| `cite_id` | string | `GR-123456` | The primary G.R. number, normalized; a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`) |
 | `all_gr_numbers` | list | `["GR-123456", "GR-123789"]` | Consolidated cases |
 | `date` | ISO date | `2025-03-14` | Promulgation date |
 | `division` | string | `en_banc` | `en_banc`, `first`, `second`, `third` |
@@ -206,6 +206,8 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `error` | null | Filled if the question failed; failed lines are retried, never dropped |
 
 **Registry row**: `runs/registry.csv` *(P0.3)*
+
+Run IDs are condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d`. Resuming a run keeps its ID. A new run whose ID is already in the registry gets `_2`, `_3`, … (e.g. `C3_m0_20261110_a1b2c3d_2`).
 
 Columns: run\_id, condition, split, step, code\_tag, config\_path, config\_sha256, corpus\_version, questions\_version, index\_version, generator, generator\_version, judge, judge\_version, hardware, started, finished, status (`planned`, `running`, `done`, `failed`), n\_questions, notes.
 
@@ -611,6 +613,25 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 2. Each unit's fused score = the sum, over the lists containing it, of 1 ÷ (60 + rank).
 3. Break ties by the unit's best single rank, then by `unit_id`.
 
+### First-pass statute validity (`ingest/validity.py`; P1.2)
+
+1. **The source's own notes.** An article whose text carries "(As amended by …)" is `amended`, with that note as `validity_note`.
+2. **The Family Code.** The repealing clause of the Family Code (EO 209; Art. 253 as printed on LawPhil) lists the repealed Titles of Book I of the Civil Code. The list is read from the saved Family Code page, never typed in by hand. Every Civil Code article in those Titles is `repealed`, and the note names the clause.
+3. Every other article stays `unverified`. Partial repeals ("inconsistent herewith") are left for the full-scale check.
+
+### Decision segmentation (`ingest/segments.py`; P1.4)
+
+1. **Main decisions only.** Separate opinions (concurring, dissenting) are separate pages and are not collected.
+2. **Body.** The body runs from the ponente line ("NAME, J.:") to the final "SO ORDERED". The footnotes after the `Footnotes` heading go into `footnotes`, and their markers are removed from the passage text.
+3. **Cues: headings.** A heading is a short centred line (at most 12 words, not ending in a full stop) that matches a cue. Centred only, because transcript lines such as "COURT:" are also short:
+   - "antecedent", "facts", "factual", "the case", or "ruling/decision/proceedings of the" a lower court or agency (RTC, MTC, MeTC, MTCC, CA, Sandiganbayan, CSC, NLRC, …) → **facts**
+   - "issue" → **issues**
+   - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**. "The Court" is the Supreme Court, so "Ruling of the Supreme Court" counts, and "Decision of the Court" or "Proceedings before the Court" is not a lower court. A curly apostrophe (’) counts as an apostrophe.
+   - any other heading, such as the parties' arguments → **other**
+4. **"WHEREFORE" alone is not a cue,** because decisions quote lower-court dispositions that also start with it.
+5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".
+6. **Passages.** Each segment is cut into passages of about 250 words (default; confirm in M0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.
+
 ### Route mechanics (`routes/`; P3.2–P3.4)
 
 - **R1 lists:** BM25 on the question; dense on the question.
@@ -675,7 +696,7 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`).
 2. For each ID, record:
    - *exists*: it is in the corpus
-   - *in force*: for statutes only
+   - *in force*: for statutes only; a statute counts as in force unless its `validity` is `repealed` (`amended` and `unverified` count as in force; decisions and unknown IDs get no value)
    - *in context*: it was among the `context_units`
    - *supported*: the `support_v1` prompt passes on the sentence that cites it
 3. **Precision** = supported ÷ cited. **Recall** = gold statutes cited ÷ gold statutes.
@@ -709,7 +730,7 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 | P0.3 | `lexroute registry init` (`--dummy` also adds one complete test row: condition `C0`, split `m0`, step `P0.3`, notes `dummy`) | `runs/registry.csv` |
 | P1.1 | `lexroute scrape statutes --version v0` | `data/raw/statutes/`, `data/sources.csv` |
 | P1.2 | `lexroute ingest statutes --version v0` | `data/statutes_v0.jsonl` |
-| P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/`, `data/scrape_log_v0.csv` |
+| P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/` (decision pages, shared by every version), `data/raw/decisions/_listings/v0/` (the index, year and month pages as this version saw them), `data/scrape_log_v0.csv` |
 | P1.4 | `lexroute ingest decisions --version v0` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl` |
 | P1.5 | `lexroute ingest links --version v0` | `data/graph_v0.json`, the `cites` fields |
 | P1.6 | `lexroute index build --version v0` (Colab) | `index/bm25_v0/`, `index/dense_v0/` |

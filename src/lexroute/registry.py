@@ -59,6 +59,21 @@ def make_run_id(condition: str, split: str, date: dt.date, commit: str) -> str:
     return f"{condition}_{split}_{date:%Y%m%d}_{commit[:7]}"
 
 
+def new_run_id(path: str | Path, condition: str, split: str, date: dt.date, commit: str) -> str:
+    """The ID for a *new* run: the base ID, or base_2, base_3, ... if already registered.
+
+    Resuming a run keeps its existing ID; only call this when starting a new one.
+    """
+    base = make_run_id(condition, split, date, commit)
+    taken = {r.run_id for r in read(path)}
+    if base not in taken:
+        return base
+    n = 2
+    while f"{base}_{n}" in taken:
+        n += 1
+    return f"{base}_{n}"
+
+
 def init(path: str | Path = DEFAULT_PATH) -> Path:
     """Create the registry with its header row. Refuses an existing file."""
     p = io.guard_new(path)
@@ -142,7 +157,7 @@ def add_dummy_run(
         config_sha = io.sha256_bytes(b"")
     commit = git_commit()
     row = RegistryRow(
-        run_id=make_run_id("C0", "m0", dt.date.today(), commit),
+        run_id=new_run_id(path, "C0", "m0", dt.date.today(), commit),
         condition="C0",
         split="m0",
         step="P0.3",

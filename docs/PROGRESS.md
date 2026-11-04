@@ -28,9 +28,192 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 
 ## Session 3: corpus (P1)
 
-- [ ] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
-- [ ] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
-- [ ] The segmenter (with fallback), the citation regex and the graph builder.
+Team decisions (2026-11-03):
+- Sources are LawPhil: the Civil Code at `lawphil.net/statutes/repacts/ra1949/ra_386_1949.html`, and decisions crawled from `www.lawphil.net/judjuris/judjuris.html`.
+- M0 decisions cover **2025 and 2026**, which is wider than the runbook's "one full year". 2026 is partial, so the corpus card must record the end date.
+- Saved source pages are committed in full under `tests/fixtures/`, as public government works.
+- **Blocked:** this cloud environment's network policy refuses `lawphil.net` and `www.lawphil.net`. Add both under Allowed domains, then the fixture pages can be fetched.
+
+Done so far:
+- `scrape/cache.py`: robots first, at most 1 request per 5 s per host (a longer Crawl-delay wins), an add-only raw cache, one retry with backoff. Tested offline with a fake client.
+- Network access was granted and the fixtures are saved in `tests/fixtures/raw/`: 10 requests, robots.txt included. Neither LawPhil host serves a robots.txt.
+- `ingest/articles.py`: the Civil Code page parses into all 2,270 articles with their hierarchy and cross-references. The Art. 1673 golden file is `tests/fixtures/golden/cc_1673.json`.
+  - First-pass validity comes from the page's own notes. Only Art. 1146 has one (amended by PD 1755).
+  - The page has **no** Family Code repeal notes, so that rule needs a cited source (open question).
+
+- Wired commands: `scrape statutes`, `scrape decisions`, `ingest statutes`, `ingest decisions`, `ingest links`. They are tested offline with a fixture client and `--dry-run`.
+
+**Incident (2026-11-03).** When the scrape commands were wired into the CLI, an older CLI test still expected every command except `registry init` to be unbuilt, so it ran `scrape decisions` for real.
+- With network access on, that test started a live crawl: about 26 requests, rate-limited to 5 s, covering the indexes, January 2025 and 21 decisions. It also ran `ingest statutes`.
+- It was stopped within minutes. Nothing was committed.
+- The files it wrote under `data/` were moved out of the repo, so `v0` is untouched for the real run.
+- **Fix:** `tests/conftest.py` now blocks every socket in tests unless the test is marked `network`, and runs each test in a temporary directory. `tests/unit/test_safety_net.py` proves both.
+
+Findings on decision pages (from the three fixtures):
+- **Header:** division, a G.R. line (bracketed or not; `No.` or `Nos. 262727-28`), the caption, then "D E C I S I O N" and the ponente. CSS classes vary between pages.
+- **Section headings vary:** "Antecedents", "Issues" and "Ruling of the Court"; "The Antecedents" through "The Ruling of the Court"; or bare Roman numerals "I", "II" with no cue words, which needs the fallback.
+- **"WHEREFORE" also opens quoted lower-court rulings** (block quotes), not just the Court's own disposition. One decision ends with "ACCORDINGLY" instead.
+- **Footnotes** follow a `Footnotes` heading. Markers are `<nt>N</nt>`. Body text also uses the footnote CSS class for quoted provisions.
+- **Separate opinions** (concurring or dissenting) are separate pages.
+
+### v0 build (2026-11-03): superseded by v0b because of two parser problems
+
+Live run on 2026-11-03, 17:56–18:23 UTC, authorized by the user for this session. Only `lawphil.net` and `www.lawphil.net` were contacted, through the project's `Fetcher`. The LawPhil terms of use were read by Anthony Cedric Navalta (ETHICS.md).
+
+**Statutes** (`scrape statutes`, `ingest statutes`): 2,270 units. Validity: 2,000 `unverified`, 269 `repealed`, 1 `amended`. Both live pages are byte-identical to the committed fixtures.
+
+**Decisions** (`scrape decisions --from 2025-01-01 --to 2026-12-31`):
+- **Listed and fetched:** the month pages yielded 288 G.R. main-decision URLs (289 rows; one URL is listed twice).
+  - 287 `ok`.
+  - 1 `failed` with HTTP 404 on both tries: `GR-278101` (Jul 2025).
+- **Actual window:** decisions dated 2025-01-14 to 2026-08-26.
+  - The 2025 year page lists all 12 months. **June 2025 lists only one decision** on LawPhil itself.
+  - The 2026 year page lists only **January, February, April and August**. March, May–July and September–December are not on LawPhil.
+- **Listing bug (not yet fixed): 10 G.R. rows were skipped and never logged.**
+  - 7 have date typos on LawPhil's month pages: `April 2,2025`, `July 7,2025`, `August 6 , 2025`, `August 4 , 2025`, `November 3,2025` (×2), `February 3,2026`. `strptime` rejects them, so the row is skipped silently.
+  - 3 (January 2026) have `<a class=nya xref=…>` instead of `href`. These seem to be LawPhil's "not yet available" marker: there is no HTML page yet, only a PDF.
+
+**Ingest** (`ingest decisions`, `ingest links`):
+- **Parsed:** 208 decisions; 0 duplicates skipped.
+- **79 pages failed to parse (27.5% of 287). Parser problem, not fixed.** Grouped by the spaced title line found in the page:
+
+  | Count | Error | What the page has |
+  | --- | --- | --- |
+  | 68 | no 'D E C I S I O N' line | A second LawPhil layout: an unspaced `DECISION`/`RESOLUTION` line, the ponente split over two lines (`SINGH,` / `J.:`; `LEONEN, SA` / `J.:`), sometimes a table of contents above the header. E.g. `gr_248932_2025`, `gr_268658_2026` |
+  | 3 | no 'D E C I S I O N' line | Has the spaced title; something else in the header. E.g. `gr_260983_2025`, `gr_258705_2025`, `gr_252875_2025` |
+  | 4 | no G.R. line found | `gr_259051_2025`, `gr_260038_2025`, `gr_259589_2025`, `gr_259337_2025` |
+  | 2 | no division line before the G.R. line | `R E S O L U T I O N` pages: `gr_222448_2025`, `gr_255602_2025` |
+  | 2 | no ponente line | `gr_223845_2025` (resolution), `gr_260640_2025` |
+
+  All four August 2026 decisions failed, so the parsed decisions end at 2026-04-22.
+- **Parsed decisions by year:** 182 from 2025 and 26 from 2026. Divisions: 74 third, 58 second, 39 en banc, 37 first. 43 criminal captions.
+- **Segmentation:** 177 `cues`, 31 `fallback`, so the **fallback rate is 14.9%**.
+- **Passages:** 5,700 (ruling 2,463, other 2,137, facts 945, issues 155).
+  - Words per passage: min 2, median 210, max 453 (mean 194.3).
+  - 177 passages are under 50 words: mostly one-line issue statements and short dispositions.
+- **Civil relevance:** 51 of the 208 parsed decisions cite at least one Civil Code article. Citing decisions per Code book (a decision can count in several):
+
+  | Book | Citing decisions |
+  | --- | --- |
+  | Preliminary Title (no book) | 8 |
+  | I | 4 |
+  | II | 5 |
+  | III | 11 |
+  | IV | 35 |
+
+  Two decisions cite Rule 70 (`ROC70`).
+- **Graph:** 114 Civil Code articles cited by decisions; 226 articles with cross-references.
+
+**SHA-256 of v0 outputs**
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `data/sources.csv` | 522 | `39cfdda6fae44eca3e4d425a2cdd5d5423af0808c4b4852ee863aa4bdaad07c3` |
+| `data/statutes_v0.jsonl` | 1,833,142 | `819c4675b554b65a5075f5dabd3f99ab5be95f2bf8170d0380d3d96f21ba4204` |
+| `data/scrape_log_v0.csv` | 54,992 | `972a3ca37681e6683d1f7aa0af38b0daee54b9a6fec4c2f5c08bf89a0bc2663a` |
+| `data/decisions_meta_v0.jsonl` | 1,226,712 | `681d5e7d71bc55ed4002d6251ed7a280c01b7634fc49877df6fef70d65e87a11` |
+| `data/decisions_v0.jsonl` | 7,613,061 | `e8c7d0923d0d77fe6423bfef20f940d370f5d7d562e1b000b1111bb078012a2e` |
+| `data/graph_v0.json` | 22,017 | `fb11ec3f90efde739cc6a94b5f2a39e6fd5752ea6b97d6674c85b80f6387d263` |
+
+v0 is kept as it is. Archive: `corpus_v0_2026-11-03.tar.gz` (all of `data/`, 6.9 MB, SHA-256 `0379f3da85e11e1e974b3931842bdbe7c7c0171e53af3314c65857fe84a9c185`), on the team Drive: https://drive.google.com/drive/u/0/folders/1-JFeLGgLRNrMnFp2IR5esSu7WhDdwa-K
+
+### v0b build (2026-11-03): the M0 corpus
+
+The user chose the name `v0b` (CONVENTIONS.md keeps `v1` for full scale).
+
+**What was fixed** (commits `4549561`, `5096390`; each fix is tested on a page copied byte for byte from the v0 cache):
+- **Decision header variants:** plain `DECISION`/`RESOLUTION` titles, a title with a note, a title after the ponente or none at all, `(Formerly UDK …)` in the G.R. line, `SPECIAL THIRD DIVISION` (recorded as `third`), and `ACTING C.J.` ponentes.
+- **Dates:** typed as `April 2,2025` or `August 6 , 2025`, in both the listing and the header.
+- **Rows without an HTML page:** `nya` rows are reported by `scrape decisions` instead of being dropped silently.
+- **Provenance:** a cache hit now reports when the page was saved, so `retrieved_at` is the real fetch time.
+
+Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed in v0 came out byte-identical.
+
+**Live requests:** 9, at 18:36:51–18:37:33 UTC: robots.txt, the 6 decisions the date typos had hidden, and `GR-278101` again (HTTP 404 twice). Everything else came from the v0 cache, including the index, year and month pages saved between 17:56 and 18:22.
+
+**Statutes:** `statutes_v0b.jsonl` is byte-identical to `statutes_v0.jsonl`: 2,270 units; 2,000 `unverified`, 269 `repealed`, 1 `amended`.
+
+**Decisions**
+- **Listed:** 294 G.R. URLs with an HTML page (295 rows; one URL is listed twice).
+  - 293 `ok`.
+  - 1 `failed`: `GR-278101` (Jul 2025), HTTP 404 in both runs, so a dead link on LawPhil.
+- **Not fetched:**
+  - 3 rows listed without an HTML page (`nya`): `GR-261757` (2026-01-29), `GR-279413` (2026-01-14), and `GR-278353`. LawPhil lists `GR-278353` on the January 2026 page but dates it 2025-01-28.
+  - 1 row still skipped: `G.R. No. E-01837` (2025-11-03, *Co vs. People*). Its number has a letter prefix that `gr_numbers()` did not accept. The user chose `GR-E-01837` as its `cite_id`; the code accepts it from commit `45f3de2`. **Decision (user, 2026-11-03): v0b stays the M0 corpus without it; the full-scale v1 crawl picks it up.**
+- **Actual date window:** 2025-01-14 to 2026-08-26.
+  - 2026 has only January, February, April and August on LawPhil.
+  - June 2025 lists one decision.
+- **Per month (parsed):**
+
+  | Month | Decisions |
+  | --- | --- |
+  | 2025-01 | 29 |
+  | 2025-02 | 42 |
+  | 2025-03 | 12 |
+  | 2025-04 | 51 |
+  | 2025-05 | 29 |
+  | 2025-06 | 1 |
+  | 2025-07 | 29 |
+  | 2025-08 | 20 |
+  | 2025-09 | 7 |
+  | 2025-10 | 10 |
+  | 2025-11 | 9 |
+  | 2025-12 | 3 |
+  | 2026-01 | 3 |
+  | 2026-02 | 34 |
+  | 2026-04 | 10 |
+  | 2026-08 | 4 |
+
+**Ingest**
+- **Parsed:** 293 decisions (242 from 2025, 51 from 2026). **0 parse failures**, 0 duplicates skipped.
+- **Divisions:** 113 third, 77 second, 55 en banc, 48 first. 56 criminal captions.
+- **Segmentation:** 242 `cues`, 51 `fallback`, so the **fallback rate is 17.4%**. The 18 new fallbacks were checked by hand: their headings are bare Roman numerals, statute titles or "Criminal Case No." lines, with no facts/issues/ruling cue, so the fallback is correct under the spec.
+- **Passages:** 7,920 (ruling 3,495, other 2,900, facts 1,308, issues 217).
+  - Words per passage: min 2, median 210, max 453 (mean 194.2).
+  - 248 passages are under 50 words: one-line issues and short dispositions.
+- **Civil relevance:** **78 of 293** decisions cite at least one Civil Code article (64 from 2025, 14 from 2026). Citing decisions per Code book (a decision can count in several):
+
+  | Book | Citing decisions |
+  | --- | --- |
+  | Preliminary Title (Arts. 1–36, no book) | 9 |
+  | I | 5 |
+  | II | 8 |
+  | III | 15 |
+  | IV | 56 |
+
+  Three decisions cite Rule 70.
+- **Graph:** 152 Civil Code articles cited by decisions; 226 articles with cross-references.
+
+**SHA-256 of v0b outputs**
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `data/sources.csv` (shared, unchanged) | 522 | `39cfdda6fae44eca3e4d425a2cdd5d5423af0808c4b4852ee863aa4bdaad07c3` |
+| `data/statutes_v0b.jsonl` | 1,833,142 | `819c4675b554b65a5075f5dabd3f99ab5be95f2bf8170d0380d3d96f21ba4204` |
+| `data/scrape_log_v0b.csv` | 56,138 | `d313735dce86e076e37eada11bd7fddd557eca335cfa9a15075651f1d4d204fd` |
+| `data/decisions_meta_v0b.jsonl` | 1,750,912 | `9f7ddc98e41fded54927dc89ad40c340fa3f4e21f131863b33c5fc0787dcbb9d` |
+| `data/decisions_v0b.jsonl` | 10,587,896 | `8fe784dbcef46954905533983895930af3545b44005775b0a3ca15954130f8d4` |
+| `data/graph_v0b.json` | 25,665 | `19c35eac0167df2456dcf9914258900055550e3feb1038dfce9253965a061806` |
+
+**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
+
+**Changes in code after v0b (pre-merge review, 2026-11-03/04).** v0b is kept as built. Re-parsing its pages with the current code (in memory, nothing written) gives the same decisions, citations, `civil_relevance`, Code-book counts and segmentation.
+- **What differs:** 7 of the 7,920 passages, in 4 decisions (GR-248583, GR-257827, GR-255564, GR-269730).
+- **Why:** each has a "Proceedings Before the Court" heading. That means the Supreme Court's own proceedings, so the passages under it are now `other` instead of `facts`.
+- **Knock-on in GR-257827:** that section now joins the `other` passages around it, so two passages' text and numbering change.
+- **Correction:** commit `70a9afe` describes this as five passages of GR-248583; that undercounts.
+
+**Open:**
+- Whether to drop or flag the 18% of fallback decisions for M0.
+
+
+
+- [x] The statute parser, tested on saved copies of the source pages, with golden files (Art. 1673 whole; cross-references; first-pass validity flags).
+  `ingest/articles.py`, `ingest/validity.py`.
+- [x] The decision scraper, with cache, rate limit and a robots.txt check, tested offline on 3 saved pages. Live scraping runs only when a person starts it.
+  `scrape/{cache,statutes,decisions}.py`; `tests/integration/test_scrape_ingest.py`.
+- [x] The segmenter (with fallback), the citation regex and the graph builder.
+  `ingest/{segments,citations}.py`.
 - [ ] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
@@ -52,11 +235,16 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 - [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
 - [ ] **On Colab**, the same commands run on the real v0 corpus and M0 seeds with one real generator.
 
-## Not in the checklist, still open from P0
+## Not in the checklist, still open from P0 (Gate G0)
 
-- [ ] `notebooks/colab_template.ipynb` (P0.1)
-- [ ] `CONVENTIONS.md` (P0.2)
-- [ ] `ETHICS.md` (P0.5)
+- [x] `notebooks/colab_template.ipynb` (P0.1) is written and kept thin by `tests/unit/test_notebooks.py`.
+  - [ ] Someone runs it once on Colab and sees the GPU name printed. This needs the `gate-P0` tag (or temporarily set `TAG` to a commit hash).
+- [x] `CONVENTIONS.md` (P0.2) is drafted. Items marked *proposed* need confirming.
+  - [ ] All three members agree (the boxes at the end of the file).
+- [x] `ETHICS.md` (P0.5) is drafted.
+  - [ ] A person fills in the **TO CHECK** cells (robots.txt and terms for each M0 source) and agrees the Filipino disclaimer.
+- [ ] Reviewer requests sent (P0.4).
+- [ ] Tag `gate-P0`.
 
 ## Spec changes made along the way
 
@@ -65,15 +253,25 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 | 2026-11-03 | `stage_a.answer_points` is a list of `{point, source}` | Matches the Stage A prompt; keeps the link from each point to its source for the necessity check |
 | 2026-11-03 | `condition` key in configs (null in base; set in each `cN.yaml`); `run` refuses C8 | The condition is part of the config's content and hash, never taken from the file name |
 | 2026-11-03 | `registry init --dummy` | Writes the G0 test row with one command |
+| 2026-11-03 | Run IDs: a new run that would collide gets `_2`, `_3`; resuming keeps the ID | Same-day reruns (e.g. P6.2) need distinct IDs |
+| 2026-11-03 | Citation checker: "in force" means not repealed | M0 validity is mostly `unverified`; see Evidence |
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
+| 2026-11-03 | Decision `cite_id`: a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`); also in CONVENTIONS.md, and the citation checker accepts it | Found in the v0 crawl; the user chose the form |
+| 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
+| 2026-11-04 | `scrape decisions` keeps the listing pages (index, year, month) per data version under `data/raw/decisions/_listings/<version>/`; decision pages stay shared and are never fetched twice. ETHICS.md and CONVENTIONS.md say the same | Pre-merge code review: with one shared cache, the v1 crawl would have reused today's listings and missed later decisions. The user chose this design |
 
 ## Small choices made in code (veto any of them)
+
+- A special division ("SPECIAL THIRD DIVISION") is recorded as the division it is drawn from (`third`); the schema has no special divisions.
+- Month-page rows with no HTML page (`<a class=nya xref=…>`) get no scrape-log row (the log's status values are unchanged); `scrape decisions` prints them.
+- A ponente is recorded as printed, even when LawPhil doubles the title (`LOPEZ, J., J.`).
+- G.R. ranges: a short suffix that is not larger than the first number carries ("262799-01" → 262799–262801). If the result would span more than 20 numbers, only the first number is kept, so no G.R. number is ever made up. A letter prefix carries to the bare numbers after it ("E-01837 & 01838").
+- The fetcher retries only transient failures (network error, 429, 5xx); a 404 is final for that run. A 401/403 robots.txt means "disallow everything".
 
 - `retrieval.mode: off`, `reranker: off` and `hyde: off`: YAML reads a bare `off` as false, so the loader treats false as "off" (and `hyde` is a bool).
 - The config hash is the SHA-256 of the merged config as canonical JSON, so a change to `base.yaml` changes every condition's hash.
 - `abstain.threshold: null` means never abstain.
 - Citation checker:
-  - "In force" means a statute that is not repealed; amended and unverified articles count as in force.
   - Decisions get no in-force value.
   - Precision is blank when nothing is cited or support isn't checked.
   - Recall is blank when there is no gold.
