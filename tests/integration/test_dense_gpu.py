@@ -55,3 +55,13 @@ def test_bge_m3_builds_and_finds_known_items(tmp_path, corpus_small):
     )
     passed = sum(o.passed for o in res)
     assert passed >= 0.8 * len(res), [(o.item.unit_id, o.rank) for o in res if not o.passed]
+
+    # The dense pass bar: each unit's whole text finds its own row first (self-retrieval).
+    text_of = {u.unit_id: u.text for u in units}
+    selfr = run_check(
+        sample.items,
+        lambda t, d: [h.unit_id for h in idx.search(enc.encode([t])[0], d)],
+        bar=1,
+        query=lambda it: text_of[it.unit_id],
+    )
+    assert all(o.passed for o in selfr), [(o.item.unit_id, o.rank) for o in selfr if not o.passed]

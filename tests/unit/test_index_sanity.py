@@ -16,6 +16,7 @@ from lexroute.index.sanity import (
     preamble,
     run_check,
     sample_section,
+    section_check,
     split_sections,
     statute_strata,
 )
@@ -224,3 +225,64 @@ def test_rerun_never_changes_a_written_section():
         merge_report(old, HEAD, {"Sample": "## Sample\n\nnew sample\n"})
     with pytest.raises(ValueError, match="preamble"):
         merge_report(old, "# Report\n\nother intro\n", {"Sample": SAMPLE})
+
+
+# Self-retrieval and diagnostics (dense pass bar, 2026-11-04) -------------------------
+
+
+def test_run_check_with_a_rank_one_bar_and_another_query():
+    seen = []
+
+    def search(q, d):
+        seen.append(q)
+        return ["CC-2", "CC-1"]
+
+    item = _item("CC-1")
+    (o,) = run_check([item], search, bar=1, query=lambda it: f"whole text of {it.unit_id}")
+    assert seen == ["whole text of CC-1"]
+    assert o.rank == 2 and o.bar == 1 and not o.passed
+    (o5,) = run_check([item], search)  # the default: first words, top 5
+    assert seen[-1] == "q" and o5.passed
+
+
+def test_a_diagnostic_section_and_similarity_column():
+    ok, miss = Outcome(_item("CC-1"), 1, ["CC-1"], 1), Outcome(_item("CC-2"), 7, ["CC-9"])
+    diag = IndexResult(
+        "Dense", "index/dense_vt", 3, 3, True, "fake", [ok, miss], gate=False, note=" (see *X*)"
+    )
+    text = index_section(diag)
+    assert "- **Check:** a diagnostic, not this index's pass bar (see *X*)." in text
+    assert section_check(text) is None
+    selfr = IndexResult(
+        "Dense self-retrieval",
+        "index/dense_vt",
+        3,
+        3,
+        True,
+        "fake",
+        [ok],
+        intro="FAKE intro.",
+        own_scores={"CC-1": 0.99996},
+    )
+    text = index_section(selfr)
+    assert text.startswith("## Dense self-retrieval (`index/dense_vt`)\n\nFAKE intro.\n\n")
+    assert "| # | Unit | Rank | Similarity with its own row | Top 5 `cite_id`s |" in text
+    assert "| 1 | `CC-1` | 1 | 1.0000 | CC-1 |" in text
+    assert section_check(text) is True
+    missing = IndexResult("D", "p", 1, 1, True, "s", [ok], own_scores={})
+    assert "| 1 | `CC-1` | 1 | n/a | CC-1 |" in index_section(missing)
+
+
+def test_section_check_reads_the_check_line():
+    assert section_check("## BM25\n\n- **Check:** passed.\n") is True
+    assert section_check("## BM25\n\n- **Check:** NOT passed.\n") is False
+    assert section_check("## Sample\n\nrows\n") is None
+
+
+def test_section_order_puts_self_retrieval_last():
+    text = merge_report(
+        None,
+        HEAD,
+        {"Dense self-retrieval": "## Dense self-retrieval (`x`)\n", "Sample": SAMPLE, "BM25": BM25},
+    ).text
+    assert text.index("## Sample") < text.index("## BM25") < text.index("## Dense self-retrieval")

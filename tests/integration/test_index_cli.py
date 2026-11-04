@@ -4,13 +4,16 @@ Every test runs in its own temporary working directory (tests/conftest.py), so
 data/, index/ and docs/cards/ here are throwaway copies.
 """
 
+import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
+from conftest import load_corpus_small
 
 from lexroute import cli, io
-from lexroute.index import dense
+from lexroute.index import dense, sanity
 
 V = "vt"
 REPO = Path(__file__).resolve().parents[2]
@@ -145,21 +148,25 @@ def test_sanity_writes_the_report_and_passes(corpus, capsys):
     # A rerun with the same corpus and settings changes nothing.
     before = _report().read_bytes()
     assert cli.main(["index", "sanity", "--version", V]) == 0
-    assert "already holds these results; nothing written" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "already has every section this machine can add; nothing written" in out
+    assert "BM25: kept as written (check passed)" in out
     assert _report().read_bytes() == before
 
 
-def test_sanity_refuses_to_change_a_written_report(corpus, capsys):
+def test_sanity_never_changes_a_written_report(corpus, capsys):
     assert cli.main(["index", "build", "--version", V]) == 0
     assert cli.main(["index", "sanity", "--version", V]) == 0
     before = _report().read_bytes()
     capsys.readouterr()
+    # A different sample is refused.
     assert cli.main(["index", "sanity", "--version", V, "--per-stratum", "2"]) == 1
-    assert "nothing written" in capsys.readouterr().err
+    assert "would change in: preamble, Sample" in capsys.readouterr().err
+    # A written section is kept as it is, never recomputed (here: other BM25 settings).
     other = Path("configs") / "other.yaml"
     other.write_text("retrieval:\n  bm25_k1: 0.9\n", encoding="utf-8")
-    assert cli.main(["index", "sanity", "--version", V, "--config", str(other)]) == 1
-    assert "would change in: BM25" in capsys.readouterr().err
+    assert cli.main(["index", "sanity", "--version", V, "--config", str(other)]) == 0
+    assert "BM25: kept as written (check passed)" in capsys.readouterr().out
     assert _report().read_bytes() == before
 
 
@@ -196,3 +203,107 @@ def test_sanity_rejects_bad_arguments(corpus, capsys):
     assert cli.main(["index", "build", "--version", V]) == 0
     assert cli.main(["index", "sanity", "--version", V, "--config", "missing.yaml"]) == 1
     assert "config file not found" in capsys.readouterr().err
+
+
+# The dense sections, with a fake encoder (the real one runs on Colab) --------------
+
+
+@pytest.fixture
+def with_dense(corpus, monkeypatch, fake_encoder):
+    """A dense index of the fixture corpus built with the fake encoder, which `index
+    sanity` also uses for its queries."""
+    from lexroute.index import Unit, publish, staging_dir
+
+    def build(encoder):
+        statutes, passages = load_corpus_small()
+        units = [Unit(x.unit_id, x.cite_id, "statute", x.text) for x in statutes] + [
+            Unit(x.unit_id, x.cite_id, "decision", x.text) for x in passages
+        ]
+        final = Path("index") / f"dense_{V}"
+        tmp = staging_dir(final)
+        dense.write(units, encoder, tmp, V, [], with_faiss=False)
+        publish(tmp, final)
+
+    monkeypatch.setattr(dense, "extra_installed", lambda: True)
+    monkeypatch.setattr(dense, "SentenceTransformerEncoder", lambda name: fake_encoder())
+    return build
+
+
+def test_sanity_adds_both_dense_sections(with_dense, fake_encoder, capsys):
+    assert cli.main(["index", "build", "--version", V]) == 0
+    with_dense(fake_encoder())
+    capsys.readouterr()
+    assert cli.main(["index", "sanity", "--version", V, "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "would add the Dense section" in out and "would add the Dense self-retrieval" in out
+    assert cli.main(["index", "sanity", "--version", V]) == 0
+    out = capsys.readouterr().out
+    assert "added Sample, BM25, Dense, Dense self-retrieval" in out
+    assert "Dense: 40 entries for 40 units; passed 30 of 30; check a diagnostic" in out
+    assert "Dense self-retrieval: 40 entries for 40 units; passed 30 of 30; check passed" in out
+    text = _report().read_text(encoding="utf-8")
+    dense_part = text.split("## Dense (")[1].split("## Dense self-retrieval")[0]
+    assert "- **Check:** a diagnostic, not this index's pass bar (see *Dense self-retrieval*)." in (
+        dense_part
+    )
+    self_part = text.split("## Dense self-retrieval (`index/dense_vt`)")[1]
+    assert self_part.startswith("\n\nThe dense index's pass bar")
+    assert "query: the unit's whole indexed text; pass at rank 1" in self_part
+    # Every unit's whole text finds its own row first, with similarity 1.
+    assert len(re.findall(r"^\| \d+ \| `[^`]+` \| 1 \| 1\.0000 \| ", self_part, re.M)) == 30
+    assert "- **Check:** passed." in self_part
+
+
+def test_rerun_keeps_a_written_dense_section_and_adds_self_retrieval(
+    with_dense, fake_encoder, capsys
+):
+    # v0b's case: the report already has a Dense section (with the old pass line).
+    assert cli.main(["index", "build", "--version", V]) == 0
+    with_dense(fake_encoder())
+    assert cli.main(["index", "sanity", "--version", V]) == 0
+    head, sections = sanity.split_sections(_report().read_text(encoding="utf-8"))
+    old_dense = sections["Dense"].replace(
+        "a diagnostic, not this index's pass bar (see *Dense self-retrieval*)", "NOT passed"
+    )
+    del sections["Dense self-retrieval"]
+    _report().write_text(
+        head + "".join(sections[s] for s in ("Sample", "BM25")) + old_dense, encoding="utf-8"
+    )
+    capsys.readouterr()
+    assert cli.main(["index", "sanity", "--version", V]) == 0  # Dense is not a pass bar
+    out = capsys.readouterr().out
+    assert "added Dense self-retrieval" in out
+    assert "Dense: kept as written (check NOT passed)" in out
+    text = _report().read_text(encoding="utf-8")
+    assert old_dense.rstrip("\n") in text  # kept word for word, not recomputed
+    assert text.index("## Dense (") < text.index("## Dense self-retrieval")
+
+
+def test_self_retrieval_catches_rows_out_of_line(with_dense, fake_encoder, capsys):
+    """The failure the check exists for: embeddings written one row off."""
+
+    class Shifted(fake_encoder):
+        def encode(self, texts):
+            return np.roll(super().encode(texts), 1, axis=0)
+
+    assert cli.main(["index", "build", "--version", V]) == 0
+    with_dense(Shifted())
+    capsys.readouterr()
+    assert cli.main(["index", "sanity", "--version", V]) == 1
+    out = capsys.readouterr().out
+    assert "Dense self-retrieval: 40 entries for 40 units; passed" in out
+    assert "check NOT passed" in out and "  miss: CC-9001 (CC preliminary (no book)): " in out
+
+
+def test_a_kept_failed_pass_bar_fails_the_run(corpus, capsys):
+    assert cli.main(["index", "build", "--version", V]) == 0
+    assert cli.main(["index", "sanity", "--version", V]) == 0
+    text = (
+        _report()
+        .read_text(encoding="utf-8")
+        .replace("- **Check:** passed.", "- **Check:** NOT passed.")
+    )
+    _report().write_text(text, encoding="utf-8")
+    capsys.readouterr()
+    assert cli.main(["index", "sanity", "--version", V]) == 1
+    assert "BM25: kept as written (check NOT passed)" in capsys.readouterr().out

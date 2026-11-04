@@ -521,10 +521,20 @@ def _index_sanity(ns: argparse.Namespace) -> int:
     bm25_dir, dense_dir = ix.INDEX / f"bm25_{ns.version}", ix.INDEX / f"dense_{ns.version}"
     out = sanity.CARDS / f"sanity_queries_{ns.version}.md"
     present = [d for d in (bm25_dir, dense_dir) if d.exists()]
+    old = out.read_text(encoding="utf-8") if out.exists() else None
+    written = sanity.split_sections(old)[1] if old else {}
+    # Sections already written are kept as they are and never recomputed.
+    todo = [s for s in (sanity.BM25,) if bm25_dir.exists() and s not in written]
+    todo += [s for s in (sanity.DENSE, sanity.SELF) if dense_dir.exists() and s not in written]
     if ns.dry_run:
         print(f"would read {files[0]}, {files[1]} and {ns.config} (seed, BM25 k1 and b)")
-        for d in present:
-            print(f"would check {d}")
+        for name in todo:
+            print(f"would add the {name} section")
+        if old is not None:
+            print("would check that the preamble and the sample match the written ones")
+        for name in written:
+            if name != "Sample":
+                print(f"would keep the {name} section as written")
         print(f"would {'add to' if out.exists() else 'write'} {out}")
         return 0 if present else 1
     if not present:
@@ -535,14 +545,15 @@ def _index_sanity(ns: argparse.Namespace) -> int:
     except (ConfigError, FileNotFoundError, ValueError) as e:
         return _fail(str(e))
     sample = sanity.draw_sample(corpus.statutes, corpus.passages, ns.per_stratum, cfg.seed)
-    expected = [u.unit_id for u in corpus.units]
+    units = corpus.units
+    expected = [u.unit_id for u in units]
     results: list[sanity.IndexResult] = []
-    if bm25_dir.exists():
+    if sanity.BM25 in todo:
         idx = bm25.Bm25Index.load(bm25_dir)
         k1, b = cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b
         results.append(
             sanity.IndexResult(
-                "BM25",
+                sanity.BM25,
                 f"index/bm25_{ns.version}",
                 len(idx),
                 len(expected),
@@ -553,27 +564,63 @@ def _index_sanity(ns: argparse.Namespace) -> int:
                 ),
             )
         )
-    if dense_dir.exists():
-        if not dense.extra_installed():
-            print(f"dense: {dense_dir} found, but the `dense` extra is not installed; not checked")
-        else:  # pragma: no cover - needs the `dense` extra and the model (Colab)
-            didx = dense.DenseIndex.load(dense_dir)
-            enc = dense.SentenceTransformerEncoder(didx.meta["embedder"])
+    dense_todo = [s for s in todo if s in (sanity.DENSE, sanity.SELF)]
+    if dense_todo and not dense.extra_installed():
+        print(f"dense: {dense_dir} found, but the `dense` extra is not installed; not checked")
+    elif dense_todo:
+        didx = dense.DenseIndex.load(dense_dir)
+        enc = dense.SentenceTransformerEncoder(didx.meta["embedder"])
+        m = didx.meta
+        common = dict(
+            path=f"index/dense_{ns.version}",
+            size=len(didx),
+            expected_size=len(expected),
+            ids_match=didx.unit_ids == expected,
+        )
+        built = f"{m['embedder']} (revision {m['revision']}), dim {m['dim']}, built on {m['gpu']}"
+        if sanity.DENSE in dense_todo:
             queries = list(dict.fromkeys(it.query for it in sample.items))
             vecs = dict(zip(queries, enc.encode(queries), strict=True))
-            m = didx.meta
             results.append(
                 sanity.IndexResult(
-                    "Dense",
-                    f"index/dense_{ns.version}",
-                    len(didx),
-                    len(expected),
-                    didx.unit_ids == expected,
-                    f"{m['embedder']} (revision {m['revision']}), dim {m['dim']}, "
-                    f"built on {m['gpu']}",
-                    sanity.run_check(
+                    sanity.DENSE,
+                    settings=built,
+                    outcomes=sanity.run_check(
                         sample.items, lambda q, d: [h.unit_id for h in didx.search(vecs[q], d)]
                     ),
+                    gate=False,
+                    note=f" (see *{sanity.SELF}*)",
+                    **common,
+                )
+            )
+        if sanity.SELF in dense_todo:
+            text_of = {u.unit_id: u.text for u in units}
+            texts = [text_of[it.unit_id] for it in sample.items]
+            self_vecs = dict(zip(texts, enc.encode(texts), strict=True))
+            row = {uid: i for i, uid in enumerate(didx.unit_ids)}
+            own = {
+                it.unit_id: float(didx.emb[row[it.unit_id]] @ self_vecs[text_of[it.unit_id]])
+                for it in sample.items
+                if it.unit_id in row
+            }
+            results.append(
+                sanity.IndexResult(
+                    sanity.SELF,
+                    settings=f"{built}; query: the unit's whole indexed text; pass at rank "
+                    f"{sanity.SELF_TOP}",
+                    outcomes=sanity.run_check(
+                        sample.items,
+                        lambda q, d: [h.unit_id for h in didx.search(self_vecs[q], d)],
+                        bar=sanity.SELF_TOP,
+                        query=lambda it: text_of[it.unit_id],
+                    ),
+                    intro="The dense index's pass bar (Build specs: *Known-item index check*). "
+                    "Each sampled unit's whole indexed text is embedded again and searched; "
+                    "the unit passes when its own `cite_id` ranks first. That shows each row "
+                    "of the index is its own unit's embedding. The *Dense* section searches "
+                    "with the first 12 words instead and is a diagnostic.",
+                    own_scores=own,
+                    **common,
                 )
             )
     head = sanity.preamble(
@@ -581,30 +628,35 @@ def _index_sanity(ns: argparse.Namespace) -> int:
     )
     sections = {"Sample": sanity.sample_section(sample)}
     sections.update({r.name: sanity.index_section(r) for r in results})
-    old = out.read_text(encoding="utf-8") if out.exists() else None
     try:
         merged = sanity.merge_report(old, head, sections)
     except ValueError as e:
         return _fail(f"{out}: {e}; nothing written")
     if merged.unchanged:
-        print(f"{out} already holds these results; nothing written")
+        print(f"{out} already has every section this machine can add; nothing written")
     else:
         out.parent.mkdir(parents=True, exist_ok=True)
         ix.write_text(out, merged.text)
         print(f"wrote {out}: added {', '.join(merged.added)}")
+    verdicts = {r.name: r.passed for r in results if r.gate}
     for name in merged.kept:
-        print(f"{name}: kept from the existing report (not recomputed here)")
+        verdict = sanity.section_check(written[name])
+        shown = {True: "passed", False: "NOT passed", None: "a diagnostic"}[verdict]
+        print(f"{name}: kept as written (check {shown})")
+        if name in sanity.GATING:
+            verdicts[name] = verdict is True
     print(f"sample: {len(sample.items)} units from {len(sample.total)} strata")
     for r in results:
         n, misses = len(r.outcomes), r.misses
+        check = ("passed" if r.passed else "NOT passed") if r.gate else "a diagnostic"
         print(
             f"{r.name}: {r.size:,} entries for {r.expected_size:,} units; "
-            f"passed {n - len(misses)} of {n}; check {'passed' if r.passed else 'NOT passed'}"
+            f"passed {n - len(misses)} of {n}; check {check}"
         )
         for o in misses:
             where = f"rank {o.rank}" if o.rank else f"not in the top {sanity.DEPTH}"
             print(f"  miss: {o.item.unit_id} ({o.item.stratum}): {where}")
-    return 0 if all(r.passed for r in results) else 1
+    return 0 if all(verdicts.values()) else 1
 
 
 def _card_corpus(ns: argparse.Namespace) -> int:
