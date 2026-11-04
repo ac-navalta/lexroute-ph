@@ -19,6 +19,7 @@ from lexroute.schemas import (
 from lexroute.scrape import cache
 from lexroute.scrape.cache import Fetcher, Response, cache_path
 from lexroute.scrape.decisions import (
+    INDEX_URL,
     CrawlNotes,
     crawl,
     listings,
@@ -431,3 +432,65 @@ def test_crawl_skips_a_failed_year_page_and_goes_on(tmp_path):
     )
     assert {x.url.rsplit("/", 2)[1] for x in got} == {"jan2026"}  # 2026 still crawled
     assert [w.split("/")[-1] for w in notes.failed_pages] == ["juri2025.html: failed (HTTP 503)"]
+
+
+# Listing pages: one snapshot per data version ----------------------------------
+
+LISTING_PAGES = ("judjuris.html", "juri2025.html", "jan2025.html")
+
+
+def test_listing_pages_are_kept_per_version(tmp_path):
+    f = fetcher(tmp_path)
+    v0 = tmp_path / "raw" / "_listings" / "v0"
+    scrape_decisions(f, JAN27, JAN27, tmp_path / "scrape_log_v0.csv", listing_root=v0)
+    jj = Path("www.lawphil.net", "judjuris")
+    # Listing pages in the version's snapshot; decision pages in the shared cache.
+    assert (v0 / jj / "judjuris.html").exists() and (
+        v0 / jj / "juri2025/jan2025/jan2025.html"
+    ).exists()
+    assert not (tmp_path / "raw" / jj / "judjuris.html").exists()
+    assert (tmp_path / "raw" / jj / "juri2025/jan2025/gr_251903_2025.html").exists()
+
+    def listing_calls():
+        return sum(u.endswith(LISTING_PAGES) for u in f.client.calls)
+
+    def decision_calls():
+        return sum("/gr_" in u for u in f.client.calls)
+
+    assert listing_calls() == 3
+    n_dec = decision_calls()
+    # Resuming the same version reuses its listing snapshot.
+    scrape_decisions(f, JAN27, JAN27, tmp_path / "scrape_log_v0.csv", listing_root=v0)
+    assert listing_calls() == 3
+    # A new version fetches the listing pages once more; ok decision pages are never
+    # refetched (only the 4 that failed with 404 are tried again).
+    v1 = tmp_path / "raw" / "_listings" / "v1"
+    scrape_decisions(f, JAN27, JAN27, tmp_path / "scrape_log_v1.csv", listing_root=v1)
+    assert listing_calls() == 6 and (v1 / jj / "judjuris.html").exists()
+    assert decision_calls() == n_dec + 4 + 4  # the v0 resume and the v1 run each retry 4
+
+
+def test_listing_snapshot_shares_the_rate_limit(tmp_path):
+    t = []
+    f = Fetcher(tmp_path / "raw", client=FixtureClient(), sleep=t.append, clock=lambda: 0.0)
+    f.fetch(INDEX_URL, root=tmp_path / "listings")
+    f.fetch("https://www.lawphil.net/judjuris/juri2025/jan2025/gr_251903_2025.html")
+    assert t == [5.0, 5.0]  # robots.txt, then each page waits its turn, whichever cache
+
+
+def test_cli_keeps_listing_pages_per_version(offline, capsys):
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 0
+    raw = Path("data", "raw", "decisions")
+    assert (raw / "_listings/v0/www.lawphil.net/judjuris/judjuris.html").exists()
+    assert not (raw / "www.lawphil.net/judjuris/judjuris.html").exists()
+    assert cli.main(["scrape", "decisions", *args, "--dry-run"]) == 0
+    assert "_listings/v0" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("version", ["../v0", "v0/x", "", ".hidden"])
+def test_cli_rejects_a_version_that_is_not_a_plain_name(offline, capsys, version):
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", version]
+    assert cli.main(["scrape", "decisions", *args]) == 1
+    assert "must be a plain name" in capsys.readouterr().err
+    assert not Path("data").exists()

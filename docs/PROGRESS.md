@@ -197,6 +197,12 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 
 **Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
 
+**Changes in code after v0b (pre-merge review, 2026-11-03/04).** v0b is kept as built. Re-parsing its pages with the current code (in memory, nothing written) gives the same decisions, citations, `civil_relevance`, Code-book counts and segmentation.
+- **What differs:** 7 of the 7,920 passages, in 4 decisions (GR-248583, GR-257827, GR-255564, GR-269730).
+- **Why:** each has a "Proceedings Before the Court" heading. That means the Supreme Court's own proceedings, so the passages under it are now `other` instead of `facts`.
+- **Knock-on in GR-257827:** that section now joins the `other` passages around it, so two passages' text and numbering change.
+- **Correction:** commit `70a9afe` describes this as five passages of GR-248583; that undercounts.
+
 **Open:**
 - Whether to drop or flag the 18% of fallback decisions for M0.
 
@@ -252,6 +258,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
 | 2026-11-03 | Decision `cite_id`: a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`); also in CONVENTIONS.md, and the citation checker accepts it | Found in the v0 crawl; the user chose the form |
 | 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
+| 2026-11-04 | `scrape decisions` keeps the listing pages (index, year, month) per data version under `data/raw/decisions/_listings/<version>/`; decision pages stay shared and are never fetched twice. ETHICS.md and CONVENTIONS.md say the same | Pre-merge code review: with one shared cache, the v1 crawl would have reused today's listings and missed later decisions. The user chose this design |
 
 ## Small choices made in code (veto any of them)
 

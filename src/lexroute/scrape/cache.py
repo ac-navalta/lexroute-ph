@@ -189,8 +189,10 @@ class Fetcher:
 
     # -- fetching -----------------------------------------------------------
 
-    def fetch(self, url: str) -> FetchResult:
-        path = cache_path(self.root, url)
+    def fetch(self, url: str, root: str | Path | None = None) -> FetchResult:
+        """Fetch through the cache under `root` (default: the Fetcher's cache root).
+        Robots, rate limit and retries are the same whichever root is used."""
+        path = cache_path(Path(root) if root is not None else self.root, url)
         if path.exists():
             digest = sha256_bytes(path.read_bytes())
             return FetchResult(url, "ok", 200, 0, _saved_at(path), str(path), digest, True)

@@ -8,6 +8,7 @@ Every command in the spec exists here. Commands that are not built yet print
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -273,14 +274,19 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
         return _fail(f"--from/--to must be YYYY-MM-DD ({e})")
     if end < start:
         return _fail("--to is before --from")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ns.version) or ".." in ns.version:
+        return _fail(f"--version {ns.version!r} must be a plain name such as v1")
     log = DATA / f"scrape_log_{ns.version}.csv"
+    raw = DATA / "raw" / "decisions"
+    listing_root = raw / "_listings" / ns.version
     if ns.dry_run:
         print(f"would crawl {INDEX_URL} for decisions dated {start} to {end}")
-        print(f"would save pages under {DATA / 'raw/decisions'} and log them in {log}")
+        print(f"would keep this version's listing pages under {listing_root}")
+        print(f"would save decision pages under {raw} and log them in {log}")
         return 0
     notes = CrawlNotes()
     try:
-        rows = scrape_decisions(Fetcher(DATA / "raw" / "decisions"), start, end, log, notes)
+        rows = scrape_decisions(Fetcher(raw), start, end, log, notes, listing_root)
     except RuntimeError as e:
         return _fail(f"{e}; nothing more was crawled (rerun to resume)")
     failed = [r for r in rows if r.status != "ok"]

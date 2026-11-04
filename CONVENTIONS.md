@@ -30,7 +30,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 - **Never overwritten.** Every command that writes data takes `--version` and refuses an existing version. A fix is a new version.
 - **Promotion:** if a v0 output comes out byte-identical at full scale (same SHA-256), it is promoted to v1 instead of rebuilt.
 - **Data cards:** each version's card records the file names, line counts and SHA-256 hashes (`lexroute card corpus`, `questions_card_v1.md`).
-- **Raw is read-only.** Only the scrapers write into `data/raw/`, and they only add files.
+- **Raw is read-only.** Only the scrapers write into `data/raw/`, and they only add files. Statute and decision pages are shared by every version; the decision listing pages are kept per version under `data/raw/decisions/_listings/<version>/` (agreed 2026-11-04).
 
 ## Splits and the test seal
 

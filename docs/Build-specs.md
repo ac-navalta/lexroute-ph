@@ -730,7 +730,7 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 | P0.3 | `lexroute registry init` (`--dummy` also adds one complete test row: condition `C0`, split `m0`, step `P0.3`, notes `dummy`) | `runs/registry.csv` |
 | P1.1 | `lexroute scrape statutes --version v0` | `data/raw/statutes/`, `data/sources.csv` |
 | P1.2 | `lexroute ingest statutes --version v0` | `data/statutes_v0.jsonl` |
-| P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/`, `data/scrape_log_v0.csv` |
+| P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/` (decision pages, shared by every version), `data/raw/decisions/_listings/v0/` (the index, year and month pages as this version saw them), `data/scrape_log_v0.csv` |
 | P1.4 | `lexroute ingest decisions --version v0` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl` |
 | P1.5 | `lexroute ingest links --version v0` | `data/graph_v0.json`, the `cites` fields |
 | P1.6 | `lexroute index build --version v0` (Colab) | `index/bm25_v0/`, `index/dense_v0/` |
