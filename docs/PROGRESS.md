@@ -7,7 +7,7 @@ This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-
 - [x] `uv sync` installs everything, and `lexroute --help` lists every subcommand in *Commands by runbook step*. Unbuilt commands exit with "not implemented yet".
   `src/lexroute/cli.py`; `tests/unit/test_cli.py` checks the command table against the spec list.
 - [x] CI runs ruff and pytest on every push, and passes.
-  `.github/workflows/ci.yml` (Python 3.11, `ruff check`, `ruff format --check`, pytest without `gpu`/`network`).
+  `.github/workflows/ci.yml` (Python 3.11 on Linux and Windows, `ruff check`, `ruff format --check`, pytest without `gpu`/`network`; the coverage gate runs on Linux).
 - [x] `schemas.py` defines every record in the two schema sections, with a write-then-read test for each.
   `tests/unit/test_schemas.py` (14 record types: corpus, seed, run log, registry, 5 score files).
 - [x] Config loading merges `base.yaml` with a condition file and rejects unknown keys with a clear message.
@@ -258,6 +258,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Retrieval metrics section: fused ranking from logged lists, scored by `cite_id` with first-occurrence dedup | Gold is by `cite_id`; split articles shouldn't take several ranks |
 | 2026-11-03 | Decision `cite_id`: a letter prefix is kept (`G.R. No. E-01837` → `GR-E-01837`); also in CONVENTIONS.md, and the citation checker accepts it | Found in the v0 crawl; the user chose the form |
 | 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
+| 2026-11-04 | CI runs on Windows as well as Linux | A test that passed on Linux failed on a team member's Windows laptop (a path printed with backslashes); the team works on Windows |
 | 2026-11-04 | `scrape decisions` keeps the listing pages (index, year, month) per data version under `data/raw/decisions/_listings/<version>/`; decision pages stay shared and are never fetched twice. ETHICS.md and CONVENTIONS.md say the same | Pre-merge code review: with one shared cache, the v1 crawl would have reused today's listings and missed later decisions. The user chose this design |
 
 ## Small choices made in code (veto any of them)

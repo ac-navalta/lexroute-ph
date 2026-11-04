@@ -485,7 +485,8 @@ def test_cli_keeps_listing_pages_per_version(offline, capsys):
     assert (raw / "_listings/v0/www.lawphil.net/judjuris/judjuris.html").exists()
     assert not (raw / "www.lawphil.net/judjuris/judjuris.html").exists()
     assert cli.main(["scrape", "decisions", *args, "--dry-run"]) == 0
-    assert "_listings/v0" in capsys.readouterr().out
+    # Path() so the check holds on Windows too, where the CLI prints data\raw\...
+    assert str(Path("_listings", "v0")) in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("version", ["../v0", "v0/x", "", ".hidden"])

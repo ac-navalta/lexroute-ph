@@ -69,7 +69,7 @@ lexroute-ph/
 | Environment and lockfile | uv (`uv.lock` committed) |
 | Lint and format | ruff |
 | Tests | pytest + pytest-cov; tests needing a GPU or the network are marked `gpu` or `network` and skipped in CI |
-| CI | GitHub Actions on every push: `ruff check`, then pytest without the `gpu` and `network` markers |
+| CI | GitHub Actions on every push, on Linux and Windows: `ruff check`, then pytest without the `gpu` and `network` markers |
 | Configs | YAML, validated on load; a bad key stops the run |
 | Command line | one `lexroute` command with subcommands (see Commands by step) |
 
