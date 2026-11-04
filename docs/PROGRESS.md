@@ -270,7 +270,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 **Dense self-retrieval: the dense pass bar** (third Colab run, `index sanity --version v0b` at tag `m0-p1.6b`, 2026-11-04):
 - **Result: 40 of 40 pass.** Every sampled unit's whole text finds its own row first, with similarity 1.0000. The check passes, so **P1.6 is done for v0b**: BM25 40 of 40 on first words, dense 40 of 40 on self-retrieval.
 - The run added only the *Dense self-retrieval* section. The first 176 lines of `docs/cards/sanity_queries_v0b.md` (preamble, Sample, BM25, Dense) stayed byte-identical.
-- **The first try ran the old code.** A Colab runtime left over from the earlier runs still had `lexroute 0.1.0` from `m0-p1.6`. Both tags carry that version number, so pip skipped the reinstall. A fresh runtime fixed it. Follow-up: the notebook should uninstall `lexroute` before installing it, and print the installed commit.
+- **The first try ran the old code.** A Colab runtime left over from the earlier runs still had `lexroute 0.1.0` from `m0-p1.6`. Both tags carry that version number, so pip skipped the reinstall. A fresh runtime fixed it. Fixed in the notebooks: they now uninstall `lexroute` first and print the installed tag and commit.
 - That stale run also re-ran the first-words Dense check and got exactly the same 33 of 40, so the dense search gives the same answers on a rerun.
 
   | File | Bytes | SHA-256 |
@@ -293,7 +293,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] Second Colab run: `index sanity` (above). Dense: 33 of 40, not passed.
 - [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
 - [x] Tag `m0-p1.6b` on `main` (at `1587384`, the merge of PR #6), then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`: Dense self-retrieval 40 of 40 (above).
-- [ ] Notebook: uninstall `lexroute` before installing it, and print the installed commit, so a stale Colab runtime can't run old code. This needs a new tag.
+- [x] Notebooks (`colab_index` and `colab_template`): uninstall `lexroute` before installing it, and print the tag and commit pip installed (never the URL, which can hold the `GH_TOKEN`). Only the notebook cells change, so `colab_index` stays on tag `m0-p1.6b`. `tests/unit/test_notebooks.py` checks both lines in every notebook.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
