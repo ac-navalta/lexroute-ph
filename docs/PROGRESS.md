@@ -241,7 +241,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 **Known-item check** (`lexroute index sanity --version v0b`, in `docs/cards/sanity_queries_v0b.md`):
 - **Sample:** 40 units from 10 strata, 4 each: six Code-book groups and four decision segments.
 - **Result:** 40 of 40 pass. 38 rank first. CC-239 ranks 2nd, behind the neighbouring family-home article CC-245. GR-271304:other:1 ranks 4th; its opening is a near-boilerplate "This Court resolves the Verified Petition under Rule 65…".
-- **Dense section:** added by the second Colab run (below).
+- **Dense sections:** added from Colab (below).
 
 **Dense index** (`notebooks/colab_index.ipynb` at tag `m0-p1.6`, first run: `index build --version v0b --part dense`, 2026-11-04):
 - **Size:** 10,190 entries for 10,190 units (OK), `BAAI/bge-m3`, dimension 1024.
@@ -267,6 +267,12 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - BM25 finds all 40 by their exact rare words. A dense model matches meaning, and these openings carry little of it. A first-words query is a lexical test.
 - **Not yet run:** the fixture test marked `gpu` (`tests/integration/test_dense_gpu.py`).
 
+**Dense self-retrieval: the dense pass bar** (third Colab run, `index sanity --version v0b` at tag `m0-p1.6b`, 2026-11-04):
+- **Result: 40 of 40 pass.** Every sampled unit's whole text finds its own row first, with similarity 1.0000. The check passes, so **P1.6 is done for v0b**: BM25 40 of 40 on first words, dense 40 of 40 on self-retrieval.
+- The run added only the *Dense self-retrieval* section. The first 176 lines of `docs/cards/sanity_queries_v0b.md` (preamble, Sample, BM25, Dense) stayed byte-identical.
+- **The first try ran the old code.** A Colab runtime left over from the earlier runs still had `lexroute 0.1.0` from `m0-p1.6`. Both tags carry that version number, so pip skipped the reinstall. A fresh runtime fixed it. Fixed in the notebooks: they now uninstall `lexroute` first and print the installed tag and commit.
+- That stale run also re-ran the first-words Dense check and got exactly the same 33 of 40, so the dense search gives the same answers on a rerun.
+
   | File | Bytes | SHA-256 |
   | --- | --- | --- |
   | `index/dense_v0b/embeddings.npy` | 41,738,368 | `28ee7ec298d10b7fdbf292a1bddb4d5142a189a2e1211cbf2d6c485f67bcafda` |
@@ -286,7 +292,8 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] First Colab run: `index build --part dense` (above).
 - [x] Second Colab run: `index sanity` (above). Dense: 33 of 40, not passed.
 - [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
-- [ ] Tag `m0-p1.6b` on `main` after the merge, then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`. It adds the *Dense self-retrieval* section; commit the report.
+- [x] Tag `m0-p1.6b` on `main` (at `1587384`, the merge of PR #6), then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`: Dense self-retrieval 40 of 40 (above).
+- [x] Notebooks (`colab_index` and `colab_template`): uninstall `lexroute` before installing it, and print the tag and commit pip installed (never the URL, which can hold the `GH_TOKEN`). Only the notebook cells change, so `colab_index` stays on tag `m0-p1.6b`. `tests/unit/test_notebooks.py` checks both lines in every notebook.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
@@ -298,7 +305,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] The segmenter (with fallback), the citation regex and the graph builder.
   `ingest/{segments,citations}.py`.
 - [x] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
-  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The dense build ran on Colab (G4); its known-item check gave 33 of 40 (open).
+  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The dense build ran on Colab (G4) and passes its check: self-retrieval 40 of 40 (first words, a diagnostic: 33 of 40).
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
 
