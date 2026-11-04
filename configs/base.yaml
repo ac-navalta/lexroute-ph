@@ -17,6 +17,8 @@ retrieval:
   per_list_k: 20                # default; candidates kept from each ranked list
   rrf_k: 60                     # fixed (Cormack et al., 2009)
   reranker: off                 # default; P4.2
+  bm25_k1: 1.2                  # default; P4.2 (Robertson and Zaragoza, 2009)
+  bm25_b: 0.75                  # default; P4.2
 
 budget:
   articles: 5                   # default; P4.2
