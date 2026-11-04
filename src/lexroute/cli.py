@@ -122,7 +122,9 @@ COMMANDS: tuple[Command, ...] = (
         ),
         handler="index_sanity",
     ),
-    Command(("card", "corpus"), "P1.7", "write the corpus data card", (VERSION,)),
+    Command(
+        ("card", "corpus"), "P1.7", "write the corpus data card", (VERSION,), handler="card_corpus"
+    ),
     # Questions
     Command(
         ("questions", "plan"),
@@ -605,6 +607,32 @@ def _index_sanity(ns: argparse.Namespace) -> int:
     return 0 if all(r.passed for r in results) else 1
 
 
+def _card_corpus(ns: argparse.Namespace) -> int:
+    from lexroute import cards, io
+    from lexroute.index import write_text
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    out, notes = cards.card_path(ns.version), cards.notes_path(ns.version)
+    if ns.dry_run:
+        print("would read " + ", ".join(str(p) for p in cards.output_files(ns.version).values()))
+        print(
+            f"would re-read the saved listing and decision pages under {DATA / 'raw'} (in memory)"
+        )
+        print(f"would copy in {notes}" if notes.exists() else f"{notes} not found; no team notes")
+        print(f"would write {out}" if not out.exists() else f"error: {out} already exists")
+        return 1 if out.exists() else 0
+    if out.exists():
+        return _fail(f"{out} already exists; a version's card is written once")
+    try:
+        text = cards.build_card(ns.version)
+    except FileNotFoundError as e:
+        return _fail(str(e))
+    write_text(io.guard_new(out), text)
+    print(f"wrote {out}")
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -614,6 +642,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ingest_links": _ingest_links,
     "index_build": _index_build,
     "index_sanity": _index_sanity,
+    "card_corpus": _card_corpus,
 }
 
 

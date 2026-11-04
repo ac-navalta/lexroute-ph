@@ -99,6 +99,7 @@ UNBUILT = [c for c in SPEC_COMMANDS if c not in BUILT]
 
 def test_built_commands_listed():
     assert BUILT == [
+        "card corpus",
         "index build",
         "index sanity",
         "ingest decisions",
