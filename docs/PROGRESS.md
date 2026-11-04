@@ -222,7 +222,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 - Whether to drop or flag the 18% of fallback decisions for M0.
 - The five other letter-prefixed rows (GR-E-02219, GR-E-02159, GR-E-02865, GR-E-02172, GR-E-00411): left for v1 like GR-E-01837?
 - Whether the P1.4 header fixes (15 captions, 13 `all_gr_numbers`, 1 `cite_id`) and the earlier 7-passage relabelling should go into a new version before M0 runs, or wait for v1. v0b stays as built until the user decides.
-- **The dense known-item check did not pass (33 of 40).** What should the dense index's pass criterion be? See *Dense known-item check* below.
+- ~~What should the dense index's pass criterion be?~~ **Decided (user, 2026-11-04):** whole-text self-retrieval at rank 1; the first-12-words results stay as a diagnostic.
 
 ### P1.6 and P1.7 on v0b (2026-11-04)
 
@@ -285,7 +285,8 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] Tag `m0-p1.6` on `main` after the merge (at `4bbda80`, the merge of PR #5).
 - [x] First Colab run: `index build --part dense` (above).
 - [x] Second Colab run: `index sanity` (above). Dense: 33 of 40, not passed.
-- [ ] Decide the dense index's pass criterion (see *Open*).
+- [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
+- [ ] Tag `m0-p1.6b` on `main` after the merge, then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`. It adds the *Dense self-retrieval* section; commit the report.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
@@ -348,6 +349,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | Commands: `index build --part bm25\|dense\|all` (dense skipped without a GPU); `index sanity --per-stratum --config`; sanity reports and corpus cards go to `docs/cards/` (committed); new modules `index/sanity.py` and `cards.py`; the optional `docs/cards/corpus_notes_vN.md` | The spec named the files but not where they go; the cards need review by all three members, and `data/` is not in git |
 | 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
 | 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
+| 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
 
 ## Small choices made in code (veto any of them)
 

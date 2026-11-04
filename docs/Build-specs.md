@@ -664,17 +664,25 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 
 ### Known-item index check (`index/sanity.py`; P1.6)
 
-The index check uses no hand-written questions (the question set is fully synthetic; see Design). Each sampled unit is searched with its own opening words and must come back near the top. This checks that every unit is indexed, findable and mapped back to the right ID.
+The index check uses no hand-written questions (the question set is fully synthetic; see Design). Each sampled unit is searched with its own text and must come back at or near the top. This checks that every unit is indexed, findable and mapped back to the right ID.
 
 1. **Strata.**
    - Statute units by law and book. Each book is a stratum. Units with no book before a law's first book form its "preliminary" stratum (the Civil Code's Preliminary Title), and those after its last book its "final" stratum (transitional and repealing articles). A law with no books is one stratum.
    - Decision passages by segment: facts, issues, ruling, other.
 2. **Eligible units.** At least 36 words (three times the query length; words split on whitespace), and an opening (the first 12 words, casefolded) that no unit with a different `cite_id` shares.
 3. **Sample.** `--per-stratum` units from each stratum (4 in M0, 8 at full scale), drawn with one `random.Random(seed)`, `seed` from base.yaml (2026). Strata are taken in name order, and candidates sorted by `unit_id`. A stratum with fewer eligible units gives all of them.
-4. **Query.** The unit's first 12 words, as printed.
-5. **Score.** Take the top 100 units, map them to `cite_id` keeping first occurrences (as in *Retrieval metrics*), and find the unit's own `cite_id`. The unit passes at rank 5 or better.
-6. **Done when** each index holds exactly one entry per corpus unit, and every sampled unit passes. A miss is reported with its rank (or "not in the top 100") and is never redrawn.
-7. **Report:** `docs/cards/sanity_queries_vN.md`. It holds the sample (unit, stratum, words, query), then one section per index (BM25, dense) with each unit's rank and top 5 `cite_id`s. Running it again may add a missing index section (dense, from Colab), but it refuses to change a section already written.
+4. **Queries.**
+   - Both indexes are searched with the unit's first 12 words, as printed.
+   - The dense index is also searched with the unit's whole indexed text (*self-retrieval*).
+5. **Score.** Take the top 100 units, map them to `cite_id` keeping first occurrences (as in *Retrieval metrics*), and find the unit's own `cite_id`.
+6. **Pass bar, per index.**
+   - **BM25:** the first-12-words query ranks the unit 5 or better.
+   - **Dense:** the whole-text query ranks the unit first. This shows that every row of the index is its own unit's embedding.
+   - For the dense index, the first-12-words results are a diagnostic, not the pass bar. An opening that says little about its unit ("The issues to be resolved in this case are: First, whether the…") can be found by its exact words but not by its meaning. On v0b, dense passed 33 of 40 on first words (changed 2026-11-04; see PROGRESS).
+7. **Done when** each index holds exactly one entry per corpus unit, in corpus order, and every sampled unit clears its index's pass bar. A miss is reported with its rank (or "not in the top 100") and is never redrawn.
+8. **Report:** `docs/cards/sanity_queries_vN.md`.
+   - It holds the sample (unit, stratum, words, query), then one section per check: *BM25*, *Dense* (first 12 words) and *Dense self-retrieval*. Each section lists every unit's rank and top 5 `cite_id`s.
+   - Running it again adds only the sections that are missing, such as the dense ones from Colab. Sections already written are kept as they are and not recomputed. It refuses if the preamble or the sample would differ.
 
 ### Corpus data card (`cards.py`; P1.7)
 
