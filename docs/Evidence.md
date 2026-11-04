@@ -12,6 +12,7 @@ Each design choice is listed with its evidence and the alternative it beat. Use 
 | Decision unit | Facts, issues and ruling passages | Ma et al. (2024); Tran et al. (2026) | Whole decisions: they exceed encoder limits |
 | Jurisprudence collection | Every decision in a date window, tagged after scraping | Cho et al. (2026); engineering judgment | Filtering by case type while scraping: unreliable |
 | M0 statutes | The whole Civil Code, with first-pass validity flags | Engineering judgment: real distractors and early edge cases | A lease-only slice: it would flatter M0's retrieval numbers |
+| M0 special laws | RA 9653 and Rule 70 wait for full scale; M0 indexes v0b (the Civil Code and 2025–2026 decisions) | Team decision, 2026-11-04 | Adding them to M0: a new corpus version and a new scrape before P1 could close |
 | Retriever | Hybrid BM25 + bge-m3, fused with RRF | Zhang et al. (2021, 2023); Chen et al. (2024a); Cormack et al. (2009) | Dense only: inconsistent against BM25 across languages |
 
 **Routing**
@@ -91,6 +92,16 @@ These choices come from building the skeleton and the scoring code. Most of them
 | McNemar variant | Exact binomial below 25 discordant pairs; otherwise chi-square with continuity correction | Build specs; Dror et al. (2018). Tests use the worked example in Agresti's *Categorical Data Analysis* | Chi-square throughout: unreliable with few discordant pairs. Uncorrected chi-square for large counts is also acceptable; with large counts the two hardly differ |
 | Multiple comparisons | Holm step-down adjustment | Holm (1979) | No correction. Six tests at α = 0.05 give a 1 − 0.95⁶ ≈ 26% chance of at least one false positive. Bonferroni controls the same error but has less power |
 
+**Implementation (P1.6–P1.7, Session 3, 2026-11-04)**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Index sanity check | Automatic known-item check: units drawn per stratum with the project seed, each searched with its first 12 words; pass at top 5 by `cite_id` | Known-item search with simulated queries (Azzopardi et al., 2007); the question set is fully synthetic (Rahmani et al., 2024) | Hand-written sanity questions. They break the "nothing hand-written" rule, and "a plausible unit in the top 5" needs a judgment call. A known item has exactly one right answer |
+| BM25 | Own code: Okapi BM25 with Lucene's IDF, k1 = 1.2, b = 0.75, Lucene's English stopwords, no stemming; k1 and b applied at query time | Robertson and Zaragoza (2009) | `rank_bm25`: an IDF quirk (an epsilon floor for common terms) and no active maintenance. `bm25s`: adds scipy. A library hides the formula the hand-computed test checks |
+| BM25 files | JSON and JSONL with integers only, sorted, no timestamps | Engineering judgment: the same bytes on Windows and Linux, so a rebuild can be checked by hash | Pickle: tied to the Python version and unsafe to load. `.npz`: fine, but not readable by eye |
+| One BM25 index | Statute units and decision passages share one index | Build specs: R1's lists are "BM25 on the question"; assembly fills articles and passages separately | Two indexes: two IDF scales, and an extra list in fusion that the spec doesn't have |
+| Dense packages | sentence-transformers and faiss-cpu, as the optional extra `dense` | Engineering judgment: torch is large and CI has no GPU | Installing them always: slow CI on two OSes for code CI can't run. FlagEmbedding: more dependencies for the same dense vectors |
+
 ## References added beyond the review
 
 These sources back decisions your review did not cover yet. Everything else cited in this doc is already in your review.
@@ -109,6 +120,8 @@ These sources back decisions your review did not cover yet. Everything else cite
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS 33*.
 - Kwon, W., et al. (2023). Efficient memory management for large language model serving with PagedAttention. *SOSP '23*. (This is the vLLM paper.)
 - Voorhees, E. M., & Harman, D. K. (Eds.). (2005). *TREC: Experiment and evaluation in information retrieval*. MIT Press. (This is the source for pooling.)
+- Robertson, S., & Zaragoza, H. (2009). The probabilistic relevance framework: BM25 and beyond. *Foundations and Trends in Information Retrieval, 3*(4), 333–389.
+- Azzopardi, L., de Rijke, M., & Balog, K. (2007). Building simulated queries for known-item topics: An analysis using six European languages. *SIGIR '07*.
 - Cormack, G. V., Clarke, C. L. A., & Büttcher, S. (2009). Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. *SIGIR '09*.
 - Nogueira, R., & Cho, K. (2019). Passage re-ranking with BERT. arXiv:1901.04085.
 - Press, O., Zhang, M., Min, S., Schmidt, L., Smith, N. A., & Lewis, M. (2023). Measuring and narrowing the compositionality gap in language models. *Findings of EMNLP 2023*.

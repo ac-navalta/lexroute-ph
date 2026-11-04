@@ -33,13 +33,13 @@ Team decisions (2026-11-03):
 - M0 decisions cover **2025 and 2026**, which is wider than the runbook's "one full year". 2026 is partial, so the corpus card must record the end date.
 - Saved source pages are committed in full under `tests/fixtures/`, as public government works.
 - **Blocked:** this cloud environment's network policy refuses `lawphil.net` and `www.lawphil.net`. Add both under Allowed domains, then the fixture pages can be fetched.
+- **RA 9653 and Rule 70 are not in M0** (user, 2026-11-04). v0b, the Civil Code plus the 2025–2026 decisions, is the corpus M0 indexes. Both laws wait for full scale.
 
 Done so far:
 - `scrape/cache.py`: robots first, at most 1 request per 5 s per host (a longer Crawl-delay wins), an add-only raw cache, one retry with backoff. Tested offline with a fake client.
 - Network access was granted and the fixtures are saved in `tests/fixtures/raw/`: 10 requests, robots.txt included. Neither LawPhil host serves a robots.txt.
 - `ingest/articles.py`: the Civil Code page parses into all 2,270 articles with their hierarchy and cross-references. The Art. 1673 golden file is `tests/fixtures/golden/cc_1673.json`.
   - First-pass validity comes from the page's own notes. Only Art. 1146 has one (amended by PD 1755).
-  - The page has **no** Family Code repeal notes, so that rule needs a cited source (open question).
 
 - Wired commands: `scrape statutes`, `scrape decisions`, `ingest statutes`, `ingest decisions`, `ingest links`. They are tested offline with a fixture client and `--dry-run`.
 
@@ -195,7 +195,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | `data/decisions_v0b.jsonl` | 10,587,896 | `8fe784dbcef46954905533983895930af3545b44005775b0a3ca15954130f8d4` |
 | `data/graph_v0b.json` | 25,665 | `19c35eac0167df2456dcf9914258900055550e3feb1038dfce9253965a061806` |
 
-**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
+**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 325 files, 314 of them in `raw/`), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
 
 **Changes in code after v0b (pre-merge review, 2026-11-03/04).** v0b is kept as built. Re-parsing its pages with the current code (in memory, nothing written) gives the same decisions, citations, `civil_relevance`, Code-book counts and segmentation.
 - **What differs:** 7 of the 7,920 passages, in 4 decisions (GR-248583, GR-257827, GR-255564, GR-269730).
@@ -260,6 +260,11 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
 | 2026-11-04 | CI runs on Windows as well as Linux | A test that passed on Linux failed on a team member's Windows laptop (a path printed with backslashes); the team works on Windows |
 | 2026-11-04 | `scrape decisions` keeps the listing pages (index, year, month) per data version under `data/raw/decisions/_listings/<version>/`; decision pages stay shared and are never fetched twice. ETHICS.md and CONVENTIONS.md say the same | Pre-merge code review: with one shared cache, the v1 crawl would have reused today's listings and missed later decisions. The user chose this design |
+| 2026-11-04 | P1.6: an automatic known-item check replaces the hand-written sanity questions (10 in M0, 20 at full scale), in both runbooks, Build specs (*Known-item index check*) and Design | The question set is fully synthetic, with nothing hand-written (user decision); a known item has one right answer, so no judgment call is needed |
+| 2026-11-04 | Build specs: the BM25 algorithm and file format; `retrieval.bm25_k1: 1.2` and `retrieval.bm25_b: 0.75` in base.yaml; the dense index format; the `dense` optional extra (sentence-transformers, faiss-cpu) | Build specs left them open; choices proposed and accepted this session (see Evidence, Implementation P1.6–P1.7) |
+| 2026-11-04 | Commands: `index build --part bm25\|dense\|all` (dense skipped without a GPU); `index sanity --per-stratum --config`; sanity reports and corpus cards go to `docs/cards/` (committed); new modules `index/sanity.py` and `cards.py`; the optional `docs/cards/corpus_notes_vN.md` | The spec named the files but not where they go; the cards need review by all three members, and `data/` is not in git |
+| 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
+| 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
 
 ## Small choices made in code (veto any of them)
 

@@ -123,6 +123,7 @@ Two kinds of source are indexed once and shared by every route and every conditi
   - BM25 alone fails when wording differs (Zheng et al., 2025).
   - bge-m3 covers 100+ languages and long inputs (Chen et al., 2024a).
   - No embedder wins every task, so bge-m3 is piloted against one or two others (Muennighoff et al., 2023).
+- **Checked by:** an automatic known-item check. Sampled units are searched with their own opening words and must rank in their own top 5. No hand-written queries are needed.
 - **Produces:** `index/bm25_v1/`, `index/dense_v1/`, `graph_v1.json`.
 
 ## The online path
@@ -466,7 +467,7 @@ The design is locked except for four small items, and none of them blocks the M0
 | Area | Decision |
 | --- | --- |
 | Corpus | The Civil Code, the special laws the questions need, and every SC decision in a date window, civil or not |
-| M0 corpus | The whole Civil Code, RA 9653, Rule 70, and one year of decisions; M0 questions drawn from two or three Code books |
+| M0 corpus | The whole Civil Code and one year of decisions; M0 questions drawn from two or three Code books. RA 9653 and Rule 70 wait for full scale (changed 2026-11-04) |
 | Languages | English, and natural Filipino with code-switching allowed, spread from near-pure Tagalog to heavy Taglish |
 | Questions | Fully synthetic: two-stage guided generation, six automatic checks and human review; no hand-written questions |
 | Code-switch bands | Fixed at 0.10 and 0.30; confirmed in M0, then frozen |
