@@ -6,7 +6,18 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false  # a failure on one OS still shows the other's result
+      matrix:
+        # The team works on Windows laptops; Linux is what Colab runs.
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        # bash on Windows too: it stops at the first failing command, while the
+        # default PowerShell only reports the last command's exit code.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -30,4 +41,5 @@ jobs:
         run: uv run pytest -m "not gpu and not network" --cov --cov-report=term-missing
 
       - name: Coverage gate (eval/ and assemble.py at 95%)
+        if: runner.os == 'Linux'  # coverage is the same on both; checked once
         run: uv run coverage report --include="src/lexroute/eval/*,src/lexroute/assemble.py" --fail-under=95
