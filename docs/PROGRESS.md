@@ -222,6 +222,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 - Whether to drop or flag the 18% of fallback decisions for M0.
 - The five other letter-prefixed rows (GR-E-02219, GR-E-02159, GR-E-02865, GR-E-02172, GR-E-00411): left for v1 like GR-E-01837?
 - Whether the P1.4 header fixes (15 captions, 13 `all_gr_numbers`, 1 `cite_id`) and the earlier 7-passage relabelling should go into a new version before M0 runs, or wait for v1. v0b stays as built until the user decides.
+- ~~What should the dense index's pass criterion be?~~ **Decided (user, 2026-11-04):** whole-text self-retrieval at rank 1; the first-12-words results stay as a diagnostic.
 
 ### P1.6 and P1.7 on v0b (2026-11-04)
 
@@ -240,7 +241,40 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 **Known-item check** (`lexroute index sanity --version v0b`, in `docs/cards/sanity_queries_v0b.md`):
 - **Sample:** 40 units from 10 strata, 4 each: six Code-book groups and four decision segments.
 - **Result:** 40 of 40 pass. 38 rank first. CC-239 ranks 2nd, behind the neighbouring family-home article CC-245. GR-271304:other:1 ranks 4th; its opening is a near-boilerplate "This Court resolves the Verified Petition under Rule 65…".
-- **Still to add:** the dense section, from Colab.
+- **Dense section:** added by the second Colab run (below).
+
+**Dense index** (`notebooks/colab_index.ipynb` at tag `m0-p1.6`, first run: `index build --version v0b --part dense`, 2026-11-04):
+- **Size:** 10,190 entries for 10,190 units (OK), `BAAI/bge-m3`, dimension 1024.
+- **Hardware:** NVIDIA RTX PRO 6000 Blackwell Server Edition (Colab G4), Python 3.13.
+- **Time:** 69.3 s, of which embedding took 42 s (319 batches of 32). The model download is not included.
+- **Recorded in `meta.json`:** bge-m3 revision `5617a9f61b028005a4858fdac845db406aefb181`, max sequence length 8192, normalized, on `cuda:0`. Versions: sentence-transformers 5.7.0, torch 2.11.0+cu130, faiss 1.15.1.
+- GPU arithmetic differs between GPU types, so a rebuild on an A100 may not give these exact bytes (Build specs: *Dense index*).
+
+**Dense known-item check** (second Colab run, `index sanity --version v0b`; in `docs/cards/sanity_queries_v0b.md`):
+- **Size:** 10,190 entries for 10,190 units, with the unit IDs in corpus order: OK.
+- **Result:** **33 of 40 pass**, so the check is **not passed**. The BM25 section was kept byte for byte.
+- **The 7 misses:**
+  - CC-468: not in the top 100
+  - CC-2196: rank 6
+  - GR-238846:issues:1: not in the top 100
+  - GR-269981:issues:1: rank 10
+  - GR-260170:other:10: rank 35
+  - GR-271304:other:1: rank 32
+  - GR-259337:ruling:21: not in the top 100
+- **Probably not an index bug.**
+  - 31 of the 33 passes are rank-1 exact hits, with sensible neighbours (CC-664 → CC-666, CC-662, CC-667, CC-665). Rows out of line with unit IDs would make almost every query miss.
+  - The misses are openings that say little about their unit: "The rules under this Title are without prejudice to…", "The issues to be resolved in this case are: First, whether the…", "From these judicial precepts, it is clear that…", "Stripped of unnecessary verbiage…". The mean IDF of the query words is 3.09 for the misses and 3.82 for the passes. Six of the seven misses are among the nine queries with the most common words; the seventh is a stock phrase.
+  - BM25 finds all 40 by their exact rare words. A dense model matches meaning, and these openings carry little of it. A first-words query is a lexical test.
+- **Not yet run:** the fixture test marked `gpu` (`tests/integration/test_dense_gpu.py`).
+
+  | File | Bytes | SHA-256 |
+  | --- | --- | --- |
+  | `index/dense_v0b/embeddings.npy` | 41,738,368 | `28ee7ec298d10b7fdbf292a1bddb4d5142a189a2e1211cbf2d6c485f67bcafda` |
+  | `index/dense_v0b/faiss.index` | 41,738,285 | `c8824cb02f4f8fb327ba83628f963e31d992465225885970a5b2820a4ddffb8d` |
+  | `index/dense_v0b/meta.json` | 741 | `d235ed115b79097ce7c3b6274567f517c9b399fea72fbd48df8a5249d0c7a76b` |
+  | `index/dense_v0b/units.jsonl` | 708,660 | `12b6fa55f37ff6739da845decc84df06dc2054dd959f4521838f870f0645041d` |
+
+  `embeddings.npy` is 10,190 × 1,024 × 4 bytes plus its 128-byte header. The index stays on the team Drive, never in git.
 
 **Corpus card** (`lexroute card corpus --version v0b`, in `docs/cards/corpus_card_v0b.md`):
 - Written at `4801690`, before the P1.4 fixes, so its re-parse section shows only the 7 relabelled passages.
@@ -248,8 +282,11 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - **Waiting for:** review by all three members.
 
 **Still to do for P1 in M0:**
-- [ ] Tag `m0-p1.6` on `main` after the merge.
-- [ ] Run `notebooks/colab_index.ipynb` on Colab twice: `index build --part dense`, then `index sanity`. Then commit the updated `docs/cards/sanity_queries_v0b.md`, and record the dense file hashes and the GPU.
+- [x] Tag `m0-p1.6` on `main` after the merge (at `4bbda80`, the merge of PR #5).
+- [x] First Colab run: `index build --part dense` (above).
+- [x] Second Colab run: `index sanity` (above). Dense: 33 of 40, not passed.
+- [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
+- [ ] Tag `m0-p1.6b` on `main` after the merge, then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`. It adds the *Dense self-retrieval* section; commit the report.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
@@ -261,7 +298,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] The segmenter (with fallback), the citation regex and the graph builder.
   `ingest/{segments,citations}.py`.
 - [x] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
-  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The first Colab run of the dense build is still to do.
+  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The dense build ran on Colab (G4); its known-item check gave 33 of 40 (open).
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
 
@@ -312,6 +349,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | Commands: `index build --part bm25\|dense\|all` (dense skipped without a GPU); `index sanity --per-stratum --config`; sanity reports and corpus cards go to `docs/cards/` (committed); new modules `index/sanity.py` and `cards.py`; the optional `docs/cards/corpus_notes_vN.md` | The spec named the files but not where they go; the cards need review by all three members, and `data/` is not in git |
 | 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
 | 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
+| 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
 
 ## Small choices made in code (veto any of them)
 

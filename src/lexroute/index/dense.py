@@ -86,6 +86,12 @@ class SentenceTransformerEncoder:  # pragma: no cover - needs the extra and the 
         )
         return np.asarray(emb, dtype=DTYPE)
 
+    def _dimension(self) -> int:
+        # sentence-transformers 5 renamed get_sentence_embedding_dimension (a FutureWarning
+        # on Colab, 2026-11-04); use the new name when it exists.
+        get = getattr(self.model, "get_embedding_dimension", None)
+        return get() if get else self.model.get_sentence_embedding_dimension()
+
     def info(self) -> dict[str, Any]:
         import faiss
         import sentence_transformers
@@ -100,7 +106,7 @@ class SentenceTransformerEncoder:  # pragma: no cover - needs the extra and the 
         return {
             "embedder": self.model_name,
             "revision": revision,
-            "dim": int(self.model.get_sentence_embedding_dimension()),
+            "dim": int(self._dimension()),
             "max_seq_length": int(self.model.max_seq_length),
             "normalized": True,
             "device": str(self.model.device),

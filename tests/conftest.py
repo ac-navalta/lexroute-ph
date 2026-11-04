@@ -75,3 +75,34 @@ def write_corpus_small(data_dir: Path, version: str) -> list[Path]:
 def make_corpus():
     """`make_corpus(data_dir, version)` writes the fixture corpus as that version."""
     return write_corpus_small
+
+
+class FakeEncoder:
+    """A stand-in for bge-m3 in CPU tests: a hashed bag of BM25 tokens, L2-normalized.
+    The same on every run and OS (sha256, not hash())."""
+
+    dim = 256
+
+    def encode(self, texts):
+        import hashlib
+
+        import numpy as np
+
+        from lexroute.index.bm25 import tokenize
+
+        out = np.zeros((len(texts), self.dim), dtype=np.float32)
+        for i, text in enumerate(texts):
+            for tok in tokenize(text):
+                out[i, int(hashlib.sha256(tok.encode()).hexdigest(), 16) % self.dim] += 1
+            if not out[i].any():
+                out[i, 0] = 1
+        return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+    def info(self):
+        return {"embedder": "fake-bag-of-words", "revision": "none", "dim": self.dim, "gpu": "none"}
+
+
+@pytest.fixture
+def fake_encoder():
+    """The FakeEncoder class (subclass it to break it on purpose)."""
+    return FakeEncoder

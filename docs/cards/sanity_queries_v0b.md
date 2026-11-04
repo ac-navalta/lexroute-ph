@@ -116,3 +116,61 @@ The known-item check of runbook step P1.6 (Build specs: *Known-item index check*
 | 38 | `GR-259337:ruling:21` | 1 | GR-259337, GR-262727, CC-1158, GR-258705, GR-272888 |
 | 39 | `GR-259337:ruling:38` | 1 | GR-259337, GR-267832, GR-260539, GR-257086, GR-275373 |
 | 40 | `GR-265758:ruling:4` | 1 | GR-265758, GR-265395, GR-243317, GR-263014, GR-253218 |
+
+## Dense (`index/dense_v0b`)
+
+- **Index size:** 10,190 entries for 10,190 corpus units: OK.
+- **Settings:** BAAI/bge-m3 (revision 5617a9f61b028005a4858fdac845db406aefb181), dim 1024, built on NVIDIA RTX PRO 6000 Blackwell Server Edition.
+- **Passed:** 33 of 40 (82.5%).
+- **Misses:**
+  - `CC-468` (CC Book II): not in the top 100
+  - `CC-2196` (CC Book IV): rank 6
+  - `GR-238846:issues:1` (decision issues): not in the top 100
+  - `GR-269981:issues:1` (decision issues): rank 10
+  - `GR-260170:other:10` (decision other): rank 35
+  - `GR-271304:other:1` (decision other): rank 32
+  - `GR-259337:ruling:21` (decision ruling): not in the top 100
+- **Check:** NOT passed.
+
+| # | Unit | Rank | Top 5 `cite_id`s |
+| ---: | --- | ---: | --- |
+| 1 | `CC-144` | 2 | CC-109, CC-144, CC-165, CC-143, CC-215 |
+| 2 | `CC-239` | 1 | CC-239, CC-202, CC-245, CC-232, CC-1706 |
+| 3 | `CC-313` | 1 | CC-313, CC-376, CC-327, CC-399, CC-331 |
+| 4 | `CC-319` | 1 | CC-319, CC-316, CC-219, CC-314, CC-311 |
+| 5 | `CC-468` | >100 | CC-2083, CC-2269, CC-1254, CC-883, CC-943 |
+| 6 | `CC-517` | 1 | CC-517, CC-143, CC-735, CC-550, CC-571 |
+| 7 | `CC-664` | 1 | CC-664, CC-666, CC-662, CC-667, CC-665 |
+| 8 | `CC-680` | 1 | CC-680, CC-679, CC-649, CC-483, CC-681 |
+| 9 | `CC-785` | 1 | CC-785, CC-1023, CC-782, CC-1034, CC-871 |
+| 10 | `CC-929` | 1 | CC-929, CC-851, CC-926, CC-931, CC-852 |
+| 11 | `CC-940` | 1 | CC-940, CC-941, CC-955, CC-950, CC-943 |
+| 12 | `CC-982` | 1 | CC-982, CC-981, CC-990, CC-989, CC-975 |
+| 13 | `CC-1163` | 1 | CC-1163, CC-19, CC-735, CC-2099, CC-1156 |
+| 14 | `CC-1303` | 1 | CC-1303, GR-265567, CC-1304, CC-1301, CC-2248 |
+| 15 | `CC-1393` | 1 | CC-1393, CC-1320, CC-1049, CC-1870, CC-1394 |
+| 16 | `CC-2196` | 6 | CC-1115, CC-1432, CC-1148, CC-480, CC-2252 |
+| 17 | `CC-2252` | 1 | CC-2252, CC-2270, CC-2258, CC-18, CC-2256 |
+| 18 | `CC-2253` | 1 | CC-2253, CC-2263, CC-2264, CC-2255, CC-2270 |
+| 19 | `CC-2257` | 1 | CC-2257, CC-2267, CC-2229, CC-2270, GR-254800 |
+| 20 | `CC-2264` | 1 | CC-2264, CC-287, CC-367, CC-89, CC-276 |
+| 21 | `CC-26` | 1 | CC-26, CC-19, CC-306, CC-358, CC-380 |
+| 22 | `CC-30` | 2 | GR-238095, CC-30, CC-33, CC-35, CC-31 |
+| 23 | `CC-35` | 1 | CC-35, CC-33, GR-238095, CC-2230, GR-264003 |
+| 24 | `CC-7` | 1 | CC-7, CC-5, CC-4, CC-2257, CC-831 |
+| 25 | `GR-260539:facts:5` | 1 | GR-260539, GR-259337, GR-223961, GR-275373, GR-274959 |
+| 26 | `GR-265921:facts:2` | 1 | GR-265921, GR-227602, GR-271304, GR-259337, GR-242366 |
+| 27 | `GR-266039:facts:1` | 1 | GR-266039, GR-267860, GR-262376, GR-260708, GR-262846 |
+| 28 | `GR-267379:facts:10` | 1 | GR-267379, GR-275424, GR-272300, GR-243507, GR-252101 |
+| 29 | `GR-238846:issues:1` | >100 | GR-272830, GR-232323, GR-277514, GR-258710, GR-233512 |
+| 30 | `GR-263904:issues:1` | 5 | GR-257827, GR-272888, GR-268486, GR-236333, GR-263904 |
+| 31 | `GR-269981:issues:1` | 10 | GR-274498, GR-257827, GR-271304, GR-252787, GR-267541 |
+| 32 | `GR-272888:issues:4` | 1 | GR-272888, GR-263904, GR-277730, GR-263878, GR-260170 |
+| 33 | `GR-239523:other:59` | 1 | GR-239523, GR-264003, GR-260030, GR-227602, GR-242447 |
+| 34 | `GR-260170:other:10` | 35 | CC-1145, CC-1543, GR-265921, GR-261784, CC-1320 |
+| 35 | `GR-271304:other:1` | 32 | GR-277514, GR-262500, GR-264409, GR-256709, GR-276986 |
+| 36 | `GR-272837:other:11` | 1 | GR-272837, GR-277514, GR-264409, GR-258524, GR-257783 |
+| 37 | `GR-252101:ruling:6` | 3 | GR-270817, CC-1940, GR-252101, CC-1320, CC-2210 |
+| 38 | `GR-259337:ruling:21` | >100 | GR-264409, GR-258524, GR-257783, GR-264003, GR-243211 |
+| 39 | `GR-259337:ruling:38` | 1 | GR-259337, GR-259037, GR-259916, GR-274077, GR-258524 |
+| 40 | `GR-265758:ruling:4` | 3 | CC-2255, CC-2267, GR-265758, CC-2261, CC-304 |

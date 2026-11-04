@@ -128,9 +128,9 @@ P1 turns raw statutes and decisions into versioned, searchable units with metada
 - **Do:**
   1. Build BM25 over all units.
   2. Embed all units with bge-m3 on the Colab G4, store them in FAISS, and save to Drive.
-  3. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 8 units from each stratum (each Code book, each special law, each decision segment) with the project seed, searches each one with its own first 12 words, and records the results.
+  3. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 8 units from each stratum (each Code book, each special law, each decision segment) with the project seed. BM25 searches each one with its first 12 words; the dense index searches with its whole text, and with its first 12 words as a diagnostic. Record the results.
 - **Output:** `index/bm25_v1/`, `index/dense_v1/`, `docs/cards/sanity_queries_v1.md`.
-- **Done when:** index sizes equal unit counts, and on each index every sampled unit ranks in its own top 5 (by `cite_id`).
+- **Done when:** index sizes equal unit counts, BM25 ranks every sampled unit in its own top 5 from its first 12 words, and the dense index ranks every sampled unit first from its whole text (all by `cite_id`).
 - **Why:** the question set is fully synthetic, with no hand-written questions (Design: *Question set and gold labels*). The check needs none.
 
 ### P1.7 Write the corpus data card

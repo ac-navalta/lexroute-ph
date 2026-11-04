@@ -123,7 +123,10 @@ Two kinds of source are indexed once and shared by every route and every conditi
   - BM25 alone fails when wording differs (Zheng et al., 2025).
   - bge-m3 covers 100+ languages and long inputs (Chen et al., 2024a).
   - No embedder wins every task, so bge-m3 is piloted against one or two others (Muennighoff et al., 2023).
-- **Checked by:** an automatic known-item check. Sampled units are searched with their own opening words and must rank in their own top 5. No hand-written queries are needed.
+- **Checked by:** an automatic known-item check, with no hand-written queries.
+  - BM25 must rank each sampled unit in its own top 5 when searched with the unit's opening words.
+  - The dense index must rank it first when searched with its whole text.
+  - Opening words test exact wording, which is BM25's strength. Some openings say little about their unit, so dense retrieval misses them; that is one reason the routes fuse both lists.
 - **Produces:** `index/bm25_v1/`, `index/dense_v1/`, `graph_v1.json`.
 
 ## The online path

@@ -131,10 +131,10 @@ M0 parses the whole Civil Code and one year of decisions. RA 9653 and Rule 70 wa
 
 - **Do:**
   1. Build BM25 (on a laptop) and the bge-m3 dense index (on the Colab G4) over the whole Code and the decisions.
-  2. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 4 units from each stratum (each Code book, each decision segment) with the project seed, and searches each one with its own first 12 words.
-  3. Record the results: BM25 first, then the dense section from Colab.
+  2. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 4 units from each stratum (each Code book, each decision segment) with the project seed. BM25 searches each one with its first 12 words; the dense index searches with its whole text, and with its first 12 words as a diagnostic.
+  3. Record the results: BM25 first, then the dense sections from Colab.
 - **Output:** `index/bm25_v0/`, `index/dense_v0/`, `docs/cards/sanity_queries_v0.md`.
-- **Done when:** index sizes equal unit counts, and on each index every sampled unit ranks in its own top 5 (by `cite_id`).
+- **Done when:** index sizes equal unit counts, BM25 ranks every sampled unit in its own top 5 from its first 12 words, and the dense index ranks every sampled unit first from its whole text (all by `cite_id`).
 - **Why:** the question set is fully synthetic, with no hand-written questions (Design: *Question set and gold labels*). The check needs none.
 
 ### P1.7 Write the corpus data card

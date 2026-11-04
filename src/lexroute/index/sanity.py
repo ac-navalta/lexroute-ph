@@ -1,12 +1,17 @@
 """The known-item index check (Build specs: Known-item index check; P1.6).
 
-No hand-written questions: units are drawn per stratum with the project seed,
-each is searched with its own first 12 words, and it passes when its own
-`cite_id` ranks in the top 5 (units mapped to `cite_id`, first occurrence kept).
+No hand-written questions: units are drawn per stratum with the project seed and
+each is searched with its own text (units mapped to `cite_id`, first occurrence kept).
+* BM25: the first 12 words must rank the unit in the top 5.
+* Dense: the whole indexed text must rank the unit first (self-retrieval), which
+  shows each row is its own unit's embedding. The dense first-12-words results are a
+  diagnostic: an opening that says little about its unit is findable by exact words,
+  not by meaning (user decision, 2026-11-04).
 
 The report `docs/cards/sanity_queries_vN.md` has a preamble, the sample, and one
-section per index. A rerun may add a missing index section (dense, from Colab);
-it refuses to change anything already written.
+section per check. A rerun adds only the missing sections (the dense ones, from
+Colab); written sections are kept as they are and never recomputed, and it refuses
+if the preamble or the sample would differ.
 """
 
 from __future__ import annotations
@@ -22,7 +27,10 @@ from lexroute.schemas import DecisionPassage, StatuteUnit
 QUERY_WORDS = 12
 MIN_WORDS = 3 * QUERY_WORDS
 TOP = 5
+SELF_TOP = 1  # the dense self-retrieval bar
 DEPTH = 100
+BM25, DENSE, SELF = "BM25", "Dense", "Dense self-retrieval"  # report sections
+GATING = (BM25, SELF)  # the checks that decide pass or fail; DENSE is a diagnostic
 PER_STRATUM = 4  # M0; full scale uses 8
 CARDS = Path("docs") / "cards"
 
@@ -122,33 +130,43 @@ class Outcome:
     item: SampleItem
     rank: int | None  # rank of the unit's own cite_id, or None if not in the top DEPTH units
     top: list[str]  # the first TOP cite_ids
+    bar: int = TOP  # the unit passes at this rank or better
 
     @property
     def passed(self) -> bool:
-        return self.rank is not None and self.rank <= TOP
+        return self.rank is not None and self.rank <= self.bar
 
 
 def run_check(
-    sample: Sequence[SampleItem], search: Callable[[str, int], Sequence[str]]
+    sample: Sequence[SampleItem],
+    search: Callable[[str, int], Sequence[str]],
+    *,
+    bar: int = TOP,
+    query: Callable[[SampleItem], str] | None = None,
 ) -> list[Outcome]:
-    """`search(query, depth)` returns ranked unit_ids, best first."""
+    """`search(query, depth)` returns ranked unit_ids, best first. The query is the item's
+    first words unless `query` gives another (the whole text, for self-retrieval)."""
     out = []
     for item in sample:
-        cites = cite_ranking(search(item.query, DEPTH))
+        cites = cite_ranking(search(query(item) if query else item.query, DEPTH))
         rank = cites.index(item.cite_id) + 1 if item.cite_id in cites else None
-        out.append(Outcome(item, rank, cites[:TOP]))
+        out.append(Outcome(item, rank, cites[:TOP], bar))
     return out
 
 
 @dataclass
 class IndexResult:
-    name: str  # "BM25" or "Dense"
+    name: str  # BM25, DENSE or SELF
     path: str  # e.g. index/bm25_v0b
     size: int
     expected_size: int
     ids_match: bool
     settings: str
     outcomes: list[Outcome]
+    gate: bool = True  # False: a diagnostic, reported but not the index's pass bar
+    intro: str | None = None  # a paragraph under the section heading
+    note: str = ""  # for a diagnostic: where the pass bar is
+    own_scores: dict[str, float] | None = None  # unit_id -> similarity with its own row
 
     @property
     def misses(self) -> list[Outcome]:
@@ -216,9 +234,10 @@ def index_section(r: IndexResult) -> str:
     size_note = "OK" if size_ok else "MISMATCH"
     if r.size == r.expected_size and not r.ids_match:
         size_note += " (same count, different unit IDs or order)"
-    lines = [
-        f"## {r.name} (`{r.path}`)",
-        "",
+    lines = [f"## {r.name} (`{r.path}`)", ""]
+    if r.intro:
+        lines += [r.intro, ""]
+    lines += [
         f"- **Index size:** {r.size:,} entries for {r.expected_size:,} corpus units: {size_note}.",
         f"- **Settings:** {r.settings}.",
         f"- **Passed:** {passed} of {n} ({passed / n:.1%})." if n else "- **Passed:** no sample.",
@@ -230,21 +249,45 @@ def index_section(r: IndexResult) -> str:
             lines.append(f"  - `{o.item.unit_id}` ({o.item.stratum}): {where}")
     else:
         lines.append("- **Misses:** none.")
-    lines.append(f"- **Check:** {'passed' if r.passed else 'NOT passed'}.")
-    lines += [
-        "",
-        f"| # | Unit | Rank | Top {TOP} `cite_id`s |",
-        "| ---: | --- | ---: | --- |",
-    ]
+    if r.gate:
+        lines.append(f"- **Check:** {'passed' if r.passed else 'NOT passed'}.")
+    else:
+        lines.append(f"- **Check:** a diagnostic, not this index's pass bar{r.note}.")
+    scores = r.own_scores
+    if scores is None:
+        lines += ["", f"| # | Unit | Rank | Top {TOP} `cite_id`s |", "| ---: | --- | ---: | --- |"]
+    else:
+        lines += [
+            "",
+            f"| # | Unit | Rank | Similarity with its own row | Top {TOP} `cite_id`s |",
+            "| ---: | --- | ---: | ---: | --- |",
+        ]
     for i, o in enumerate(r.outcomes, 1):
         rank = str(o.rank) if o.rank else f">{DEPTH}"
-        lines.append(f"| {i} | `{o.item.unit_id}` | {rank} | {', '.join(o.top)} |")
+        uid = o.item.unit_id
+        if scores is None:
+            lines.append(f"| {i} | `{uid}` | {rank} | {', '.join(o.top)} |")
+        else:
+            sim = f"{scores[uid]:.4f}" if uid in scores else "n/a"
+            lines.append(f"| {i} | `{uid}` | {rank} | {sim} | {', '.join(o.top)} |")
     return "\n".join(lines) + "\n"
+
+
+def section_check(section: str) -> bool | None:
+    """True or False from a written section's '- **Check:**' line; None for a diagnostic."""
+    for line in section.splitlines():
+        if line.startswith("- **Check:** "):
+            verdict = line[len("- **Check:** ") :]
+            if verdict.startswith("passed"):
+                return True
+            if verdict.startswith("NOT passed"):
+                return False
+    return None
 
 
 # Writing without changing what is already there ----------------------------------
 
-SECTION_ORDER = ("Sample", "BM25", "Dense")
+SECTION_ORDER = ("Sample", BM25, DENSE, SELF)
 
 
 def split_sections(text: str) -> tuple[str, dict[str, str]]:
