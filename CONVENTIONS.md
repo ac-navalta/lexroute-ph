@@ -46,6 +46,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 ## Gates, tags and code
 
 - **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, `gate-P2`, `gate-P3`, … on the commit that passes the gate. Colab notebooks install the package at a tag, never at a branch.
+- **Step tags:** when a notebook needs code before the next gate, tag the merge commit on `main` with the scope and step, e.g. `m0-p1.6` (agreed 2026-11-04). Never move a tag; a fix gets a new one (`m0-p1.6b`).
 - **Commit messages** start with the runbook step ID: `P1.2: parse article headings`.
 - **Random seed:** `2026`, stored as `seed` in `configs/base.yaml`. Frozen at P0.2.
 - **Configs:** `configs/base.yaml` plus one `cN.yaml` per condition that sets `condition` and only what differs.

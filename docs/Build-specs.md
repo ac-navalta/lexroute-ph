@@ -29,6 +29,7 @@ lexroute-ph/
   ETHICS.md               sources, rate limits, disclaimer text (P0.5)
   .env.example            names of the environment variables (no values)
   docs/                   this doc, exported as Markdown
+    cards/                corpus cards and index sanity reports, committed (P1.6, P1.7)
   configs/
     base.yaml             shared defaults (see Configs and defaults)
     c0.yaml … c8.yaml     one per condition; only what differs from base
@@ -42,7 +43,8 @@ lexroute-ph/
     registry.py           run IDs and registry rows
     scrape/               statutes.py  decisions.py  cache.py
     ingest/               articles.py  segments.py  citations.py  validity.py
-    index/                bm25.py  dense.py  graph.py
+    index/                bm25.py  dense.py  graph.py  sanity.py
+    cards.py              the corpus data card (P1.7)
     features.py           language, code-switch ratio, complexity, probe
     router.py             rule router, silver labels, training, threshold
     routes/               r1.py  r2.py  r3.py
@@ -71,6 +73,7 @@ lexroute-ph/
 | Tests | pytest + pytest-cov; tests needing a GPU or the network are marked `gpu` or `network` and skipped in CI |
 | CI | GitHub Actions on every push, on Linux and Windows: `ruff check`, then pytest without the `gpu` and `network` markers |
 | Configs | YAML, validated on load; a bad key stops the run |
+| Dense index (Colab only) | The optional extra `dense` (sentence-transformers, faiss-cpu): `pip install "lexroute[dense] @ git+…"`. CI never installs it, so torch stays out of CI |
 | Command line | one `lexroute` command with subcommands (see Commands by step) |
 
 **Conventions**
@@ -301,6 +304,8 @@ retrieval:
   per_list_k: 20                # default; candidates kept from each ranked list
   rrf_k: 60                     # fixed (Cormack et al., 2009)
   reranker: off                 # default; P4.2
+  bm25_k1: 1.2                  # default; P4.2 (Robertson and Zaragoza, 2009)
+  bm25_b: 0.75                  # default; P4.2
 
 budget:
   articles: 5                   # default; P4.2
@@ -366,6 +371,8 @@ prompts:
 | Annotator calibration | 10 items | frozen | P2.8 |
 | Double annotation | 20% | frozen | P2.8, P7.2 |
 | Lawyer spot-check | 10% of single-annotated items | frozen | P2.8 |
+| BM25 k1 / b | 1.2 / 0.75 | default | P4.2; applied at query time, so no rebuild |
+| Known-item index check | 4 units per stratum (M0), 8 (full scale); 12-word queries; units of 36+ words; pass at top 5 | default | P1.6 |
 | Candidates per ranked list | 20 | default | P4.2 |
 | RRF constant | 60 | fixed | Cormack et al. (2009) |
 | Context budget | 5 articles + 3 passages | default | P4.2 |
@@ -632,6 +639,58 @@ Record both wordlists' sources in `CONVENTIONS.md`.
 5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".
 6. **Passages.** Each segment is cut into passages of about 250 words (default; confirm in M0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.
 
+### BM25 index (`index/bm25.py`; P1.6)
+
+1. **Units.** One index over every statute unit and decision passage of a version, in file order: statutes, then passages. A statute's indexed text is its `heading` (if any) followed by its `text`; a passage's is its `text`.
+2. **Tokens.** Casefold, split into runs of letters and digits (`[^\W_]+`, so "1673-A" gives `1673`, `a`), and drop the 33 English stopwords of Lucene's `EnglishAnalyzer` (Elasticsearch's `_english_` list). No stemming. Queries are tokenized the same way.
+3. **Score** (Okapi BM25 with Lucene's IDF). For each distinct query term t in a unit: idf(t) × tf × (k1 + 1) ÷ (tf + k1 × (1 − b + b × dl ÷ avgdl)), where idf(t) = ln(1 + (N − df + 0.5) ÷ (df + 0.5)), dl is the unit's token count and avgdl the mean over the index. k1 and b come from `retrieval.bm25_k1` and `retrieval.bm25_b` when the query is scored, so tuning them needs no rebuild.
+4. **Ranking.** Highest score first; ties by `unit_id`. Units containing no query term are not returned.
+5. **Files** in `index/bm25_vN/`: UTF-8, `\n` line endings, integers only and no timestamps, so a rebuild is byte-identical on Windows and Linux.
+   - `meta.json`: format, version, tokenizer, stopword list, unit count, total tokens, and each corpus file's name, line count and SHA-256
+   - `units.jsonl`: one line per unit in index order: `unit_id`, `cite_id`, `type`, `length` (tokens)
+   - `postings.jsonl`: one line per term, sorted by term: `term`, `df`, `postings` (a list of `[unit position, tf]`)
+
+### Dense index (`index/dense.py`; P1.6, on Colab)
+
+1. **Units and text** as for BM25, in the same order.
+2. **Embedding.** `index.embedder` (bge-m3) through sentence-transformers: the dense output, L2-normalized, float32. Queries get no instruction prefix (bge-m3 needs none).
+3. **Files** in `index/dense_vN/`:
+   - `embeddings.npy`: little-endian float32, one row per unit
+   - `faiss.index`: exact inner-product search (`IndexFlatIP`) over the same rows
+   - `units.jsonl`: as for BM25, without `length`
+   - `meta.json`: embedder and its revision, dimension, maximum sequence length, package versions, the GPU name, and the corpus files' hashes
+4. **Not byte-reproducible.** GPU arithmetic differs between GPU types (G4, A100), so a rebuild may differ in the last bits. Its hashes are recorded, and `meta.json` names the GPU.
+5. **Search.** Inner product with the normalized query embedding, highest first; ties by `unit_id`.
+
+### Known-item index check (`index/sanity.py`; P1.6)
+
+The index check uses no hand-written questions (the question set is fully synthetic; see Design). Each sampled unit is searched with its own opening words and must come back near the top. This checks that every unit is indexed, findable and mapped back to the right ID.
+
+1. **Strata.**
+   - Statute units by law and book. Each book is a stratum. Units with no book before a law's first book form its "preliminary" stratum (the Civil Code's Preliminary Title), and those after its last book its "final" stratum (transitional and repealing articles). A law with no books is one stratum.
+   - Decision passages by segment: facts, issues, ruling, other.
+2. **Eligible units.** At least 36 words (three times the query length; words split on whitespace), and an opening (the first 12 words, casefolded) that no unit with a different `cite_id` shares.
+3. **Sample.** `--per-stratum` units from each stratum (4 in M0, 8 at full scale), drawn with one `random.Random(seed)`, `seed` from base.yaml (2026). Strata are taken in name order, and candidates sorted by `unit_id`. A stratum with fewer eligible units gives all of them.
+4. **Query.** The unit's first 12 words, as printed.
+5. **Score.** Take the top 100 units, map them to `cite_id` keeping first occurrences (as in *Retrieval metrics*), and find the unit's own `cite_id`. The unit passes at rank 5 or better.
+6. **Done when** each index holds exactly one entry per corpus unit, and every sampled unit passes. A miss is reported with its rank (or "not in the top 100") and is never redrawn.
+7. **Report:** `docs/cards/sanity_queries_vN.md`. It holds the sample (unit, stratum, words, query), then one section per index (BM25, dense) with each unit's rank and top 5 `cite_id`s. Running it again may add a missing index section (dense, from Colab), but it refuses to change a section already written.
+
+### Corpus data card (`cards.py`; P1.7)
+
+`docs/cards/corpus_card_vN.md` is written once, from the version's output files only:
+
+- **Files:** name, bytes, lines and SHA-256 of every corpus file, and of the index files if they exist.
+- **Counts by source, book and tag.** The tags are the P1.5 tags: decisions citing at least one Civil Code article (`civil_relevance` > 0), `criminal_caption`, and `segmentation`. Also statutes by validity, passages by segment, and decisions by year, month and division.
+- **Dates:** the first and last decision date, so a partial year is visible.
+- **The fallback rate and validity status** (first pass or verified).
+- **Citing decisions per Code book** (a decision can count in several), and decisions citing each other law.
+- **Known gaps:**
+  - scrape-log rows that failed
+  - month-page rows with no HTML page, and G.R. rows listed but not in the scrape log (both read from the version's saved listing pages under `data/raw/decisions/_listings/vN/`; v0 and v0b predate that folder, so their card reads the shared copies the crawl saved)
+  - passages that a re-parse of the saved pages with the current code would change (in memory; nothing is written)
+- **Team notes:** if `docs/cards/corpus_notes_vN.md` exists, it is copied in verbatim. It records the team's decisions about the gaps.
+
 ### Route mechanics (`routes/`; P3.2–P3.4)
 
 - **R1 lists:** BM25 on the question; dense on the question.
@@ -733,9 +792,11 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 | P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/` (decision pages, shared by every version), `data/raw/decisions/_listings/v0/` (the index, year and month pages as this version saw them), `data/scrape_log_v0.csv` |
 | P1.4 | `lexroute ingest decisions --version v0` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl` |
 | P1.5 | `lexroute ingest links --version v0` | `data/graph_v0.json`, the `cites` fields |
-| P1.6 | `lexroute index build --version v0` (Colab) | `index/bm25_v0/`, `index/dense_v0/` |
-| P1.6 | `lexroute index sanity --version v0` | `sanity_queries_v0.md` |
-| P1.7 | `lexroute card corpus --version v0` | `corpus_card_v0.md` |
+| P1.6 | `lexroute index build --version v0 [--part bm25\|dense\|all]` (BM25 on a laptop, dense on Colab) | `index/bm25_v0/`, `index/dense_v0/` |
+| P1.6 | `lexroute index sanity --version v0 [--per-stratum 4] [--config configs/base.yaml]` | `docs/cards/sanity_queries_v0.md` |
+| P1.7 | `lexroute card corpus --version v0` | `docs/cards/corpus_card_v0.md` |
+
+`index build` with `--part all` (the default) builds each part that is missing. BM25 builds anywhere. Dense builds only with a CUDA GPU and the `dense` extra; otherwise it is skipped with a note. An existing part is never rebuilt: `all` skips it, and naming it with `--part` is an error. So is `--part dense` without a GPU. The dense part reads `index.embedder` from `--config` (default `configs/base.yaml`).
 
 **Questions**
 

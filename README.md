@@ -31,6 +31,8 @@ uv sync                 # create .venv and install pinned dependencies from uv.l
 cp .env.example .env    # then fill in keys; never commit .env
 ```
 
+The dense index (bge-m3, P1.6) needs a GPU and the optional `dense` extra (sentence-transformers, faiss-cpu). It is built on Colab with `notebooks/colab_index.ipynb`; laptops and CI don't install it.
+
 ## Everyday commands
 
 ```bash

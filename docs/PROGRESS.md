@@ -33,13 +33,13 @@ Team decisions (2026-11-03):
 - M0 decisions cover **2025 and 2026**, which is wider than the runbook's "one full year". 2026 is partial, so the corpus card must record the end date.
 - Saved source pages are committed in full under `tests/fixtures/`, as public government works.
 - **Blocked:** this cloud environment's network policy refuses `lawphil.net` and `www.lawphil.net`. Add both under Allowed domains, then the fixture pages can be fetched.
+- **RA 9653 and Rule 70 are not in M0** (user, 2026-11-04). v0b, the Civil Code plus the 2025–2026 decisions, is the corpus M0 indexes. Both laws wait for full scale.
 
 Done so far:
 - `scrape/cache.py`: robots first, at most 1 request per 5 s per host (a longer Crawl-delay wins), an add-only raw cache, one retry with backoff. Tested offline with a fake client.
 - Network access was granted and the fixtures are saved in `tests/fixtures/raw/`: 10 requests, robots.txt included. Neither LawPhil host serves a robots.txt.
 - `ingest/articles.py`: the Civil Code page parses into all 2,270 articles with their hierarchy and cross-references. The Art. 1673 golden file is `tests/fixtures/golden/cc_1673.json`.
   - First-pass validity comes from the page's own notes. Only Art. 1146 has one (amended by PD 1755).
-  - The page has **no** Family Code repeal notes, so that rule needs a cited source (open question).
 
 - Wired commands: `scrape statutes`, `scrape decisions`, `ingest statutes`, `ingest decisions`, `ingest links`. They are tested offline with a fixture client and `--dry-run`.
 
@@ -195,7 +195,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | `data/decisions_v0b.jsonl` | 10,587,896 | `8fe784dbcef46954905533983895930af3545b44005775b0a3ca15954130f8d4` |
 | `data/graph_v0b.json` | 25,665 | `19c35eac0167df2456dcf9914258900055550e3feb1038dfce9253965a061806` |
 
-**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 314 files), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
+**Archive:** `corpus_v0b_2026-11-03.tar.gz`: all of `data/` (v0 and v0b, plus the raw cache; 325 files, 314 of them in `raw/`), 10.7 MB, SHA-256 `322ed10227092622e78f7c9518241dd2a2d2895aca49a51b63746f784a9fb65e`. Uploaded by the user to the same Drive folder (2026-11-03).
 
 **Changes in code after v0b (pre-merge review, 2026-11-03/04).** v0b is kept as built. Re-parsing its pages with the current code (in memory, nothing written) gives the same decisions, citations, `civil_relevance`, Code-book counts and segmentation.
 - **What differs:** 7 of the 7,920 passages, in 4 decisions (GR-248583, GR-257827, GR-255564, GR-269730).
@@ -203,8 +203,54 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 - **Knock-on in GR-257827:** that section now joins the `other` passages around it, so two passages' text and numbering change.
 - **Correction:** commit `70a9afe` describes this as five passages of GR-248583; that undercounts.
 
+**Changes in code after v0b (PR #2 review, 2026-11-04): decision headers (commit `08fcbd5`).** v0b is kept as built.
+- **Consolidated cases.** A header can have further G.R. lines between the caption parts: `[G.R. No. 257940]`, `G.R. No. 238852`, `[G.R. No. 239542 and G.R. Nos. 239554-61]`, or `[G.R. No. 259593 (FORMERLY UDK No. 17265)]`. Only the first was parsed; the rest went into the caption and were missing from `all_gr_numbers`. Now every one counts, and the G.R. lines stay out of the caption.
+- **Two numbers in the first G.R. line.** `G.R. No. 260233 and G.R. No. 266039, August 12, 2025` made the regex skip to the second number. That gave the `cite_id` GR-266039, not the first printed number, GR-260233 (the number LawPhil's listing and page URL use). Found while fixing the above.
+- **Title regex.** Now only `DECISION` or `RESOLUTION`, spaced or plain, with an optional note in parentheses.
+- **Effect on v0b.** Measured in memory by comparing re-parses before and after the fix; nothing was written.
+  - 15 decisions: the caption loses its G.R. lines.
+  - 13 of them gain numbers in `all_gr_numbers`: GR-221065, GR-222312, GR-232323, GR-238846, GR-239523 (11 → 32), GR-249407, GR-253395, GR-256021, GR-257827, GR-260233, GR-263632, GR-269249, GR-273446. GR-263878 and GR-239152 already had theirs.
+  - 1 `cite_id` changes: GR-266039 → GR-260233. That decision's 92 passage IDs change; their text does not.
+  - No passage text changes, no new duplicates, no parse failures. The narrower title regex changes nothing.
+- **Tests:** four pages copied byte for byte from the v0b crawl cache: `gr_238846`, `gr_222312`, `gr_257827`, `gr_260233`.
+
+**Corrections to the v0b record above** (found by the corpus card, 2026-11-04; the files are unchanged):
+- **Rule 70:** 2 decisions cite a Rule 70 section, not 3: GR-236333 and GR-268123 (`ROC70-1`, `ROC70-16`). Two more mention "Rule 70" without a section (GR-260415, GR-269921), which the citation regex doesn't link. v0's figure was also too high: its files have 1 (GR-236333), not 2.
+- **Letter-prefixed rows:** the v0b crawl skipped 6, not 1: GR-E-01837, GR-E-02219, GR-E-02159, GR-E-02865, GR-E-02172 and GR-E-00411. So LawPhil lists 300 G.R. URLs with an HTML page in the window, not 294. The decision about GR-E-01837 covers only that one.
+
 **Open:**
 - Whether to drop or flag the 18% of fallback decisions for M0.
+- The five other letter-prefixed rows (GR-E-02219, GR-E-02159, GR-E-02865, GR-E-02172, GR-E-00411): left for v1 like GR-E-01837?
+- Whether the P1.4 header fixes (15 captions, 13 `all_gr_numbers`, 1 `cite_id`) and the earlier 7-passage relabelling should go into a new version before M0 runs, or wait for v1. v0b stays as built until the user decides.
+
+### P1.6 and P1.7 on v0b (2026-11-04)
+
+No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-11-03.tar.gz` (SHA-256 checked) was unpacked into `data/`, and the six v0b files matched the table above.
+
+**BM25 index** (`lexroute index build --version v0b`):
+- **Size:** 10,190 entries for 10,190 units (2,270 statute units + 7,920 decision passages), 29,099 terms, 1,089,382 tokens.
+- **Time:** 2.2 s on the cloud container's CPU. A second build in a scratch folder gave byte-identical files.
+
+  | File | Bytes | SHA-256 |
+  | --- | --- | --- |
+  | `index/bm25_v0b/meta.json` | 550 | `025b40c3faba9eb588f4ac2ee1c38efe536332a3e403fb12b2f8d0ac155d7567` |
+  | `index/bm25_v0b/postings.jsonl` | 8,236,612 | `f97a7725d620204575d7f9db501295850a6bb8e962badb13ea5a4965b6ec589b` |
+  | `index/bm25_v0b/units.jsonl` | 837,300 | `60ef8a6955b7a0fe4d3fac0cecca6d66f620b52d5fa9e703ed4c5ca689735826` |
+
+**Known-item check** (`lexroute index sanity --version v0b`, in `docs/cards/sanity_queries_v0b.md`):
+- **Sample:** 40 units from 10 strata, 4 each: six Code-book groups and four decision segments.
+- **Result:** 40 of 40 pass. 38 rank first. CC-239 ranks 2nd, behind the neighbouring family-home article CC-245. GR-271304:other:1 ranks 4th; its opening is a near-boilerplate "This Court resolves the Verified Petition under Rule 65…".
+- **Still to add:** the dense section, from Colab.
+
+**Corpus card** (`lexroute card corpus --version v0b`, in `docs/cards/corpus_card_v0b.md`):
+- Written at `4801690`, before the P1.4 fixes, so its re-parse section shows only the 7 relabelled passages.
+- The team's notes on the gaps are in `docs/cards/corpus_notes_v0b.md`.
+- **Waiting for:** review by all three members.
+
+**Still to do for P1 in M0:**
+- [ ] Tag `m0-p1.6` on `main` after the merge.
+- [ ] Run `notebooks/colab_index.ipynb` on Colab twice: `index build --part dense`, then `index sanity`. Then commit the updated `docs/cards/sanity_queries_v0b.md`, and record the dense file hashes and the GPU.
+- [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
 
 
 
@@ -214,7 +260,8 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
   `scrape/{cache,statutes,decisions}.py`; `tests/integration/test_scrape_ingest.py`.
 - [x] The segmenter (with fallback), the citation regex and the graph builder.
   `ingest/{segments,citations}.py`.
-- [ ] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
+- [x] A BM25 build on CPU. The dense build runs on Colab, and its test is marked `gpu`.
+  `index/{bm25,sanity,dense}.py`; hand-computed BM25 scores in `tests/unit/test_index_bm25.py`; the dense test `tests/integration/test_dense_gpu.py` is marked `gpu` and `network`. Built and checked on v0b (above). The first Colab run of the dense build is still to do.
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
 
@@ -260,6 +307,11 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 | 2026-11-03 | Decision segmentation cues: "the Court" is the Supreme Court ("Ruling of the Supreme Court" → ruling; "Proceedings before the Court" is not a lower court); a curly apostrophe counts | Pre-merge code review |
 | 2026-11-04 | CI runs on Windows as well as Linux | A test that passed on Linux failed on a team member's Windows laptop (a path printed with backslashes); the team works on Windows |
 | 2026-11-04 | `scrape decisions` keeps the listing pages (index, year, month) per data version under `data/raw/decisions/_listings/<version>/`; decision pages stay shared and are never fetched twice. ETHICS.md and CONVENTIONS.md say the same | Pre-merge code review: with one shared cache, the v1 crawl would have reused today's listings and missed later decisions. The user chose this design |
+| 2026-11-04 | P1.6: an automatic known-item check replaces the hand-written sanity questions (10 in M0, 20 at full scale), in both runbooks, Build specs (*Known-item index check*) and Design | The question set is fully synthetic, with nothing hand-written (user decision); a known item has one right answer, so no judgment call is needed |
+| 2026-11-04 | Build specs: the BM25 algorithm and file format; `retrieval.bm25_k1: 1.2` and `retrieval.bm25_b: 0.75` in base.yaml; the dense index format; the `dense` optional extra (sentence-transformers, faiss-cpu) | Build specs left them open; choices proposed and accepted this session (see Evidence, Implementation P1.6–P1.7) |
+| 2026-11-04 | Commands: `index build --part bm25\|dense\|all` (dense skipped without a GPU); `index sanity --per-stratum --config`; sanity reports and corpus cards go to `docs/cards/` (committed); new modules `index/sanity.py` and `cards.py`; the optional `docs/cards/corpus_notes_vN.md` | The spec named the files but not where they go; the cards need review by all three members, and `data/` is not in git |
+| 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
+| 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
 
 ## Small choices made in code (veto any of them)
 
@@ -278,3 +330,8 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
   - Recall is blank when there is no gold.
 - McNemar with 25 or more discordant pairs uses chi-square with continuity correction.
 - RRF scores are exact fractions, so ties are real ties.
+- BM25 sums over distinct query terms, so a repeated word counts once.
+- `index sanity` writes its report, then exits 1 if any index fails the check.
+- The corpus card replays the listing pages for rows dated within the span of the rows in the scrape log, since the crawl window is not recorded.
+- The fixture-corpus dense test needs 80% of known items to pass, because its text is made-up words; the real corpus needs all of them.
+- `.gitignore` anchors `/data/` and `/index/` to the repo root. The bare `index/` also hid `src/lexroute/index/`, from git and from ruff.

@@ -47,6 +47,8 @@ class RetrievalCfg(_Section):
     per_list_k: int = Field(ge=1)
     rrf_k: int = Field(ge=1)
     reranker: str  # "off" or a reranker model name
+    bm25_k1: float = Field(ge=0)  # applied at query time (Build specs: BM25 index)
+    bm25_b: float = Field(ge=0, le=1)
 
     norm_off = field_validator("mode", "reranker", mode="before")(_off)
 

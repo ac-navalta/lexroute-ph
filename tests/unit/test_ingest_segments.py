@@ -374,3 +374,116 @@ def test_letter_prefixed_gr_line():
     d = parse_decision(fake_page(body, header=header), source_url="u", **PROV)
     assert d.meta.cite_id == "GR-E-000002" and d.meta.all_gr_numbers == ["GR-E-000002"]
     assert d.passages[0].unit_id == "GR-E-000002:other:1"
+
+
+# Consolidated cases: several G.R. lines in the header (PR #2 review) ---------------
+
+
+@pytest.mark.parametrize(
+    "rel, numbers, caption_start, caption_end, parties",
+    [
+        # Unbracketed further G.R. lines, en banc
+        (
+            "juri2025/feb2025/gr_238846_2025.html",
+            ["GR-238846", "GR-238852", "GR-238862"],
+            "SHELL PHILIPPINES EXPLORATION B.V.", "vs. COMMISSION ON AUDIT, RESPONDENT.",
+            3,
+        ),
+        # Bracketed "[G.R. No. 222313]" lines
+        (
+            "juri2025/may2025/gr_222312_2025.html",
+            ["GR-222312", "GR-222313", "GR-222314", "GR-222315"],
+            "MELISSA GAY CASTAÑEDA LIMLINGAN MANGANIP", "LAUNDERING COUNCIL, RESPONDENT.",
+            4,
+        ),
+        # "[G.R. No. 259593 (FORMERLY UDK No. 17265)]", bold, and the plain DECISION title
+        (
+            "juri2025/mar2025/gr_257827_2025.html",
+            ["GR-257827", "GR-257940", "GR-258109", "GR-259593"],
+            "THE HEIRS OF LIEUTENANT GENERAL JACINTO C. LIGOT", "RESPONDENT.",
+            4,
+        ),
+        # Two numbers in the first line: "G.R. No. 260233 and G.R. No. 266039, August 12, 2025"
+        (
+            "juri2025/aug2025/gr_260233_2025.html",
+            ["GR-260233", "GR-266039"],
+            "JEFFREY GRAMATICA Y LAURISTA, Petitioner", "XXX266039, Accused-appellant.",
+            2,
+        ),
+    ],
+)  # fmt: skip
+def test_consolidated_header(rel, numbers, caption_start, caption_end, parties):
+    d = parse_saved(rel)
+    m = d.meta
+    assert m.all_gr_numbers == numbers and m.cite_id == numbers[0]
+    assert m.caption.startswith(caption_start) and m.caption.endswith(caption_end)
+    assert "G.R. No" not in m.caption.upper()  # every G.R. line stays out of the caption
+    assert m.caption.upper().count(" VS. ") == parties  # every party line stays in
+    assert all(p.unit_id.startswith(numbers[0] + ":") for p in d.passages)
+
+
+def test_first_printed_number_is_the_cite_id():
+    # Before the fix, the parser skipped to the second "G.R. No." and used GR-266039.
+    d = parse_saved("juri2025/aug2025/gr_260233_2025.html")
+    assert str(d.meta.date) == "2025-08-12" and d.meta.division == "en_banc"
+    assert d.meta.criminal_caption is False  # the first caption part decides
+
+
+def _header(*lines, title="D E C I S I O N"):
+    gr = '<p class="cb">THIRD DIVISION</p><p>G.R. No. 000001, March 4, 2025</p>'
+    body = "".join(f"<p>{x}</p>" for x in lines)
+    return gr + body + f'<p class="c">{title}</p><p>FAKE, J.:</p>'
+
+
+@pytest.mark.parametrize(
+    "line, numbers",
+    [
+        ("[G.R. No. 000002]", ["GR-000002"]),
+        ("G.R. No. 000002", ["GR-000002"]),
+        ("[ G.R. Nos. 000002 &amp; 000004 ]", ["GR-000002", "GR-000004"]),
+        ("[G.R. No. 000002 and G.R. Nos. 000005-06]", ["GR-000002", "GR-000005", "GR-000006"]),
+        ("[G.R. No. 000002 (FORMERLY UDK No. 1)]", ["GR-000002"]),
+        ("G.R. No. 000002, March 4, 2025", ["GR-000002"]),
+        ("[G.R. No. 000001]", []),  # the first number again: kept once
+    ],
+)  # fmt: skip
+def test_further_gr_lines(line, numbers):
+    header = _header("FAKE A VS. FAKE B.", line, "FAKE C VS. FAKE D.")
+    body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
+    m = parse_decision(fake_page(body, header=header), source_url="u", **PROV).meta
+    assert m.all_gr_numbers == ["GR-000001", *numbers]
+    assert m.caption == "FAKE A VS. FAKE B. FAKE C VS. FAKE D."
+
+
+def test_a_caption_line_that_mentions_a_gr_number_stays():
+    header = _header("FAKE A VS. FAKE B, as held in G.R. No. 000009.")
+    body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
+    m = parse_decision(fake_page(body, header=header), source_url="u", **PROV).meta
+    assert m.all_gr_numbers == ["GR-000001"]
+    assert m.caption == "FAKE A VS. FAKE B, as held in G.R. No. 000009."
+
+
+# Title line: DECISION / RESOLUTION only (PR #2 review) ----------------------------
+
+
+@pytest.mark.parametrize(
+    "title, is_title",
+    [
+        ("D E C I S I O N", True),
+        ("R E S O L U T I O N", True),
+        ("DECISION", True),
+        ("RESOLUTION", True),
+        ("D E C I S I O N (BASED ON COMPROMISE AGREEMENT)", True),
+        ("RESOLUTION (FAKE NOTE)", True),
+        ("A M E N D E D", False),  # any other spaced capitals are not a title
+        ("F A K E", False),
+        ("DECISIONS", False),
+        ("Decision", False),
+    ],
+)
+def test_title_regex(title, is_title):
+    header = _header("FAKE A VS. FAKE B.", title=title)
+    body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
+    m = parse_decision(fake_page(body, header=header), source_url="u", **PROV).meta
+    # A title ends the caption; anything else is part of it.
+    assert m.caption == ("FAKE A VS. FAKE B." if is_title else f"FAKE A VS. FAKE B. {title}")

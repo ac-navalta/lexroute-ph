@@ -26,5 +26,9 @@ Full, unmodified copies of LawPhil pages, saved on 2026-11-03 by `lexroute.scrap
 | `.../juri2025/oct2025/gr_267379_2025.html` | Ponente line before the `DECISION` title. From the v0 crawl cache |
 | `.../juri2025/oct2025/gr_223961_2025.html` | No title line between the caption and the ponente. From the v0 crawl cache |
 | `.../juri2025/dec2025/gr_252875_2025.html` | Title with a note: `D E C I S I O N (BASED ON COMPROMISE AGREEMENT)`. From the v0 crawl cache |
+| `.../juri2025/feb2025/gr_238846_2025.html` | Consolidated case, en banc: two more G.R. lines without brackets (`G.R. No. 238852`, `G.R. No. 238862`), each before its own caption part. From the crawl cache in `corpus_v0b_2026-11-03.tar.gz`, copied 2026-11-04 |
+| `.../juri2025/may2025/gr_222312_2025.html` | Consolidated case: three bracketed G.R. lines (`[G.R. No. 222313]` …). From the crawl cache in `corpus_v0b_2026-11-03.tar.gz`, copied 2026-11-04 |
+| `.../juri2025/mar2025/gr_257827_2025.html` | Consolidated case: bold bracketed G.R. lines, one with `(FORMERLY UDK No. 17265)`; plain `DECISION` title. From the crawl cache in `corpus_v0b_2026-11-03.tar.gz`, copied 2026-11-04 |
+| `.../juri2025/aug2025/gr_260233_2025.html` | Two numbers in the first G.R. line (`G.R. No. 260233 and G.R. No. 266039, August 12, 2025`), then a second G.R. line. From the crawl cache in `corpus_v0b_2026-11-03.tar.gz`, copied 2026-11-04 |
 
 Don't edit these files. If LawPhil changes its layout, save a new copy beside the old one and add a test for both.

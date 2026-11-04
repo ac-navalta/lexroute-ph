@@ -18,8 +18,8 @@ dist/
 .ipynb_checkpoints/
 
 # Data, indexes and runs (mirrored to Google Drive; never committed)
-data/
-index/
+/data/
+/index/
 runs/*
 !runs/registry.csv
 

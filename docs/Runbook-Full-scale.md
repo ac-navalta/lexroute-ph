@@ -128,21 +128,22 @@ P1 turns raw statutes and decisions into versioned, searchable units with metada
 - **Do:**
   1. Build BM25 over all units.
   2. Embed all units with bge-m3 on the Colab G4, store them in FAISS, and save to Drive.
-  3. Run 20 hand-written sanity questions and record their top results.
-- **Output:** `index/bm25_v1/`, `index/dense_v1/`, `sanity_queries_v1.md`.
-- **Done when:** index sizes equal unit counts, and most sanity questions return a plausible unit in the top 5.
+  3. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 8 units from each stratum (each Code book, each special law, each decision segment) with the project seed, searches each one with its own first 12 words, and records the results.
+- **Output:** `index/bm25_v1/`, `index/dense_v1/`, `docs/cards/sanity_queries_v1.md`.
+- **Done when:** index sizes equal unit counts, and on each index every sampled unit ranks in its own top 5 (by `cite_id`).
+- **Why:** the question set is fully synthetic, with no hand-written questions (Design: *Question set and gold labels*). The check needs none.
 
 ### P1.7 Write the corpus data card
 
 - **Do:** record counts by source, tag and year; the versions and hashes; the fallback rate; and known gaps.
-- **Output:** `corpus_card_v1.md`.
+- **Output:** `docs/cards/corpus_card_v1.md`.
 - **Done when:** all three members have reviewed it.
 
 **Gate G1**
 
 - [ ] Statutes parsed, with the golden tests passing.
 - [ ] Decisions scraped, segmented and tagged, with coverage and fallback rates reported.
-- [ ] Indexes built, and the sanity queries recorded.
+- [ ] Indexes built, and the known-item check recorded.
 - [ ] Corpus data card v1 reviewed.
 - [ ] Tag `gate-P1`.
 

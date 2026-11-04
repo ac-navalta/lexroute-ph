@@ -27,6 +27,10 @@ class Arg:
 VERSION = Arg(("--version",), {"required": True, "help": "data version to write, e.g. v0"})
 VERSION_OPT = Arg(("--version",), {"default": "v1", "help": "data version (default v1)"})
 SPLIT = Arg(("--split",), {"required": True, "choices": SPLITS})
+CONFIG = Arg(
+    ("--config",),
+    {"default": "configs/base.yaml", "help": "config to read (default configs/base.yaml)"},
+)
 
 
 @dataclass(frozen=True)
@@ -85,9 +89,42 @@ COMMANDS: tuple[Command, ...] = (
     Command(
         ("ingest", "links"), "P1.5", "citation links and graph", (VERSION,), handler="ingest_links"
     ),
-    Command(("index", "build"), "P1.6", "build BM25 and dense indexes (Colab)", (VERSION,)),
-    Command(("index", "sanity"), "P1.6", "run the sanity queries", (VERSION,)),
-    Command(("card", "corpus"), "P1.7", "write the corpus data card", (VERSION,)),
+    Command(
+        ("index", "build"),
+        "P1.6",
+        "build the BM25 and dense indexes (dense on Colab)",
+        (
+            VERSION,
+            Arg(
+                ("--part",),
+                {
+                    "choices": ("bm25", "dense", "all"),
+                    "default": "all",
+                    "help": "which index to build (default all: every missing part that can "
+                    "be built here)",
+                },
+            ),
+            CONFIG,
+        ),
+        handler="index_build",
+    ),
+    Command(
+        ("index", "sanity"),
+        "P1.6",
+        "run the known-item index check",
+        (
+            VERSION,
+            Arg(
+                ("--per-stratum",),
+                {"type": int, "default": 4, "help": "units drawn per stratum (default 4)"},
+            ),
+            CONFIG,
+        ),
+        handler="index_sanity",
+    ),
+    Command(
+        ("card", "corpus"), "P1.7", "write the corpus data card", (VERSION,), handler="card_corpus"
+    ),
     # Questions
     Command(
         ("questions", "plan"),
@@ -244,6 +281,12 @@ def _fail(msg: str) -> int:
     return 1
 
 
+def _version_error(version: str) -> str | None:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", version) or ".." in version:
+        return f"--version {version!r} must be a plain name such as v1"
+    return None
+
+
 def _scrape_statutes(ns: argparse.Namespace) -> int:
     from lexroute.scrape.cache import Fetcher
     from lexroute.scrape.statutes import SOURCES, scrape_statutes
@@ -274,8 +317,8 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
         return _fail(f"--from/--to must be YYYY-MM-DD ({e})")
     if end < start:
         return _fail("--to is before --from")
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ns.version) or ".." in ns.version:
-        return _fail(f"--version {ns.version!r} must be a plain name such as v1")
+    if err := _version_error(ns.version):
+        return _fail(err)
     log = DATA / f"scrape_log_{ns.version}.csv"
     raw = DATA / "raw" / "decisions"
     listing_root = raw / "_listings" / ns.version
@@ -378,6 +421,218 @@ def _ingest_links(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _print_hashes(directory: Path) -> None:
+    from lexroute.index import file_hashes
+
+    for name, size, sha in file_hashes(directory):
+        print(f"  {name}  {size:,} bytes  sha256 {sha}")
+
+
+def _index_build(ns: argparse.Namespace) -> int:
+    import time
+
+    from lexroute import index as ix
+    from lexroute.index import bm25, dense
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    files = ix.corpus_files(ns.version)
+    dirs = {"bm25": ix.INDEX / f"bm25_{ns.version}", "dense": ix.INDEX / f"dense_{ns.version}"}
+    explicit = ns.part != "all"
+    plan: dict[str, str | None] = {}  # part -> None (build it) or why it is skipped
+    errors: list[str] = []
+    for part in ("bm25", "dense") if ns.part == "all" else (ns.part,):
+        reason = None
+        if dirs[part].exists():
+            reason = f"{dirs[part]} already exists; index versions are never overwritten"
+        elif part == "dense" and (why := dense.why_unavailable()):
+            reason = f"{why}; build it on Colab with notebooks/colab_index.ipynb"
+        if reason and explicit:
+            errors.append(f"{part}: {reason}")
+        else:
+            plan[part] = reason
+    errors += [f"{p} not found" for p in files if not p.exists()]
+    if ns.dry_run:
+        print(f"would read {files[0]} and {files[1]}")
+        for part, reason in plan.items():
+            action = f"would skip: {reason}" if reason else f"would write {dirs[part]}"
+            print(f"{part}: {action}")
+        for e in errors:
+            print(f"error: {e}", file=sys.stderr)
+        return 1 if errors else 0
+    if errors:
+        for e in errors[1:]:
+            print(f"error: {e}", file=sys.stderr)
+        return _fail(errors[0])
+    try:
+        corpus = ix.load_corpus(ns.version)
+    except ValueError as e:
+        return _fail(str(e))
+    units = corpus.units
+    sources = ix.source_records(corpus.files)
+    print(
+        f"corpus {ns.version}: {len(corpus.statutes):,} statute units + "
+        f"{len(corpus.passages):,} decision passages = {len(units):,} units"
+    )
+    for part, reason in plan.items():
+        if reason:
+            print(f"{part}: skipped: {reason}")
+            continue
+        start = time.perf_counter()
+        tmp = ix.staging_dir(dirs[part])
+        if part == "bm25":
+            built = bm25.build(units)
+            bm25.write(built, tmp, ns.version, sources)
+            size, detail = len(built.units), f"{len(built.postings):,} terms"
+        else:  # pragma: no cover - needs a GPU and the `dense` extra (Colab)
+            from lexroute.config import ConfigError, load_config
+
+            try:
+                embedder = load_config(ns.config).config.index.embedder
+            except ConfigError as e:
+                return _fail(str(e))
+            meta = dense.write(
+                units, dense.SentenceTransformerEncoder(embedder), tmp, ns.version, sources
+            )
+            size, detail = meta["n_units"], f"{embedder}, dim {meta['dim']}, on {meta['gpu']}"
+        ix.publish(tmp, dirs[part])
+        seconds = time.perf_counter() - start
+        check = "OK" if size == len(units) else "MISMATCH"
+        print(
+            f"{part}: wrote {dirs[part]}: {size:,} entries for {len(units):,} units ({check}); "
+            f"{detail}; {seconds:.1f} s"
+        )
+        _print_hashes(dirs[part])
+        if size != len(units):
+            return _fail(f"{part}: index size does not match the unit count")
+    return 0
+
+
+def _index_sanity(ns: argparse.Namespace) -> int:
+    from lexroute import index as ix
+    from lexroute.config import ConfigError, load_config
+    from lexroute.index import bm25, dense, sanity
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.per_stratum < 1:
+        return _fail("--per-stratum must be at least 1")
+    files = ix.corpus_files(ns.version)
+    bm25_dir, dense_dir = ix.INDEX / f"bm25_{ns.version}", ix.INDEX / f"dense_{ns.version}"
+    out = sanity.CARDS / f"sanity_queries_{ns.version}.md"
+    present = [d for d in (bm25_dir, dense_dir) if d.exists()]
+    if ns.dry_run:
+        print(f"would read {files[0]}, {files[1]} and {ns.config} (seed, BM25 k1 and b)")
+        for d in present:
+            print(f"would check {d}")
+        print(f"would {'add to' if out.exists() else 'write'} {out}")
+        return 0 if present else 1
+    if not present:
+        return _fail(f"no index for {ns.version}; run `lexroute index build` first")
+    try:
+        cfg = load_config(ns.config).config
+        corpus = ix.load_corpus(ns.version)
+    except (ConfigError, FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    sample = sanity.draw_sample(corpus.statutes, corpus.passages, ns.per_stratum, cfg.seed)
+    expected = [u.unit_id for u in corpus.units]
+    results: list[sanity.IndexResult] = []
+    if bm25_dir.exists():
+        idx = bm25.Bm25Index.load(bm25_dir)
+        k1, b = cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b
+        results.append(
+            sanity.IndexResult(
+                "BM25",
+                f"index/bm25_{ns.version}",
+                len(idx),
+                len(expected),
+                idx.unit_ids == expected,
+                f"k1 = {k1}, b = {b}; tokens: {bm25.TOKENIZER}; stopwords: {bm25.STOPWORD_LIST}",
+                sanity.run_check(
+                    sample.items, lambda q, d: [h.unit_id for h in idx.search(q, k1, b, d)]
+                ),
+            )
+        )
+    if dense_dir.exists():
+        if not dense.extra_installed():
+            print(f"dense: {dense_dir} found, but the `dense` extra is not installed; not checked")
+        else:  # pragma: no cover - needs the `dense` extra and the model (Colab)
+            didx = dense.DenseIndex.load(dense_dir)
+            enc = dense.SentenceTransformerEncoder(didx.meta["embedder"])
+            queries = list(dict.fromkeys(it.query for it in sample.items))
+            vecs = dict(zip(queries, enc.encode(queries), strict=True))
+            m = didx.meta
+            results.append(
+                sanity.IndexResult(
+                    "Dense",
+                    f"index/dense_{ns.version}",
+                    len(didx),
+                    len(expected),
+                    didx.unit_ids == expected,
+                    f"{m['embedder']} (revision {m['revision']}), dim {m['dim']}, "
+                    f"built on {m['gpu']}",
+                    sanity.run_check(
+                        sample.items, lambda q, d: [h.unit_id for h in didx.search(vecs[q], d)]
+                    ),
+                )
+            )
+    head = sanity.preamble(
+        ns.version, len(corpus.statutes), len(corpus.passages), ns.per_stratum, cfg.seed
+    )
+    sections = {"Sample": sanity.sample_section(sample)}
+    sections.update({r.name: sanity.index_section(r) for r in results})
+    old = out.read_text(encoding="utf-8") if out.exists() else None
+    try:
+        merged = sanity.merge_report(old, head, sections)
+    except ValueError as e:
+        return _fail(f"{out}: {e}; nothing written")
+    if merged.unchanged:
+        print(f"{out} already holds these results; nothing written")
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        ix.write_text(out, merged.text)
+        print(f"wrote {out}: added {', '.join(merged.added)}")
+    for name in merged.kept:
+        print(f"{name}: kept from the existing report (not recomputed here)")
+    print(f"sample: {len(sample.items)} units from {len(sample.total)} strata")
+    for r in results:
+        n, misses = len(r.outcomes), r.misses
+        print(
+            f"{r.name}: {r.size:,} entries for {r.expected_size:,} units; "
+            f"passed {n - len(misses)} of {n}; check {'passed' if r.passed else 'NOT passed'}"
+        )
+        for o in misses:
+            where = f"rank {o.rank}" if o.rank else f"not in the top {sanity.DEPTH}"
+            print(f"  miss: {o.item.unit_id} ({o.item.stratum}): {where}")
+    return 0 if all(r.passed for r in results) else 1
+
+
+def _card_corpus(ns: argparse.Namespace) -> int:
+    from lexroute import cards, io
+    from lexroute.index import write_text
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    out, notes = cards.card_path(ns.version), cards.notes_path(ns.version)
+    if ns.dry_run:
+        print("would read " + ", ".join(str(p) for p in cards.output_files(ns.version).values()))
+        print(
+            f"would re-read the saved listing and decision pages under {DATA / 'raw'} (in memory)"
+        )
+        print(f"would copy in {notes}" if notes.exists() else f"{notes} not found; no team notes")
+        print(f"would write {out}" if not out.exists() else f"error: {out} already exists")
+        return 1 if out.exists() else 0
+    if out.exists():
+        return _fail(f"{out} already exists; a version's card is written once")
+    try:
+        text = cards.build_card(ns.version)
+    except FileNotFoundError as e:
+        return _fail(str(e))
+    write_text(io.guard_new(out), text)
+    print(f"wrote {out}")
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -385,6 +640,9 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ingest_statutes": _ingest_statutes,
     "ingest_decisions": _ingest_decisions,
     "ingest_links": _ingest_links,
+    "index_build": _index_build,
+    "index_sanity": _index_sanity,
+    "card_corpus": _card_corpus,
 }
 
 

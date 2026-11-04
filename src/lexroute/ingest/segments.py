@@ -12,6 +12,11 @@ Page structure (checked on three saved decisions, 2026-11-03):
   AGREEMENT)"), no title, the title after the ponente, "(Formerly UDK No. 17094)"
   inside the G.R. line, a "SPECIAL THIRD DIVISION", "ACTING C.J." ponentes, and
   dates typed as "April 2,2025" or "August 6 , 2025".
+* Consolidated cases (found in the PR #2 review): further G.R. lines between the
+  caption parts, bracketed or not ("[G.R. No. 257940]", "G.R. No. 238852"), and
+  two numbers in the first line ("G.R. No. 260233 and G.R. No. 266039, August 12,
+  2025"). Every number goes into `all_gr_numbers`, the first printed is the
+  `cite_id`, and the G.R. lines stay out of the caption.
 * Body paragraphs until the last "SO ORDERED", then the concurrence line, then
   a "Footnotes" heading and the footnotes. Footnote markers are `<nt>N</nt>`.
 * Section headings are centred blocks (class "cb", "c" or "c i").
@@ -42,17 +47,29 @@ _MONTH = (
 )
 # LawPhil sometimes types "April 2,2025" or "August 6 , 2025".
 _LONG_DATE = re.compile(rf"(?P<month>{_MONTH})\s+(?P<day>\d{{1,2}})\s*,\s*(?P<year>\d{{4}})", re.I)
+_GR_PREFIX = r"G\.\s*R\.\s*Nos?\.\s*"
+_GR_NUMS = r"(?:[A-Z]{1,3}\s*[-–]\s*)?\d[\d\s,&\-–and]*?"
+# One line can hold several prefixed groups: "G.R. No. 260233 and G.R. No. 266039".
+_GR_GROUPS = rf"{_GR_NUMS}(?:{_GR_PREFIX}{_GR_NUMS})*"
+_FORMERLY = r"(?:[(\[]\s*formerly\b[^)\]]*[)\]]\s*)?"  # "(Formerly UDK No. 17094)"
+_DATE = rf"{_MONTH}\s+\d{{1,2}}\s*,\s*\d{{4}}"
 _GR_LINE = re.compile(
-    r"G\.\s*R\.\s*Nos?\.\s*(?P<nums>(?:[A-Z]{1,3}\s*[-–]\s*)?\d[\d\s,&\-–and]*?)\s*"
-    r"(?:[(\[]\s*formerly\b[^)\]]*[)\]]\s*)?,\s*"  # "(Formerly UDK No. 17094)"
-    rf"(?P<date>{_MONTH}\s+\d{{1,2}}\s*,\s*\d{{4}})",
+    rf"{_GR_PREFIX}(?P<nums>{_GR_GROUPS})\s*{_FORMERLY},\s*(?P<date>{_DATE})", re.I
+)
+# A consolidated case prints each further G.R. line before its own caption part,
+# bracketed or not and usually without a date: "[G.R. No. 257940]", "G.R. No. 238852",
+# "[G.R. No. 239542 and G.R. Nos. 239554-61]", "[G.R. No. 259593 (FORMERLY UDK No. 17265)]".
+_GR_SUB = re.compile(
+    rf"^\[?\s*{_GR_PREFIX}(?P<nums>{_GR_GROUPS})\s*{_FORMERLY}(?:,\s*{_DATE}\s*)?\]?\.?$",
     re.I,
 )
 # A special division is recorded as the division it is drawn from.
 _DIVISION = re.compile(r"^(?:EN BANC|(?:SPECIAL )?(FIRST|SECOND|THIRD) DIVISION)$", re.I)
 # The title is spaced ("D E C I S I O N") on most pages and plain ("DECISION",
-# "RESOLUTION") on a second page layout.
-_TITLE = re.compile(r"^(?:[A-Z](?: [A-Z])+|DECISION|RESOLUTION)(?:\s*\([^)]*\))?$")
+# "RESOLUTION") on a second page layout, sometimes with a note in parentheses.
+_TITLE = re.compile(
+    r"^(?:D E C I S I O N|R E S O L U T I O N|DECISION|RESOLUTION)(?:\s*\([^)]*\))?$"
+)
 _PONENTE = re.compile(
     r"^(?P<name>.+?,\s*(?:S\.?A\.?J|(?:ACTING\s+)?C\.\s*J|J)\.|PER CURIAM)\s*:?\s*$", re.I
 )
@@ -121,6 +138,7 @@ def gr_numbers(spec: str) -> list[str]:
     to the bare numbers after it: 'E-01837 & 01838' -> both with the prefix)."""
     out: list[str] = []
     prefix = ""
+    spec = re.sub(_GR_PREFIX, " ", spec, flags=re.I)  # "1 and G.R. No. 2" -> "1 and 2"
     for part in re.split(r"\s*(?:,|&|\band\b)\s*", spec.strip()):
         m = re.fullmatch(r"(?:([A-Z]{1,3})\s*[-–]\s*)?(\d+)(?:\s*[-–]\s*(\d+))?", part.strip())
         if m is None:
@@ -209,7 +227,14 @@ def parse_decision(
     # The title usually sits between the caption and the ponente; some pages put it
     # just after the ponente, and some have none. It is never part of the caption.
     title_i = next((i for i in range(gr_i + 1, pon_i) if _TITLE.match(blocks[i].text)), pon_i)
-    caption = " ".join(b.text for b in blocks[gr_i + 1 : title_i])
+    # A consolidated case's further G.R. lines join `all_gr_numbers` (first printed
+    # number first) and stay out of the caption, which keeps every party line in order.
+    header = range(gr_i + 1, title_i)
+    sub_lines = {i: m for i in header if (m := _GR_SUB.match(blocks[i].text)) is not None}
+    for m in sub_lines.values():
+        numbers += gr_numbers(m.group("nums"))
+    numbers = list(dict.fromkeys(numbers))
+    caption = " ".join(blocks[i].text for i in header if i not in sub_lines)
     body_start = pon_i + 1
     if body_start < len(blocks) and _TITLE.match(blocks[body_start].text):
         body_start += 1

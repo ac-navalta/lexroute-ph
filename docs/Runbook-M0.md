@@ -8,7 +8,7 @@ M0 makes every box in the architecture work once, end to end, on a small slice. 
 
 | Part | M0 prototype | Full scale |
 | --- | --- | --- |
-| Statutes | The whole Civil Code, RA 9653, Rule 70, with first-pass validity flags | Same, with the validity check finished |
+| Statutes | The whole Civil Code, with first-pass validity flags. RA 9653 and Rule 70 wait for full scale (team decision, 2026-11-04) | The Civil Code and the special laws the questions need, with the validity check finished |
 | Decisions | One year | The chosen date window |
 | Questions | About 50 generated seeds from two or three Code books, plus about 5 out-of-scope | About 400 generated seeds across the Code, about 5% out-of-scope |
 | Human review | Every item | Every test item; 20% of train and dev |
@@ -87,13 +87,13 @@ P0 is done once, here, and serves both scales. It is the same as in the Full sca
 
 ## P1 · Build the corpus (M0 slice)
 
-M0 parses the whole Civil Code, plus RA 9653, Rule 70 and one year of decisions. Every output is v0. The whole Code gives M0 retrieval real distractors, surfaces parsing edge cases early, and may carry straight to full scale. Lead: Data lead.
+M0 parses the whole Civil Code and one year of decisions. RA 9653 and Rule 70 wait for full scale (team decision, 2026-11-04). Every output is v0. The whole Code gives M0 retrieval real distractors, surfaces parsing edge cases early, and may carry straight to full scale. Lead: Data lead.
 
 ### P1.1 Collect the statutes
 
-- **Do:** download the whole Civil Code, RA 9653 and Rule 70. Save the raw files unchanged, and log each URL and retrieval date.
+- **Do:** download the whole Civil Code, and the Family Code page its validity flags read. Save the raw files unchanged, and log each URL and retrieval date.
 - **Output:** `data/raw/statutes/`, `sources.csv`.
-- **Done when:** the three sources are present and logged.
+- **Done when:** both sources are present and logged.
 
 ### P1.2 Parse the statutes into article units
 
@@ -129,9 +129,13 @@ M0 parses the whole Civil Code, plus RA 9653, Rule 70 and one year of decisions.
 
 ### P1.6 Build the indexes
 
-- **Do:** build BM25 and the bge-m3 dense index (on the Colab G4) over the whole Code and the year of decisions. Then run 10 hand-written sanity questions spread across different books, and record their top results.
-- **Output:** `index/bm25_v0/`, `index/dense_v0/`, `sanity_queries_v0.md`.
-- **Done when:** index sizes equal unit counts, and most sanity questions return a plausible unit in the top 5.
+- **Do:**
+  1. Build BM25 (on a laptop) and the bge-m3 dense index (on the Colab G4) over the whole Code and the decisions.
+  2. Run the automatic known-item check (Build specs: *Known-item index check*). It draws 4 units from each stratum (each Code book, each decision segment) with the project seed, and searches each one with its own first 12 words.
+  3. Record the results: BM25 first, then the dense section from Colab.
+- **Output:** `index/bm25_v0/`, `index/dense_v0/`, `docs/cards/sanity_queries_v0.md`.
+- **Done when:** index sizes equal unit counts, and on each index every sampled unit ranks in its own top 5 (by `cite_id`).
+- **Why:** the question set is fully synthetic, with no hand-written questions (Design: *Question set and gold labels*). The check needs none.
 
 ### P1.7 Write the corpus data card
 
@@ -141,14 +145,14 @@ M0 parses the whole Civil Code, plus RA 9653, Rule 70 and one year of decisions.
   - the fallback rate
   - validity status (verified or first pass)
   - citing decisions per book
-- **Output:** `corpus_card_v0.md`.
+- **Output:** `docs/cards/corpus_card_v0.md`.
 - **Done when:** all three members have looked it over.
 
 **Gate G1 (M0)**
 
 - [ ] The whole Civil Code is parsed, the golden tests pass, and first-pass validity flags are recorded.
 - [ ] One year of decisions is scraped, segmented and tagged.
-- [ ] The v0 indexes are built and the sanity queries recorded.
+- [ ] The v0 indexes are built and the known-item check recorded.
 - [ ] `corpus_card_v0.md` is done.
 
 ## P2 · Build the question set (M0 slice)
