@@ -174,3 +174,56 @@ The known-item check of runbook step P1.6 (Build specs: *Known-item index check*
 | 38 | `GR-259337:ruling:21` | >100 | GR-264409, GR-258524, GR-257783, GR-264003, GR-243211 |
 | 39 | `GR-259337:ruling:38` | 1 | GR-259337, GR-259037, GR-259916, GR-274077, GR-258524 |
 | 40 | `GR-265758:ruling:4` | 3 | CC-2255, CC-2267, GR-265758, CC-2261, CC-304 |
+
+## Dense self-retrieval (`index/dense_v0b`)
+
+The dense index's pass bar (Build specs: *Known-item index check*). Each sampled unit's whole indexed text is embedded again and searched; the unit passes when its own `cite_id` ranks first. That shows each row of the index is its own unit's embedding. The *Dense* section searches with the first 12 words instead and is a diagnostic.
+
+- **Index size:** 10,190 entries for 10,190 corpus units: OK.
+- **Settings:** BAAI/bge-m3 (revision 5617a9f61b028005a4858fdac845db406aefb181), dim 1024, built on NVIDIA RTX PRO 6000 Blackwell Server Edition; query: the unit's whole indexed text; pass at rank 1.
+- **Passed:** 40 of 40 (100.0%).
+- **Misses:** none.
+- **Check:** passed.
+
+| # | Unit | Rank | Similarity with its own row | Top 5 `cite_id`s |
+| ---: | --- | ---: | ---: | --- |
+| 1 | `CC-144` | 1 | 1.0000 | CC-144, CC-119, GR-249759, CC-214, CC-142 |
+| 2 | `CC-239` | 1 | 1.0000 | CC-239, CC-245, CC-232, CC-238, CC-223 |
+| 3 | `CC-313` | 1 | 1.0000 | CC-313, CC-327, CC-332, CC-331, CC-311 |
+| 4 | `CC-319` | 1 | 1.0000 | CC-319, CC-316, CC-311, CC-318, CC-313 |
+| 5 | `CC-468` | 1 | 1.0000 | CC-468, CC-467, CC-469, CC-426, CC-1086 |
+| 6 | `CC-517` | 1 | 1.0000 | CC-517, CC-628, CC-485, CC-1725, CC-515 |
+| 7 | `CC-664` | 1 | 1.0000 | CC-664, CC-662, CC-663, CC-665, CC-490 |
+| 8 | `CC-680` | 1 | 1.0000 | CC-680, CC-679, CC-483, CC-642, CC-675 |
+| 9 | `CC-785` | 1 | 1.0000 | CC-785, CC-954, CC-953, CC-943, CC-784 |
+| 10 | `CC-929` | 1 | 1.0000 | CC-929, CC-931, CC-930, CC-932, CC-948 |
+| 11 | `CC-940` | 1 | 1.0000 | CC-940, CC-955, CC-943, CC-941, CC-954 |
+| 12 | `CC-982` | 1 | 1.0000 | CC-982, CC-981, CC-975, CC-989, CC-980 |
+| 13 | `CC-1163` | 1 | 1.0000 | CC-1163, CC-2099, CC-2203, CC-589, CC-2145 |
+| 14 | `CC-1303` | 1 | 1.0000 | CC-1303, GR-265567, CC-1300, CC-1304, CC-1302 |
+| 15 | `CC-1393` | 1 | 1.0000 | CC-1393, CC-1049, CC-1407, CC-1271, CC-1390 |
+| 16 | `CC-2196` | 1 | 1.0000 | CC-2196, CC-2198, CC-1711, CC-2011, CC-2252 |
+| 17 | `CC-2252` | 1 | 1.0000 | CC-2252, CC-2256, CC-2257, CC-2258, CC-2267 |
+| 18 | `CC-2253` | 1 | 1.0000 | CC-2253, CC-2258, CC-2255, CC-2263, CC-2256 |
+| 19 | `CC-2257` | 1 | 1.0000 | CC-2257, CC-2252, CC-2258, CC-2256, CC-2267 |
+| 20 | `CC-2264` | 1 | 1.0000 | CC-2264, CC-287, CC-89, CC-2260, CC-264 |
+| 21 | `CC-26` | 1 | 1.0000 | CC-26, CC-32, GR-272053, CC-707, CC-704 |
+| 22 | `CC-30` | 1 | 1.0000 | CC-30, CC-35, CC-31, CC-33, CC-29 |
+| 23 | `CC-35` | 1 | 1.0000 | CC-35, CC-29, CC-33, CC-30, GR-238095 |
+| 24 | `CC-7` | 1 | 1.0000 | CC-7, CC-5, CC-2256, GR-234228, CC-2270 |
+| 25 | `GR-260539:facts:5` | 1 | 1.0000 | GR-260539, GR-272888, GR-263341, GR-236333, GR-259337 |
+| 26 | `GR-265921:facts:2` | 1 | 1.0000 | GR-265921, GR-255113, GR-269085, GR-254543, GR-246250 |
+| 27 | `GR-266039:facts:1` | 1 | 1.0000 | GR-266039, GR-267860, GR-268392, GR-267833, GR-271526 |
+| 28 | `GR-267379:facts:10` | 1 | 1.0000 | GR-267379, GR-272859, GR-265600, GR-251736, GR-272830 |
+| 29 | `GR-238846:issues:1` | 1 | 1.0000 | GR-238846, GR-272888, GR-273438, GR-280165, GR-256709 |
+| 30 | `GR-263904:issues:1` | 1 | 1.0000 | GR-263904, GR-263014, GR-253218, GR-278582, GR-238383 |
+| 31 | `GR-269981:issues:1` | 1 | 1.0000 | GR-269981, GR-221065, GR-263812, GR-271304, GR-269730 |
+| 32 | `GR-272888:issues:4` | 1 | 1.0000 | GR-272888, GR-277730, GR-256513, GR-248842, GR-268658 |
+| 33 | `GR-239523:other:59` | 1 | 1.0000 | GR-239523, GR-260030, GR-264003, GR-258968, GR-277067 |
+| 34 | `GR-260170:other:10` | 1 | 1.0000 | GR-260170, GR-269921, GR-260640, GR-255214, GR-261784 |
+| 35 | `GR-271304:other:1` | 1 | 1.0000 | GR-271304, GR-252841, GR-275978, GR-242366, GR-255564 |
+| 36 | `GR-272837:other:11` | 1 | 1.0000 | GR-272837, GR-223845, GR-260539, GR-255881, GR-271701 |
+| 37 | `GR-252101:ruling:6` | 1 | 1.0000 | GR-252101, GR-221065, GR-253395, GR-273562, GR-261784 |
+| 38 | `GR-259337:ruling:21` | 1 | 1.0000 | GR-259337, GR-256183, GR-257910, GR-270948, GR-268979 |
+| 39 | `GR-259337:ruling:38` | 1 | 1.0000 | GR-259337, GR-263341, GR-236548, GR-257910, GR-267675 |
+| 40 | `GR-265758:ruling:4` | 1 | 1.0000 | GR-265758, GR-259094, GR-266641, GR-261784, GR-260664 |
