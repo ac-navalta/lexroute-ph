@@ -680,7 +680,10 @@ The index check uses no hand-written questions (the question set is fully synthe
 1. **Strata.**
    - Statute units by law and book. Each book is a stratum. Units with no book before a law's first book form its "preliminary" stratum (the Civil Code's Preliminary Title), and those after its last book its "final" stratum (transitional and repealing articles). A law with no books is one stratum.
    - Decision passages by segment: facts, issues, ruling, other.
-2. **Eligible units.** At least 36 words (three times the query length; words split on whitespace), and an opening (the first 12 words, casefolded) that no unit with a different `cite_id` shares.
+2. **Eligible units.** All three of:
+   - at least 36 words (three times the query length; words split on whitespace);
+   - an opening (the first 12 words, casefolded) that no unit with a different `cite_id` shares;
+   - an opening that is not **quoted text**: its BM25 tokens (*BM25 index*, item 2), as one unbroken run, occur in fewer than 5 units' tokens of other `cite_id`s, and there are at least 2 of them. Five is the BM25 pass bar: an opening that five other sources contain word for word can't be a fair top-5 item. A statute quoted by one to four decisions stays eligible. (Added 2026-11-05: on v0c, `GR-262376:ruling:2` opened with the elements of trafficking in persons, quoted in other decisions too, and ranked 12th. The index was right; the item was unfair.)
 3. **Sample.** `--per-stratum` units from each stratum (4 in M0, 8 at full scale), drawn with one `random.Random(seed)`, `seed` from base.yaml (2026). Strata are taken in name order, and candidates sorted by `unit_id`. A stratum with fewer eligible units gives all of them.
 4. **Queries.**
    - Both indexes are searched with the unit's first 12 words, as printed.
@@ -693,7 +696,7 @@ The index check uses no hand-written questions (the question set is fully synthe
 7. **Done when** each index holds exactly one entry per corpus unit, in corpus order, and every sampled unit clears its index's pass bar. A miss is reported with its rank (or "not in the top 100") and is never redrawn.
 8. **Report:** `docs/cards/sanity_queries_vN.md`.
    - It holds the sample (unit, stratum, words, query), then one section per check: *BM25*, *Dense* (first 12 words) and *Dense self-retrieval*. Each section lists every unit's rank and top 5 `cite_id`s.
-   - Running it again adds only the sections that are missing, such as the dense ones from Colab. Sections already written are kept as they are and not recomputed. It refuses if the preamble or the sample would differ.
+   - Running it again adds only the sections that are missing, such as the dense ones from Colab. Sections already written are kept as they are and not recomputed. It refuses if the preamble or the sample would differ. A report written under an older eligibility rule is kept as written; rerunning it after a rule change may refuse, because the sample would differ (v0b's report predates the quoted-text rule).
 
 ### Corpus data card (`cards.py`; P1.7)
 
