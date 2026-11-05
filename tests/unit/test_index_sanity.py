@@ -286,3 +286,68 @@ def test_section_order_puts_self_retrieval_last():
         {"Dense self-retrieval": "## Dense self-retrieval (`x`)\n", "Sample": SAMPLE, "BM25": BM25},
     ).text
     assert text.index("## Sample") < text.index("## BM25") < text.index("## Dense self-retrieval")
+
+
+# Quoted openings (added 2026-11-05: GR-262376:ruling:2 on v0c) --------------------
+
+QUOTE = (
+    "The FAKE means used which include threat or use of force or other forms of "
+    "coercion abduction fraud deception or abuse of power"
+)
+OWN = " ".join(f"fakeword{i}" for i in range(40))  # filler, enough for MIN_WORDS
+
+
+def _passage(gr, text, segment="ruling", part=1):
+    from lexroute.schemas import DecisionPassage
+
+    return DecisionPassage(
+        unit_id=f"GR-{gr}:{segment}:{part}",
+        cite_id=f"GR-{gr}",
+        segment=segment,
+        part=part,
+        text=text,
+    )
+
+
+def _eligible_ruling(passages, statutes=()):
+    s = draw_sample(list(statutes), passages, per_stratum=100, seed=SEED)
+    return {it.unit_id for it in s.items if it.stratum == "decision ruling"}
+
+
+@pytest.mark.parametrize("others, eligible", [(4, True), (5, False)])
+def test_an_opening_quoted_in_five_other_sources_is_not_a_known_item(others, eligible):
+    # The candidate opens with the quote; `others` decisions carry the same words mid-text,
+    # with a different lead-in each, so their own openings differ.
+    cand = _passage("000001", f"{QUOTE} {OWN}")
+    quoting = [
+        _passage(f"00010{i}", f"Lead-in number {i} says: {QUOTE} {OWN} extra{i}")
+        for i in range(others)
+    ]
+    got = _eligible_ruling([cand, *quoting])
+    assert ("GR-000001:ruling:1" in got) is eligible
+    assert {p.unit_id for p in quoting} <= got  # their own openings are unique
+
+
+def test_the_same_decision_quoting_itself_does_not_count():
+    cand = _passage("000001", f"{QUOTE} {OWN}")
+    same = [_passage("000001", f"Again: {QUOTE} {OWN}", part=p) for p in range(2, 9)]
+    assert "GR-000001:ruling:1" in _eligible_ruling([cand, *same])
+
+
+def test_a_statute_quoted_by_one_decision_stays_eligible():
+    art = _statute("9001", "I", text=f"{QUOTE} {OWN}")
+    dec = _passage("000001", f"The Civil Code provides: {QUOTE} {OWN}")
+    s = draw_sample([art], [dec], per_stratum=100, seed=SEED)
+    assert "CC-9001" in {it.unit_id for it in s.items}
+
+
+def test_quoted_in_needs_the_whole_run_unbroken():
+    from lexroute.index.sanity import quoted_in
+
+    rows = [
+        ("a", "GR-1", "s", "alpha beta gamma delta"),
+        ("b", "GR-2", "s", "x alpha beta gamma delta y"),
+        ("c", "GR-3", "s", "alpha beta zzz gamma delta"),  # broken run
+    ]
+    found = quoted_in({("alpha", "beta", "gamma", "delta")}, rows)
+    assert found == {("alpha", "beta", "gamma", "delta"): {"GR-1", "GR-2"}}
