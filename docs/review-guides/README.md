@@ -1,0 +1,30 @@
+# Review guides
+
+Some checks only a person can do: does a card match the law as printed, does a label match
+where the Court's ruling really starts, does a Taglish question sound natural. A review guide
+tells you what to look at, what counts as right, and which problems are already known, so you
+don't have to rediscover them.
+
+No coding is needed. For most guides you need the data from Drive (see
+[`../Getting-started.md`](../Getting-started.md) and run sheet
+[RS-01](../runsheets/RS-01-bm25-rebuild.md)), VS Code, and a browser.
+
+**How to report.** Open **Issues → New issue → Review report** on GitHub and paste your results
+table. Your report is the record the thesis cites, so write what you saw, including anything
+that felt off.
+
+## The guides
+
+| Guide | Step | What you check | Who | Time |
+| --- | --- | --- | --- | --- |
+| [RG-01](RG-01-corpus-card.md) | P1.7 | The v0b corpus card against LawPhil and the data | All three members (each signs off) | 45 min |
+| [RG-02](RG-02-passage-labels.md) | P1.4 | Facts/issues/ruling labels on 20 decisions, by eye | Data lead, or anyone | 1.5–2 h |
+
+## Format of a guide
+
+1. **Header:** step ID, what is reviewed, who, time, what you need.
+2. **Why this check matters:** what in the thesis depends on it.
+3. **What you look at:** the files or pages, and how to find things in them.
+4. **The checks:** each with what counts as right.
+5. **Known issues:** already found; note them if you see them, but don't report them as new.
+6. **Record:** the table to fill in and where it goes.
