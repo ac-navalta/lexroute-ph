@@ -295,6 +295,9 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] Tag `m0-p1.6b` on `main` (at `1587384`, the merge of PR #6), then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`: Dense self-retrieval 40 of 40 (above).
 - [x] Notebooks (`colab_index` and `colab_template`): uninstall `lexroute` before installing it, and print the tag and commit pip installed (never the URL, which can hold the `GH_TOKEN`). Only the notebook cells change, so `colab_index` stays on tag `m0-p1.6b`. `tests/unit/test_notebooks.py` checks both lines in every notebook.
 - [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
+- [ ] Decide whether a centred heading that matches no cue keeps the current segment inside the Court's ruling, instead of switching to `other` (Build specs: *Decision segmentation* item 3 says "any other heading → other"). Found in the 2026-11-05 code review: issue numbers ("I", "II"), "G.R. No. …" sub-headings and quoted rule captions ("RULE 10 Freeze Order") relabel the rest of the ruling, so GR-222312 and GR-260233 label their own disposition `other`. Needs a spec change first; not changed in code.
+
+**Code review fixes (2026-11-05).** A max-effort review of PRs #2–#7 led to fixes in the citation regex, G.R. number parsing, the title regex, `ingest statutes` (needs the Family Code row), `--version` checks in the ingest commands, `scrape decisions` (never adds to v0/v0b; reports unreadable rows; retries a cut-off response), the card's known gaps and the `index sanity` exit status. The 14 saved decisions parse exactly as before. v0b stays as built.
 
 
 
@@ -376,7 +379,10 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - McNemar with 25 or more discordant pairs uses chi-square with continuity correction.
 - RRF scores are exact fractions, so ties are real ties.
 - BM25 sums over distinct query terms, so a repeated word counts once.
-- `index sanity` writes its report, then exits 1 if any index fails the check.
-- The corpus card replays the listing pages for rows dated within the span of the rows in the scrape log, since the crawl window is not recorded.
+- `index sanity` writes its report, then exits 1 if any index fails the check, or if an index on the machine has no pass-bar result (run now or kept from the report).
+- The corpus card replays the listing pages for rows dated within the span of the rows in the scrape log, since the crawl window is not recorded. It also lists the year and month pages for the dates logged (scrape log and decision dates) that are not saved, and lists a failed URL only if no row fetched it.
+- Citations: a range ("Articles 1156 to 1162", "1156-1162") gives every article in between, at most 20 as in cross-references (a longer range gives its two ends), and each counts in `civil_relevance`. A paragraph number ("Article 2208 (11)") is skipped. "Civil Code, Article 26 of the Family Code" is not a Civil Code citation.
+- A lowercase G.R. letter prefix is stored upper case (`e-01837` → `GR-E-01837`). A G.R. line whose number cannot be read is a parse error, never guessed.
+- `scrape decisions` refuses a version whose log has rows but which has no listing snapshot of its own (v0, v0b). A G.R. row it cannot read is printed, and the command exits 1.
 - The fixture-corpus dense test needs 80% of known items to pass, because its text is made-up words; the real corpus needs all of them.
 - `.gitignore` anchors `/data/` and `/index/` to the repo root. The bare `index/` also hid `src/lexroute/index/`, from git and from ruff.
