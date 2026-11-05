@@ -9,6 +9,12 @@
 | **Written for** | `main` with the merge that adds `--pages-from` (2026-11-05) or later |
 | **You need** | RS-01 steps 1–4 done: v0b unpacked into `data\` and its two files checked. No internet is used |
 
+> **Rerun note (2026-11-05).** If you ran step 5 before the *quoted-text* rule was merged and
+> got `passed 39 of 40` with a miss on `GR-262376:ruling:2`, delete
+> `docs\cards\sanity_queries_v0c.md` (it was never committed), `git pull` on `main`, and run
+> step 5 again. Your data, your keyword index and your corpus card stay as they are: the rule
+> only changes which 40 cards are drawn for the test.
+
 ## What this run does
 
 v0b has known parser bugs. The worst: headings inside the Court's ruling switched the rest of

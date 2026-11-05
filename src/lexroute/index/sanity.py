@@ -32,6 +32,9 @@ DEPTH = 100
 BM25, DENSE, SELF = "BM25", "Dense", "Dense self-retrieval"  # report sections
 GATING = (BM25, SELF)  # the checks that decide pass or fail; DENSE is a diagnostic
 PER_STRATUM = 4  # M0; full scale uses 8
+# An opening that this many units of other cite_ids contain word for word (quoted text,
+# such as a statute's elements) can't be a fair top-TOP known item (added 2026-11-05).
+QUOTED_LIMIT = TOP
 CARDS = Path("docs") / "cards"
 
 
@@ -71,6 +74,26 @@ def opening(text: str, n: int = QUERY_WORDS) -> str:
     return " ".join(text.split()[:n])
 
 
+def quoted_in(openings: set[tuple[str, ...]], rows) -> dict[tuple[str, ...], set[str]]:
+    """For each opening (a run of BM25 tokens), the cite_ids of every unit whose tokens
+    contain that run unbroken. `rows` are (unit_id, cite_id, stratum, text). Openings are
+    found by their first two tokens, so each unit is scanned once."""
+    from lexroute.index.bm25 import tokenize
+
+    by_pair: dict[tuple[str, str], list[tuple[str, ...]]] = {}
+    for op in openings:
+        if len(op) >= 2:
+            by_pair.setdefault((op[0], op[1]), []).append(op)
+    found: dict[tuple[str, ...], set[str]] = {op: set() for op in openings}
+    for _, cite_id, _, text in rows:
+        toks = tokenize(text)
+        for i in range(len(toks) - 1):
+            for op in by_pair.get((toks[i], toks[i + 1]), ()):
+                if tuple(toks[i : i + len(op)]) == op:
+                    found[op].add(cite_id)
+    return found
+
+
 @dataclass(frozen=True)
 class SampleItem:
     unit_id: str
@@ -103,15 +126,24 @@ def draw_sample(
     for _, cite_id, _, text in rows:
         cites_by_opening.setdefault(opening(text).casefold(), set()).add(cite_id)
 
+    from lexroute.index.bm25 import tokenize
+
     total: dict[str, int] = {}
-    candidates: dict[str, list[SampleItem]] = {}
+    passed: list[tuple[str, str, str, str, tuple[str, ...]]] = []
     for unit_id, cite_id, stratum, text in rows:
         total[stratum] = total.get(stratum, 0) + 1
-        candidates.setdefault(stratum, [])
-        words = len(text.split())
-        if words < MIN_WORDS or len(cites_by_opening[opening(text).casefold()]) > 1:
+        if len(text.split()) < MIN_WORDS or len(cites_by_opening[opening(text).casefold()]) > 1:
             continue
-        candidates[stratum].append(SampleItem(unit_id, cite_id, stratum, words, opening(text)))
+        passed.append((unit_id, cite_id, stratum, text, tuple(tokenize(opening(text)))))
+    quoted = quoted_in({p[4] for p in passed}, rows)
+
+    candidates: dict[str, list[SampleItem]] = {s: [] for s in total}
+    for unit_id, cite_id, stratum, text, toks in passed:
+        if len(toks) < 2 or len(quoted[toks] - {cite_id}) >= QUOTED_LIMIT:
+            continue
+        candidates[stratum].append(
+            SampleItem(unit_id, cite_id, stratum, len(text.split()), opening(text))
+        )
 
     rng = random.Random(seed)
     items: list[SampleItem] = []

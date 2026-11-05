@@ -315,6 +315,12 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - [ ] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md`.
   - [ ] RS-03 on Colab: the v0c dense index and its self-retrieval check.
 - Review guides RG-01 and RG-02 now target v0c.
+- **RS-02, first run (user, laptop, 2026-11-05):** the BM25 index has 10,170 entries (2,270 statute units + 7,900 passages, down from v0b's 7,920 as expected). The known-item check gave **39 of 40, not passed**: `GR-262376:ruling:2` (decision ruling, 223 words) ranked 12th.
+  - Its query was `(2) The means used which include "threat or use of force, or`: the second element of trafficking in persons (RA 9208 as amended), quoted verbatim. The top 5 were five other decisions (GR-234512, GR-272974, GR-278327, GR-273990, GR-256452).
+  - The user searched `decisions_v0c.jsonl` for the whole quoted element: 7 matches. So the index was right and the item was unfair: its words belong to a statute that many decisions quote.
+  - v0b never drew it: v0c has more `ruling` passages, so the seeded draw picked different units.
+  - **Fix (user decision, 2026-11-05):** a unit whose opening, as BM25 tokens, occurs unbroken in 5 or more units of other `cite_id`s is not eligible (Build specs, *Known-item index check*, item 2). Five matches the pass bar; a statute quoted by one to four decisions stays eligible. Loosening the bar was rejected because it would weaken the check, and so was leaving it as an explained miss, because P1.6 would stay unpassed.
+  - That first report was never committed; the user deletes it and reruns RS-02 from step 5.
 - **Open (code review, 2026-11-05):** the card's listing-gap check finds a re-parsed version's listings only through the shared cache. That works for v0c (v0b's listings are shared), but a future re-parse of a corpus with per-version listings (v1 → v1b) would get "Not checked". Fix before that happens: record the source version and read its listing snapshot.
 
 
@@ -382,6 +388,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
 | 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
 | 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
+| 2026-11-05 | Build specs, *Known-item index check*, item 2: an opening quoted unbroken in 5 or more units of other `cite_id`s is not eligible | v0c's first check: `GR-262376:ruling:2` opened with a statute's elements quoted in other decisions and ranked 12th (user decision) |
 | 2026-11-05 | Build specs, *Commands by runbook step*: `ingest decisions --pages-from <version>` re-parses another version's saved pages and copies its scrape log; CONVENTIONS: a parser fix is a re-parse, not a re-crawl | v0c: the parser fixes applied to v0b's pages with nothing else changed (user decision) |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
