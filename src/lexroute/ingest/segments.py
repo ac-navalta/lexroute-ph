@@ -66,9 +66,11 @@ _GR_SUB = re.compile(
 # A special division is recorded as the division it is drawn from.
 _DIVISION = re.compile(r"^(?:EN BANC|(?:SPECIAL )?(FIRST|SECOND|THIRD) DIVISION)$", re.I)
 # The title is spaced ("D E C I S I O N") on most pages and plain ("DECISION",
-# "RESOLUTION") on a second page layout, sometimes with a note in parentheses.
+# "RESOLUTION") on a second page layout, sometimes with a note in parentheses. A spaced
+# title may start with a spaced qualifier ("A M E N D E D D E C I S I O N").
 _TITLE = re.compile(
-    r"^(?:D E C I S I O N|R E S O L U T I O N|DECISION|RESOLUTION)(?:\s*\([^)]*\))?$"
+    r"^(?:(?:[A-Z] )*D E C I S I O N|(?:[A-Z] )*R E S O L U T I O N|DECISION|RESOLUTION)"
+    r"(?:\s*\([^)]*\))?$"
 )
 _PONENTE = re.compile(
     r"^(?P<name>.+?,\s*(?:S\.?A\.?J|(?:ACTING\s+)?C\.\s*J|J)\.|PER CURIAM)\s*:?\s*$", re.I
@@ -135,18 +137,22 @@ MAX_GR_RANGE = 20  # a longer "range" is read as two separate numbers
 def gr_numbers(spec: str) -> list[str]:
     """'251903' -> [GR-251903]; '262727-28' -> [GR-262727, GR-262728]; '1 & 2' -> both;
     'E-01837' -> [GR-E-01837] (a letter prefix is kept, digits as printed, and carries
-    to the bare numbers after it: 'E-01837 & 01838' -> both with the prefix)."""
+    to the bare numbers after it: 'E-01837 & 01838' -> both with the prefix, but not
+    past a new "G.R. No.": 'E-01837 and G.R. No. 2' -> GR-E-01837, GR-2). "and" and
+    the prefix letters are read in any case ('1 AND 2'; 'e-01837' -> GR-E-01837)."""
     out: list[str] = []
-    prefix = ""
-    spec = re.sub(_GR_PREFIX, " ", spec, flags=re.I)  # "1 and G.R. No. 2" -> "1 and 2"
-    for part in re.split(r"\s*(?:,|&|\band\b)\s*", spec.strip()):
-        m = re.fullmatch(r"(?:([A-Z]{1,3})\s*[-–]\s*)?(\d+)(?:\s*[-–]\s*(\d+))?", part.strip())
-        if m is None:
-            continue
-        letters, first, second = m.groups()
-        if letters:
-            prefix = f"{letters}-"
-        out += [f"GR-{prefix}{n}" for n in _gr_range(first, second)]
+    for group in re.split(_GR_PREFIX, spec, flags=re.I):  # "1 and G.R. No. 2": two groups
+        prefix = ""
+        for part in re.split(r"\s*(?:,|&|\band\b)\s*", group.strip(), flags=re.I):
+            m = re.fullmatch(
+                r"(?:([A-Z]{1,3})\s*[-–]\s*)?(\d+)(?:\s*[-–]\s*(\d+))?", part.strip(), re.I
+            )
+            if m is None:
+                continue
+            letters, first, second = m.groups()
+            if letters:
+                prefix = f"{letters.upper()}-"
+            out += [f"GR-{prefix}{n}" for n in _gr_range(first, second)]
     return list(dict.fromkeys(out))
 
 
@@ -213,6 +219,8 @@ def parse_decision(
         raise ValueError(f"{source_url}: no G.R. line found")
     gm = _GR_LINE.search(blocks[gr_i].text)
     numbers = gr_numbers(gm.group("nums"))
+    if not numbers:  # e.g. a typo such as "G.R. No. 2 61757": never guessed
+        raise ValueError(f"{source_url}: no G.R. number readable in {gm.group(0)!r}")
     date = parse_long_date(gm.group("date"))
     division_m = next(
         (m for b in blocks[:gr_i] if (m := _DIVISION.match(b.text)) is not None), None
