@@ -213,3 +213,20 @@ def test_git_commit_is_unknown_outside_a_repository(monkeypatch):
 
     monkeypatch.setattr(cards.subprocess, "run", boom)
     assert cards.git_commit() == "unknown"
+
+
+def test_card_for_a_version_reparsed_with_pages_from(v0, capsys):
+    """RS-02's path: v0b's listings are in the shared cache, and v0c is re-parsed from v0b."""
+    raw = Path("data") / "raw" / "decisions"
+    own = raw / "_listings" / "v0"
+    shutil.copytree(own / "www.lawphil.net", raw / "www.lawphil.net", dirs_exist_ok=True)
+    shutil.rmtree(own)
+    run = cli.main
+    assert run(["ingest", "statutes", "--version", "v0c"]) == 0
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 0
+    assert run(["ingest", "links", "--version", "v0c"]) == 0
+    text = cards.build_card("v0c", today=dt.date(2026, 11, 5), commit="abc1234")
+    assert text.startswith("# Corpus card: v0c\n")
+    assert "re-parsed from another version's pages" in text
+    assert "predates per-version listings, so they are the pages its crawl read" not in text
+    assert "Passages that would change: 0 of" in text

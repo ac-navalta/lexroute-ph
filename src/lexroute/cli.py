@@ -425,12 +425,20 @@ def _ingest_decisions(ns: argparse.Namespace) -> int:
         res = ingest_decisions(rows)  # parse everything before writing anything
     except FileNotFoundError as e:
         return _fail(f"a saved page is missing: {e.filename}; nothing written")
+    written = (log,) if src else ()
+    try:
+        if src:
+            # The new version lists exactly the source version's pages: its log is a copy.
+            io.guard_new(log).write_bytes(src_log.read_bytes())
+        io.write_jsonl(meta_out, res.metas)
+        io.write_jsonl(pass_out, res.passages)
+    except OSError as e:
+        # None of these files existed before this command, so a failed run leaves none.
+        for p in (*written, meta_out, pass_out):
+            p.unlink(missing_ok=True)
+        return _fail(f"writing {ns.version} failed: {e}; nothing kept, so it can be rerun")
     if src:
-        # The new version lists exactly the source version's pages: its log is a copy.
-        log.write_bytes(src_log.read_bytes())
         print(f"pages from {src}: copied {src_log} ({len(rows)} rows) to {log}")
-    io.write_jsonl(meta_out, res.metas)
-    io.write_jsonl(pass_out, res.passages)
     print(
         f"{len(res.metas)} decisions, {len(res.passages)} passages; "
         f"fallback rate {res.fallback_rate:.1%}; {len(res.duplicates)} duplicates skipped; "

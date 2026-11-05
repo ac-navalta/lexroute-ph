@@ -52,13 +52,16 @@ uv run lexroute ingest decisions --version v0c --pages-from v0b
 
 ```
 pages from v0b: copied data\scrape_log_v0b.csv (N rows) to data\scrape_log_v0c.csv
-293 decisions, P passages; fallback rate 17.4%; 0 duplicates skipped; 0 failed to parse
+293 decisions, P passages; fallback rate F; 0 duplicates skipped; 0 failed to parse
 ```
 
 - `N` is the number of rows in v0b's crawl log: 293 fetched pages plus the failed GR-278101,
   so about 295.
 - `P` is a little under v0b's 7,920. Where a ruling's sub-headings were splitting it into
   `ruling` and `other` pieces, the pieces now join up.
+- `F` should be at or very near v0b's 17.4%. The fixes target headings inside rulings, not
+  whether a decision has cue headings at all; the 14 saved pages kept the same rate. Note any
+  difference in your report, but it isn't a reason to stop.
 - **293 decisions, 0 failed to parse, 0 duplicates skipped** must hold exactly.
 
 ### 3. Citation links
@@ -113,7 +116,7 @@ highlighted. Then:
 
 - **Statutes** (*Files* and *Statutes by book and validity*): `statutes_v0c.jsonl` has v0b's
   fingerprint, and the table is identical.
-- **Decisions:** 293, the same date window, the same divisions, fallback 17.4%.
+- **Decisions:** 293, the same date window, the same divisions; fallback at or near 17.4%.
 - **Passages by segment:** `ruling` goes **up** and `other` goes **down**. That's the main fix.
   Note both numbers.
 - **Re-parse section:** "Passages that would change: 0". v0c was built with today's code.
@@ -154,7 +157,7 @@ Then open the pull request GitHub offers, and link it in your Run report.
 ## Checks
 
 - [ ] Step 1: 2,270 units and the fingerprint check prints `True`.
-- [ ] Step 2: 293 decisions, 0 failed, 0 duplicates, fallback 17.4%; `P` a little under 7,920.
+- [ ] Step 2: 293 decisions, 0 failed, 0 duplicates; fallback at or near 17.4%; `P` a little under 7,920.
 - [ ] Step 3: 226 articles with cross-references.
 - [ ] Step 5: BM25 passed 40 of 40.
 - [ ] Step 7: `ruling` up and `other` down against v0b; statutes identical; re-parse shows 0.

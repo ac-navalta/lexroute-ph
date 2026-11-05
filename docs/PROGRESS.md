@@ -315,6 +315,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - [ ] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md`.
   - [ ] RS-03 on Colab: the v0c dense index and its self-retrieval check.
 - Review guides RG-01 and RG-02 now target v0c.
+- **Open (code review, 2026-11-05):** the card's listing-gap check finds a re-parsed version's listings only through the shared cache. That works for v0c (v0b's listings are shared), but a future re-parse of a corpus with per-version listings (v1 → v1b) would get "Not checked". Fix before that happens: record the source version and read its listing snapshot.
 
 
 

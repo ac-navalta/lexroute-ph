@@ -677,3 +677,23 @@ def test_pages_from_dry_run_touches_nothing(capsys):
     out = capsys.readouterr().out.replace("\\", "/")
     assert "would copy data/scrape_log_v0b.csv to data/scrape_log_v0c.csv" in out
     assert not Path("data").exists()
+
+
+def test_a_failed_write_keeps_nothing_so_it_can_be_rerun(offline, monkeypatch, capsys):
+    run = cli.main
+    _crawl_v0(run, capsys)
+    real = io.write_jsonl
+
+    def full_disk(path, records):
+        if "decisions_v0c" in str(path):
+            Path(path).write_text("partial")
+            raise OSError(28, "No space left on device")
+        return real(path, records)
+
+    monkeypatch.setattr(io, "write_jsonl", full_disk)
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 1
+    assert "nothing kept, so it can be rerun" in capsys.readouterr().err
+    for name in ("scrape_log_v0c.csv", "decisions_meta_v0c.jsonl", "decisions_v0c.jsonl"):
+        assert not (Path("data") / name).exists()
+    monkeypatch.setattr(io, "write_jsonl", real)
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 0

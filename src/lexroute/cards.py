@@ -491,8 +491,9 @@ def gaps_section(c: CorpusFiles, lg: ListingGaps | None, rd: ReparseDiff | None)
         where = f"`{lg.root}`"
         if lg.shared:
             where += (
-                " (the shared copies: this version predates per-version listings, so they are "
-                "the pages its crawl read)"
+                " (the shared copies: this version has no listing snapshot of its own, because "
+                "its crawl predates per-version listings or it was re-parsed from another "
+                "version's pages)"
             )
         window = (
             f"dated {lg.span[0].isoformat()} to {lg.span[1].isoformat()} (the span of the rows "
