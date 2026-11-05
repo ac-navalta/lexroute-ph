@@ -336,7 +336,16 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - [x] RS-03 on Colab.
 - **RS-03 done (user, Colab, 2026-11-05).** Notebook `colab_index.ipynb` from `main`, code at tag `m0-p1.6c`.
   - The first try failed at install: the settings cell said `m0-p1.6bc`, a tag that doesn't exist. With the tag corrected, it ran.
-  - **Dense index:** 10,170 entries for 10,170 units (OK). The build's fingerprints weren't kept: Colab cleared that cell's output before it was copied. The index is on Drive at `lexroute-ph/index/dense_v0c/`, and its `meta.json` records the model revision, GPU and library versions.
+  - **Dense index:** 10,170 entries for 10,170 units (OK). Colab cleared the build cell's output, so the user recomputed the fingerprints from the files on Drive (`sha256sum`, same day):
+
+    | File | SHA-256 |
+    | --- | --- |
+    | `index/dense_v0c/embeddings.npy` | `fa0032514c35199cc319d83c57cf858e98f01ba329ddc1c5885169bc1961e489` |
+    | `index/dense_v0c/faiss.index` | `13bee530a6c56e635b346bd5c8776cae54886712c3f009b0fb2450445e317c19` |
+    | `index/dense_v0c/meta.json` | `a36f75beefc3fbf4f32cd4db77f68a141d8ea928173f57430397eb5a01430c1c` |
+    | `index/dense_v0c/units.jsonl` | `85e4fdfe360900ac24f81edde94fd6c7f52e460552f0bec0d2056946bd353aaf` |
+
+    `meta.json` records the model revision, GPU and library versions. The index stays on Drive, never in git.
   - **Self-test** (added to `sanity_queries_v0c.md`, which only gained lines): BM25 kept as written (passed); **Dense self-retrieval 40 of 40, passed**.
   - **Dense first 12 words (diagnostic): 35 of 40** (v0b: 33). Misses: CC-468 (not in the top 100), CC-2196 (rank 6), GR-238846:issues:1 (rank 85), GR-262831:issues:1 (rank 6), GR-265395:other:9 (rank 24). Every one opens with a stock or backward-referring phrase ("If it cannot be determined by the rule given in the preceding…", "This Court resolves the following issues…", "By the same token…"); the first three also missed on v0b.
   - **P1.6 is done for v0c:** BM25 40 of 40 on first words, dense 40 of 40 on self-retrieval.
