@@ -13,6 +13,7 @@ Each design choice is listed with its evidence and the alternative it beat. Use 
 | Jurisprudence collection | Every decision in a date window, tagged after scraping | Cho et al. (2026); engineering judgment | Filtering by case type while scraping: unreliable |
 | M0 statutes | The whole Civil Code, with first-pass validity flags | Engineering judgment: real distractors and early edge cases | A lease-only slice: it would flatter M0's retrieval numbers |
 | M0 special laws | RA 9653 and Rule 70 wait for full scale; M0 indexes v0b (the Civil Code and 2025–2026 decisions) | Team decision, 2026-11-04 | Adding them to M0: a new corpus version and a new scrape before P1 could close |
+| M0 corpus after the parser fixes | v0c: v0b's saved pages re-parsed with the fixed parser (`ingest decisions --pages-from v0b`); no new crawl | User decision, 2026-11-05. On the 14 saved decisions, the old and new parser differ only where the fixes say: 4 decisions change (one `cite_id`, recovered G.R. numbers, cleaner captions, ruling sub-headings kept `ruling`), 10 are identical | A new crawl (v0c from LawPhil): it would mix the fixes with whatever LawPhil changed since 2026-11-03, so no difference could be traced to its cause; the full-scale v1 crawl does that job. Keeping v0b for M0: its mislabelled rulings would distort the M0 retrieval check and the reviews |
 | Retriever | Hybrid BM25 + bge-m3, fused with RRF | Zhang et al. (2021, 2023); Chen et al. (2024a); Cormack et al. (2009) | Dense only: inconsistent against BM25 across languages |
 
 **Routing**
