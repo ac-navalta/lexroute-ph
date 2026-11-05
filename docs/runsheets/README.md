@@ -18,6 +18,8 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | Sheet | Step | What it does | Who | Time |
 | --- | --- | --- | --- | --- |
 | [RS-01](RS-01-bm25-rebuild.md) | P1.6 | Rebuild the v0b keyword index from the Drive archive and confirm its fingerprints match | Every member (good first run) | 15 min |
+| [RS-02](RS-02-v0c-reparse.md) | P1.2–P1.7 | Build v0c, the corrected M0 corpus, from v0b's saved pages; keyword index, self-test and card | Cedric (any member can repeat it) | 15 min |
+| [RS-03](RS-03-v0c-dense.md) | P1.6 | Build and check the v0c meaning index on Colab | Cedric, or any member with Colab | 15 min |
 
 Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
 which sheet replaced it.
