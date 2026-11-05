@@ -294,7 +294,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
 - [x] Tag `m0-p1.6b` on `main` (at `1587384`, the merge of PR #6), then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`: Dense self-retrieval 40 of 40 (above).
 - [x] Notebooks (`colab_index` and `colab_template`): uninstall `lexroute` before installing it, and print the tag and commit pip installed (never the URL, which can hold the `GH_TOKEN`). Only the notebook cells change, so `colab_index` stays on tag `m0-p1.6b`. `tests/unit/test_notebooks.py` checks both lines in every notebook.
-- [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end).
+- [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end), following review guide `docs/review-guides/RG-01-corpus-card.md`.
 - [x] Decide whether a centred heading that matches no cue keeps the current segment inside the Court's ruling, instead of switching to `other`. Found in the 2026-11-05 code review: issue numbers ("I", "II"), "G.R. No. …" sub-headings and quoted rule captions ("RULE 10 Freeze Order") relabelled the rest of the ruling, so GR-222312 and GR-260233 labelled their own disposition `other`. **Decided (user, 2026-11-05):** inside the Court's ruling such a heading stays `ruling`, and a heading that is only a numeral or letter keeps the current segment (Build specs updated first). On the saved pages: GR-260233 `ruling` passages 19 → 72, GR-222312 7 → 36, GR-238846 gains its post-ruling passages, and GR-257827's two issues are `issues`; the other 10 decisions are unchanged. v0b stays as built; a new version picks this up.
 
 **Code review fixes (2026-11-05).** A max-effort review of PRs #2–#7 led to fixes in the citation regex, G.R. number parsing, the title regex, `ingest statutes` (needs the Family Code row), `--version` checks in the ingest commands, `scrape decisions` (never adds to v0/v0b; reports unreadable rows; retries a cut-off response), the card's known gaps and the `index sanity` exit status. The 14 saved decisions parse exactly as before. v0b stays as built.
@@ -331,6 +331,9 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 
 ## Not in the checklist, still open from P0 (Gate G0)
 
+- [x] Team kit for members without Claude Code (2026-11-05): `docs/Getting-started.md`, `docs/Repo-tour.md`, run sheet RS-01 (rebuild the v0b keyword index and match its fingerprints), review guides RG-01 (corpus card) and RG-02 (passage labels on 20 decisions), and the *Run report* / *Review report* issue forms. CLAUDE.md has the matching *Working agreement*.
+  - [ ] Each member runs RS-01 and files a Run report.
+
 - [x] `notebooks/colab_template.ipynb` (P0.1) is written and kept thin by `tests/unit/test_notebooks.py`.
   - [ ] Someone runs it once on Colab and sees the GPU name printed. This needs the `gate-P0` tag (or temporarily set `TAG` to a commit hash).
 - [x] `CONVENTIONS.md` (P0.2) is drafted. Items marked *proposed* need confirming.
@@ -361,6 +364,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
 | 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
 | 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
+| 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
 ## Small choices made in code (veto any of them)
 
