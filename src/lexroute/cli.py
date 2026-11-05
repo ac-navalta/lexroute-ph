@@ -675,7 +675,12 @@ def _index_sanity(ns: argparse.Namespace) -> int:
         for o in misses:
             where = f"rank {o.rank}" if o.rank else f"not in the top {sanity.DEPTH}"
             print(f"  miss: {o.item.unit_id} ({o.item.stratum}): {where}")
-    return 0 if all(verdicts.values()) else 1
+    # Every index on this machine needs its pass bar: run now, or kept from the report.
+    gates = ((sanity.BM25, bm25_dir), (sanity.SELF, dense_dir))
+    unchecked = [name for name, d in gates if d.exists() and name not in verdicts]
+    for name in unchecked:
+        print(f"error: {name}: not checked, so its pass bar is still open", file=sys.stderr)
+    return 0 if not unchecked and all(verdicts.values()) else 1
 
 
 def _card_corpus(ns: argparse.Namespace) -> int:

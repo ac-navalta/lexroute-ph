@@ -193,9 +193,20 @@ def test_sanity_notes_a_dense_index_it_cannot_check(corpus, capsys, monkeypatch)
     (Path("index") / f"dense_{V}").mkdir()
     monkeypatch.setattr(dense, "extra_installed", lambda: False)
     capsys.readouterr()
-    assert cli.main(["index", "sanity", "--version", V]) == 0
-    assert "the `dense` extra is not installed; not checked" in capsys.readouterr().out
+    # Code review: this exited 0 although the dense pass bar never ran.
+    assert cli.main(["index", "sanity", "--version", V]) == 1
+    out, err = capsys.readouterr()
+    assert "the `dense` extra is not installed; not checked" in out
+    assert "Dense self-retrieval: not checked" in err
     assert "## Dense" not in _report().read_text(encoding="utf-8")
+
+
+def test_sanity_fails_when_no_pass_bar_ran(corpus, capsys, monkeypatch):
+    # Only a dense index, and no extra to check it with: nothing ran, so no pass.
+    (Path("index") / f"dense_{V}").mkdir(parents=True)
+    monkeypatch.setattr(dense, "extra_installed", lambda: False)
+    assert cli.main(["index", "sanity", "--version", V]) == 1
+    assert "Dense self-retrieval: not checked" in capsys.readouterr().err
 
 
 def test_sanity_rejects_bad_arguments(corpus, capsys):
