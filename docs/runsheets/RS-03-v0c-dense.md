@@ -6,7 +6,7 @@
 | **Produces** | `index/dense_v0c/` on Drive (never committed); the dense sections of `docs/cards/sanity_queries_v0c.md` (committed) |
 | **Who** | Cedric, or any member with Colab access |
 | **Time** | About 15 minutes, including the one-time model download (bge-m3, about 2 GB) |
-| **Written for** | Notebook `notebooks/colab_index.ipynb` from `main`, installing code at tag `m0-p1.6b` (the dense and self-test code hasn't changed since that tag) |
+| **Written for** | Notebook `notebooks/colab_index.ipynb` from `main`, installing code at tag `m0-p1.6c` (commit `96c21a2`: the first tag with the known-item sample's quoted-text rule, so Colab draws the same 40 cards as RS-02's report; an older tag would draw different ones and the self-test would refuse to add to the report) |
 | **You need** | RS-02 done and its pull request merged, so `docs/cards/sanity_queries_v0c.md` (with its Sample and BM25 sections) is on `main`. The Drive folder *My Drive › lexroute-ph* set up as in your setup guide, with `configs/` uploaded |
 
 ## What this run does
@@ -37,11 +37,11 @@ RTX PRO 6000, if offered).
 
 ### 3. Build
 
-In the settings cell: `TAG = "m0-p1.6b"`, `VERSION = "v0c"`, `COMMAND = BUILD`. Then
+In the settings cell: `TAG = "m0-p1.6c"`, `VERSION = "v0c"`, `COMMAND = BUILD`. Then
 **Runtime → Run all**, and allow the Drive access it asks for.
 
 **Expect:**
-- Cell 4: your GPU's name, then `lexroute 0.1.0 at m0-p1.6b 158738415dff…`. Anything else:
+- Cell 4: your GPU's name, then `lexroute 0.1.0 at m0-p1.6c 96c21a21620a…`. Anything else:
   stop.
 - Cell 5: `corpus v0c: 2,270 statute units + P decision passages = U units` (the same numbers
   as RS-02 step 4), then `dense: wrote index/dense_v0c: U entries for U units (OK); …` and four
@@ -92,7 +92,7 @@ Open the pull request GitHub offers.
 
 ## Checks
 
-- [ ] Cell 4 printed tag `m0-p1.6b` and commit `158738415dff…`.
+- [ ] Cell 4 printed tag `m0-p1.6c` and commit `96c21a21620a…`.
 - [ ] Build: `U entries for U units (OK)`, with `U` the same as RS-02 step 4.
 - [ ] Self-test: BM25 kept as passed; Dense self-retrieval 40 of 40.
 - [ ] The committed report only gained lines.
