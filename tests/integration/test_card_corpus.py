@@ -156,6 +156,43 @@ def test_listing_gaps_find_unlogged_rows(v0):
     assert "Rows the current code reads but this version's scrape log does not have: 1" in text
 
 
+def test_listing_gaps_report_listing_pages_that_are_not_saved(v0):
+    # Code review: a month page the crawl could not fetch was skipped without a word.
+    raw = Path("data") / "raw" / "decisions"
+    (raw / "_listings/v0/www.lawphil.net/judjuris/juri2025/jan2025/jan2025.html").unlink()
+    c = cards.load("v0")
+    lg = cards.listing_gaps(c, raw)
+    assert lg.missing_pages == ["https://www.lawphil.net/judjuris/juri2025/jan2025/jan2025.html"]
+    text = cards.gaps_section(c, lg, None)
+    assert "are not saved" in text and "- https://www.lawphil.net/judjuris/juri2025/jan" in text
+    assert "Every row with an HTML page is in the scrape log." not in text
+
+
+def test_listing_gaps_report_rows_the_parser_cannot_read(v0):
+    raw = Path("data") / "raw" / "decisions"
+    month = raw / "_listings/v0/www.lawphil.net/judjuris/juri2025/jan2025/jan2025.html"
+    odd = '<a target="_blank" href="gr_000004_2025.html">G.R. No. 000004</a> <br />January 27, 2025'
+    month.write_bytes(month.read_bytes() + f'<tr class="xy"><td>{odd}</td></tr>'.encode())
+    c = cards.load("v0")
+    lg = cards.listing_gaps(c, raw)
+    assert len(lg.unread) == 1 and "G.R. No. 000004" in lg.unread[0]
+    assert "cannot read (not fetched): 1" in cards.gaps_section(c, lg, None)
+
+
+def test_gaps_list_a_failure_only_if_no_row_fetched_it(v0):
+    # Code review: a rerun that fetched a failed page still showed it as "not fetched".
+    log = Path("data") / "scrape_log_v0.csv"
+    rows = io.read_csv(log, cards.ScrapeLogRow)
+    ok = next(r for r in rows if r.status == "ok")
+    first = ok.model_copy(update={"status": "failed", "http_code": 503, "raw_path": None})
+    dead = first.model_copy(update={"gr_number": "GR-000009", "url": "https://x.invalid/9.html"})
+    log.unlink()
+    io.write_csv(log, [first, dead, *rows, dead], cards.ScrapeLogRow)
+    table = cards.gaps_section(cards.load("v0"), None, None).split("**Listed")[0]
+    assert ok.gr_number not in table  # fetched by the rerun
+    assert table.count("GR-000009") == 1  # a dead link is listed once
+
+
 def test_no_listing_pages_and_missing_files(v0, capsys):
     shutil.rmtree(Path("data") / "raw" / "decisions" / "_listings")
     c = cards.load("v0")

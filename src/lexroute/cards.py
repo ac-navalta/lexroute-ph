@@ -18,7 +18,7 @@ import datetime as dt
 import statistics
 import subprocess
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from lexroute import __version__, io
@@ -345,13 +345,22 @@ class ListingGaps:
     no_page: list  # Listing rows with no HTML page
     not_logged: list  # Listing rows with a page but no scrape-log row
     repeated: dict[str, int]  # URL -> times listed, for URLs listed more than once
+    missing_pages: list[str] = field(default_factory=list)  # in the dates crawled, not saved
+    unread: list[str] = field(default_factory=list)  # G.R. rows the parser cannot read
 
 
 def listing_gaps(c: CorpusFiles, raw: Path) -> ListingGaps | None:
     """Replay the crawl offline over the saved listing pages; None if none are saved."""
     from lexroute.ingest.pages import ENCODING
     from lexroute.scrape.cache import cache_path
-    from lexroute.scrape.decisions import INDEX_URL, listings, month_urls, unavailable, year_urls
+    from lexroute.scrape.decisions import (
+        INDEX_URL,
+        listings,
+        month_urls,
+        unavailable,
+        unreadable,
+        year_urls,
+    )
 
     own = raw / "_listings" / c.version
     root, shared = (own, False) if own.exists() else (raw, True)
@@ -359,12 +368,15 @@ def listing_gaps(c: CorpusFiles, raw: Path) -> ListingGaps | None:
     if not index_file.exists():
         return None
     start, end = dt.date(1900, 1, 1), dt.date(2100, 12, 31)
+    pages: dict[str, str | None] = {}
 
     def read(url: str) -> str | None:
-        p = cache_path(root, url)
-        return p.read_bytes().decode(ENCODING) if p.exists() else None
+        if url not in pages:
+            p = cache_path(root, url)
+            pages[url] = p.read_bytes().decode(ENCODING) if p.exists() else None
+        return pages[url]
 
-    listed, no_page = [], []
+    listed, no_page, unread = [], [], []
     for y in year_urls(read(INDEX_URL) or "", start, end):
         year_html = read(y)
         if year_html is None:
@@ -375,10 +387,23 @@ def listing_gaps(c: CorpusFiles, raw: Path) -> ListingGaps | None:
                 continue
             listed += listings(mon, page, start, end)
             no_page += unavailable(mon, page, start, end)
+            unread += unreadable(mon, page)
     logged = {r.url for r in c.log}
     # The crawl window is not recorded; the dates of the rows it logged bound it.
     dates = [x.date for x in listed if x.url in logged]
     span = (min(dates), max(dates)) if dates else None
+    # The crawl read every year and month page for the dates it logged; one that is not
+    # saved (it failed) hides its rows from this check, so it is reported.
+    known = dates + [m.date for m in c.metas]
+    missing: list[str] = []
+    if known:
+        lo, hi = min(known), max(known)
+        for y in year_urls(read(INDEX_URL) or "", lo, hi):
+            year_html = read(y)
+            if year_html is None:
+                missing.append(y)
+            else:
+                missing += [m for m in month_urls(y, year_html, lo, hi) if read(m) is None]
     if span:
         listed = [x for x in listed if span[0] <= x.date <= span[1]]
         no_page = [x for x in no_page if span[0] <= x.date <= span[1]]
@@ -392,6 +417,8 @@ def listing_gaps(c: CorpusFiles, raw: Path) -> ListingGaps | None:
         no_page,
         not_logged,
         {u: k for u, k in counts.items() if k > 1},
+        missing,
+        unread,
     )
 
 
@@ -438,7 +465,14 @@ def reparse_diff(c: CorpusFiles, commit: str) -> ReparseDiff:
 
 def gaps_section(c: CorpusFiles, lg: ListingGaps | None, rd: ReparseDiff | None) -> str:
     out = ["## Known gaps", ""]
-    failed = [r for r in c.log if r.status != "ok"]
+    # A rerun retries what failed and appends a row: list a URL only if no row fetched it,
+    # once, with its latest attempt.
+    fetched = {r.url for r in c.log if r.status == "ok"}
+    latest = {}
+    for r in c.log:
+        if r.status != "ok" and r.url not in fetched:
+            latest[r.url] = r
+    failed = list(latest.values())
     out.append("**Scrape log: not fetched**")
     out.append("")
     if failed:
@@ -464,7 +498,7 @@ def gaps_section(c: CorpusFiles, lg: ListingGaps | None, rd: ReparseDiff | None)
             f"dated {lg.span[0].isoformat()} to {lg.span[1].isoformat()} (the span of the rows "
             "in the scrape log; the crawl window itself is not recorded)"
             if lg.span
-            else "(no row is in the scrape log)"
+            else "(no logged row is on the saved pages)"
         )
         out.append(
             f"Read offline from {where}, rows {window}: "
@@ -480,6 +514,15 @@ def gaps_section(c: CorpusFiles, lg: ListingGaps | None, rd: ReparseDiff | None)
             + "."
         )
         out.append("")
+        if lg.missing_pages:
+            out.append(
+                "Listing pages for the dates crawled that are not saved (the crawl could not "
+                f"fetch them, so their rows are not checked): {len(lg.missing_pages)}"
+            )
+            out += ["", *(f"- {u}" for u in lg.missing_pages), ""]
+        if lg.unread:
+            out.append(f"G.R. rows the current code cannot read (not fetched): {len(lg.unread)}")
+            out += ["", *(f"- {row}" for row in lg.unread), ""]
         if lg.no_page:
             out.append(f"Rows with no HTML page yet (a PDF only; not fetched): {len(lg.no_page)}")
             out.append("")
@@ -503,7 +546,8 @@ def gaps_section(c: CorpusFiles, lg: ListingGaps | None, rd: ReparseDiff | None)
                 )
             )
         else:
-            out.append("Every row with an HTML page is in the scrape log.")
+            saved = " on the saved pages" if lg.missing_pages else ""
+            out.append(f"Every row with an HTML page{saved} is in the scrape log.")
     out += [
         "",
         "**Re-parse with the current code**" + (f" (lexroute at `{rd.commit}`)" if rd else ""),
