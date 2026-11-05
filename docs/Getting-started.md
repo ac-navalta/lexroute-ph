@@ -34,8 +34,14 @@ the right version.
 
 You need to be a collaborator on `ac-navalta/lexroute-ph` on GitHub. Ask Cedric if you aren't.
 
+Put the project in a plain folder such as `C:\dev`, never in a folder that OneDrive or Google
+Drive for desktop syncs (on many laptops that includes *Documents* and *Desktop*). A synced
+project uploads thousands of library files and the data, and can damage git's own files
+mid-sync.
+
 ```powershell
-cd $HOME\Documents
+mkdir C:\dev
+cd C:\dev
 git clone https://github.com/ac-navalta/lexroute-ph.git
 cd lexroute-ph
 code .
@@ -73,7 +79,8 @@ This gets the latest code and makes sure your libraries match it.
 ## 5. The data lives on Google Drive, not GitHub
 
 The law cards and the search indexes are too big for GitHub, so they live in the team Drive
-folder: <https://drive.google.com/drive/u/0/folders/1-JFeLGgLRNrMnFp2IR5esSu7WhDdwa-K>.
+folder, *lexroute-ph*, which Cedric shares with you. Its `archives/` folder holds the library
+archives. If you can't see it, ask Cedric for the link.
 
 - A run sheet tells you which archive to download and how to unpack it into a `data` folder in
   the project.
@@ -101,10 +108,18 @@ notebook installs one fixed version of the code (a *tag*) and runs one command.
 2. **Open the notebook:** in Colab, **File → Open notebook → GitHub**, paste
    `ac-navalta/lexroute-ph`, tick *Include private repos* if asked, and pick the notebook the
    run sheet names.
-3. **Add your GitHub token** (only if the repository is private): on GitHub, **Settings →
-   Developer settings → Fine-grained tokens**, create a token with read-only access to
-   `lexroute-ph`. In Colab, open the key icon (**Secrets**) in the left sidebar, add it as
-   `GH_TOKEN`, and switch on notebook access. Never paste the token into a cell.
+3. **Add your GitHub token.** The repository is private, so Colab needs a token to install
+   the code. On GitHub: **Settings → Developer settings → Personal access tokens**.
+   - **Fine-grained tokens** (preferred): *Repository access → Only select repositories →*
+     `lexroute-ph`, and *Permissions → Contents: Read-only*. This works for the repository's
+     owner.
+   - If `lexroute-ph` isn't offered in that list (the usual case for a collaborator on a
+     repository owned by someone else's account), use **Tokens (classic)** with the `repo`
+     scope and a short expiry (30 days). It can read all your private repositories, so keep it
+     only in Colab's Secrets.
+
+   In Colab, open the key icon (**Secrets**) in the left sidebar, add the token as `GH_TOKEN`,
+   and switch on notebook access. Never paste the token into a cell.
 4. **Pick a GPU:** **Runtime → Change runtime type → GPU**.
 5. **Run the cells from top to bottom.** Change only the settings cell, and only as the run sheet
    says.

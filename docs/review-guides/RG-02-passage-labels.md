@@ -62,6 +62,11 @@ built, so you'll see them:
   "G.R. No. …" line, or a quoted rule's title, inside the Court's ruling, makes the rest of the
   ruling `other`, sometimes including the final order. Fixed on 2026-11-05. Mark check c or d as
   *known issue* when this is the cause.
+- **A heading that is only a numeral or letter switches the label to `other` anywhere.** "I",
+  "II", "A" or "1" as a heading inside the facts or the issues also turns what follows into
+  `other`; for example, GR-257827's two numbered issues are `other` in v0b. The code now keeps
+  the current label for such headings. Mark check a or b as *known issue* when this is the
+  cause.
 - **"Proceedings before the Court"** passages are `facts` in v0b; the code now labels them
   `other` (7 passages in 4 decisions).
 - **One decision has the wrong ID:** `GR-266039` is really `GR-260233`.

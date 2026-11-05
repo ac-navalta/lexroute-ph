@@ -27,21 +27,17 @@ LexRoute-PH is a query router for retrieval-augmented generation (RAG) over Phil
 
 ## Repository layout
 
-Every file is explained in [`docs/Repo-tour.md`](docs/Repo-tour.md). The exact layout, schemas, configs and commands are in [`docs/Build-specs.md`](docs/Build-specs.md), the contract the code follows.
+Top-level folders only; every file is explained in [`docs/Repo-tour.md`](docs/Repo-tour.md). The exact layout, schemas, configs and commands are in [`docs/Build-specs.md`](docs/Build-specs.md), the contract the code follows.
 
 ```
-configs/          base.yaml plus one small file per condition (c0.yaml … c8.yaml)
-src/lexroute/     the package; one command-line entry point, `lexroute`
-tests/            unit/, integration/, fixtures/ (saved LawPhil pages, a fake mini-library)
-notebooks/        thin Colab notebooks: install at a git tag, call one command
-docs/             design, specs, runbooks, testing, evidence, progress
-  cards/          corpus cards and index self-test reports
-  runsheets/      RS-NN: steps for each real run
-  review-guides/  RG-NN: checklists for human checks
-.github/          CI, and the Run report / Review report issue forms
-runs/registry.csv the run logbook (the rest of runs/ is not committed)
-data/ index/      git-ignored; kept on the team Google Drive
-prompts/          versioned prompt templates (created at P3)
+configs/        settings: base.yaml plus one file per condition
+src/lexroute/   the program, one command: lexroute
+tests/          automatic checks, saved LawPhil pages, a fake mini-library
+notebooks/      thin Colab notebooks
+docs/           design, specs, runbooks, run sheets, review guides, cards, progress
+.github/        CI and the report forms
+runs/           only registry.csv is committed
+data/ index/    not in git; kept on the team Google Drive
 ```
 
 ## Setup

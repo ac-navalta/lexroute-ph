@@ -53,14 +53,34 @@ again; if it's still `False`, stop and report.
 
 ### 3. Unpack it into the repo
 
+First look inside the archive without unpacking it, so nothing lands in the wrong place:
+
 ```powershell
-tar -xzf $HOME\Downloads\corpus_v0b_2026-11-03.tar.gz
+tar -tzf $HOME\Downloads\corpus_v0b_2026-11-03.tar.gz | Select-Object -First 5
 ```
 
-**Expect:** no output. A `data` folder now sits in your repo folder, holding
+**Expect:** five file paths. What you do next depends on how they start:
+
+- They start with `data/` (e.g. `data/statutes_v0b.jsonl`): unpack at the repo root.
+
+  ```powershell
+  tar -xzf $HOME\Downloads\corpus_v0b_2026-11-03.tar.gz
+  ```
+
+- They don't (e.g. `statutes_v0b.jsonl` or `./raw/…`): unpack into a new `data` folder.
+
+  ```powershell
+  mkdir data
+  tar -xzf $HOME\Downloads\corpus_v0b_2026-11-03.tar.gz -C data
+  ```
+
+- Anything else (another folder name first): stop and report the five lines.
+
+**Expect:** no output from the unpack. A `data` folder now sits in your repo folder, holding
 `statutes_v0b.jsonl`, `decisions_v0b.jsonl`, `decisions_meta_v0b.jsonl`, `graph_v0b.json`,
-`scrape_log_v0b.csv`, the same files for `v0`, and a `raw` folder. If the files landed somewhere
-else, stop and report what you see. Don't edit anything inside `data`.
+`scrape_log_v0b.csv`, the same files for `v0`, `sources.csv`, and a `raw` folder. Run
+`git status`: it must not list any of these files. If it does, they landed outside `data`;
+stop and report, and don't commit anything. Don't edit anything inside `data`.
 
 ### 4. Check the two files the index is built from
 

@@ -22,11 +22,11 @@ flowchart LR
     G["GitHub<br/>code, docs, tests,<br/>small records"]
     C["Colab<br/>rented GPU:<br/>meaning index, model runs"]
     D["Google Drive (team)<br/>data/ · index/ · archives · runs/"]
-    L -- "push code" --> G
-    G -- "install code at a tag" --> C
-    C <-- "read data, save index" --> D
-    L -- "upload / download data" --> D
-    D -. "reports and fingerprints copied back" .-> G
+    L -->|push code| G
+    G -->|install code at a tag| C
+    C <-->|read data, save index| D
+    L -->|upload the archive, data and configs| D
+    D -.->|reports and fingerprints copied back| G
 ```
 
 **What is deliberately not on GitHub** (all of it is in `.gitignore`):

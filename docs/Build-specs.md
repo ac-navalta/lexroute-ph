@@ -29,7 +29,7 @@ lexroute-ph/
   ETHICS.md               sources, rate limits, disclaimer text (P0.5)
   .env.example            names of the environment variables (no values)
   .github/
-    workflows/ci.yml      CI: ruff, then pytest without gpu/network markers
+    workflows/ci.yml      CI on Linux and Windows: ruff check and format, pytest without gpu/network, coverage gate
     ISSUE_TEMPLATE/       run-report.md, review-report.md (the forms team members file)
   docs/                   this doc, exported as Markdown
     cards/                corpus cards and index sanity reports, committed (P1.6, P1.7)

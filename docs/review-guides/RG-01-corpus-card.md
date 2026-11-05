@@ -34,8 +34,13 @@ Open the card on GitHub. Its sections, top to bottom:
 2. **Date window.** In *Decisions*, find the first and last decision dates and the month table.
    Open LawPhil's [2026 year page](https://www.lawphil.net/judjuris/juri2026/juri2026.html).
    *Right if:* the months the card has for 2026 are the months LawPhil lists (January, February,
-   April and August when v0b was built). Also open June 2025: LawPhil should list a single G.R.
+   April and August when v0b was built). Also open June 2025: LawPhil listed a single G.R.
    decision, matching the card's 1.
+   Two things are not errors. The card is a snapshot of LawPhil on 2026-11-03, so months or
+   decisions LawPhil added later are "LawPhil changed", not a card mistake; note them, since
+   they matter for the v1 crawl. And the month table counts decisions by their **decision
+   date**, while LawPhil groups them by listing page, so a decision listed on one month's page
+   but dated in another counts under its date.
 
 3. **Repealed articles.** The card says 269 Civil Code articles are `repealed`, taken from the
    Family Code's repealing clause. Open the Family Code page on LawPhil (EO 209, the second
