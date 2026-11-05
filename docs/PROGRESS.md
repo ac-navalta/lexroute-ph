@@ -344,6 +344,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 
 | Date | Change | Why |
 | --- | --- | --- |
+| 2026-11-05 | Build specs, *Decision segmentation* item 3: inside the Court's ruling, a heading that matches no cue stays `ruling`; a heading that is only a numeral or letter keeps the current segment | Code review: sub-headings and issue numbers relabelled the rest of a segment `other`, including the Court's disposition (GR-222312, GR-260233) and the issues of GR-257827. The user approved the recommended rule |
 | 2026-11-03 | `stage_a.answer_points` is a list of `{point, source}` | Matches the Stage A prompt; keeps the link from each point to its source for the necessity check |
 | 2026-11-03 | `condition` key in configs (null in base; set in each `cN.yaml`); `run` refuses C8 | The condition is part of the config's content and hash, never taken from the file name |
 | 2026-11-03 | `registry init --dummy` | Writes the G0 test row with one command |
