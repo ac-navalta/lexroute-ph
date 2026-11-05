@@ -1,12 +1,12 @@
-# RG-01: Review the v0b corpus card
+# RG-01: Review the v0c corpus card
 
 | | |
 | --- | --- |
 | **Step** | P1.7 (Write the corpus data card). Done when all three members have looked it over |
-| **Reviewed** | [`docs/cards/corpus_card_v0b.md`](../cards/corpus_card_v0b.md) |
+| **Reviewed** | [`docs/cards/corpus_card_v0c.md`](../cards/corpus_card_v0c.md), the M0 corpus (written by run sheet [RS-02](../runsheets/RS-02-v0c-reparse.md)) |
 | **Who** | Each of the three members, separately |
 | **Time** | About 45 minutes |
-| **You need** | A browser. The card is readable on GitHub; for check 5 you also need the data from [RS-01](../runsheets/RS-01-bm25-rebuild.md) |
+| **You need** | A browser. The card is readable on GitHub; for check 5 you also need the v0c data from [RS-02](../runsheets/RS-02-v0c-reparse.md) |
 
 ## Why this check matters
 
@@ -55,7 +55,7 @@ Open the card on GitHub. Its sections, top to bottom:
    which Code books the M0 questions should come from. Say whether you agree.
 
 5. **One decision, end to end** (needs the data). Pick any line in
-   `data\decisions_meta_v0b.jsonl`, open its `source_url` in a browser, and compare: G.R.
+   `data\decisions_meta_v0c.jsonl`, open its `source_url` in a browser, and compare: G.R.
    number, date, division, ponente, and the case title (`caption`).
    *Right if:* all five match the page.
 
@@ -66,9 +66,11 @@ Open the card on GitHub. Its sections, top to bottom:
 
 ## Known issues (don't report these as new)
 
-- v0b is kept as built. Fixes made to the code after it was built are listed in the card's
-  re-parse section and in `docs/PROGRESS.md`; they'll appear in the next version.
-- One decision is filed under the wrong G.R. number: `GR-266039` should be `GR-260233`.
+- v0c is v0b's saved pages re-parsed with the fixed parser, so it has the same 293 decisions
+  and the same gaps. Its crawl log, `scrape_log_v0c.csv`, is a copy of v0b's, with the same
+  fingerprint. That's on purpose: it lists the pages v0c was built from.
+- The card's re-parse section shows 0 changes, because v0c was built with today's code. To see
+  what the fixes changed, compare with `corpus_card_v0b.md` (RS-02 step 7).
 - 2026 is partial on LawPhil itself (March, May–July and September–December are missing there).
 
 ## Record

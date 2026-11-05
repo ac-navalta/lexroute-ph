@@ -221,7 +221,7 @@ Re-parsing the 287 v0 pages gave 0 failures, and the 208 decisions that parsed i
 **Open:**
 - Whether to drop or flag the 18% of fallback decisions for M0.
 - The five other letter-prefixed rows (GR-E-02219, GR-E-02159, GR-E-02865, GR-E-02172, GR-E-00411): left for v1 like GR-E-01837?
-- Whether the P1.4 header fixes (15 captions, 13 `all_gr_numbers`, 1 `cite_id`) and the earlier 7-passage relabelling should go into a new version before M0 runs, or wait for v1. v0b stays as built until the user decides.
+- ~~Whether the P1.4 header fixes (15 captions, 13 `all_gr_numbers`, 1 `cite_id`) and the earlier 7-passage relabelling should go into a new version before M0 runs, or wait for v1.~~ **Decided (user, 2026-11-05):** a new version now, **v0c**, re-parsed from v0b's saved pages with no new crawl. See *v0c* below.
 - ~~What should the dense index's pass criterion be?~~ **Decided (user, 2026-11-04):** whole-text self-retrieval at rank 1; the first-12-words results stay as a diagnostic.
 
 ### P1.6 and P1.7 on v0b (2026-11-04)
@@ -294,10 +294,27 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [x] Decide the dense index's pass criterion: whole-text self-retrieval (user, 2026-11-04).
 - [x] Tag `m0-p1.6b` on `main` (at `1587384`, the merge of PR #6), then run `notebooks/colab_index.ipynb` with `COMMAND = SANITY`: Dense self-retrieval 40 of 40 (above).
 - [x] Notebooks (`colab_index` and `colab_template`): uninstall `lexroute` before installing it, and print the tag and commit pip installed (never the URL, which can hold the `GH_TOKEN`). Only the notebook cells change, so `colab_index` stays on tag `m0-p1.6b`. `tests/unit/test_notebooks.py` checks both lines in every notebook.
-- [ ] All three members review `docs/cards/corpus_card_v0b.md` (the boxes at its end), following review guide `docs/review-guides/RG-01-corpus-card.md`.
+- [ ] All three members review the M0 corpus card, now `docs/cards/corpus_card_v0c.md` (the boxes at its end), following review guide `docs/review-guides/RG-01-corpus-card.md`.
 - [x] Decide whether a centred heading that matches no cue keeps the current segment inside the Court's ruling, instead of switching to `other`. Found in the 2026-11-05 code review: issue numbers ("I", "II"), "G.R. No. …" sub-headings and quoted rule captions ("RULE 10 Freeze Order") relabelled the rest of the ruling, so GR-222312 and GR-260233 labelled their own disposition `other`. **Decided (user, 2026-11-05):** inside the Court's ruling such a heading stays `ruling`, and a heading that is only a numeral or letter keeps the current segment (Build specs updated first). On the saved pages: GR-260233 `ruling` passages 19 → 72, GR-222312 7 → 36, GR-238846 gains its post-ruling passages, and GR-257827's two issues are `issues`; the other 10 decisions are unchanged. v0b stays as built; a new version picks this up.
 
 **Code review fixes (2026-11-05).** A max-effort review of PRs #2–#7 led to fixes in the citation regex, G.R. number parsing, the title regex, `ingest statutes` (needs the Family Code row), `--version` checks in the ingest commands, `scrape decisions` (never adds to v0/v0b; reports unreadable rows; retries a cut-off response), the card's known gaps and the `index sanity` exit status. The 14 saved decisions parse exactly as before. v0b stays as built.
+
+### v0c (2026-11-05): the M0 corpus, v0b re-parsed with the fixed parser
+
+**Decision (user, 2026-11-05):** v0c replaces v0b as the M0 corpus. It is v0b's saved pages parsed again with the current code (`lexroute ingest decisions --version v0c --pages-from v0b`), with no request to LawPhil, so the parser fixes are its only difference from v0b. A new crawl was rejected: it would mix the fixes with LawPhil's changes since 2026-11-03, and the v1 crawl does that job. v0b stays as built.
+
+- **Code:** `--pages-from` on `ingest decisions` (Build specs, *Commands by runbook step*): it copies the source version's scrape log to the new version and parses the same pages. Tested offline, including that it never contacts a site.
+- **Statutes:** the v0b-era code (`1e59f03`) and the current code give byte-identical statute units on the saved Civil Code and Family Code pages, so `statutes_v0c.jsonl` should have v0b's fingerprint (`819c4675…`).
+- **Rehearsal on the 14 saved decisions** (v0b-era code vs current code, in a scratch folder): 14 decisions both times, 0 failures, fallback unchanged; passages 449 → 446, `ruling` 157 → 248, `other` 214 → 121, `facts` 68 → 67, `issues` 10 → 10.
+  - GR-260233 (v0b: GR-266039): `cite_id` corrected, 2 G.R. numbers, caption cleaned, `ruling` 19 → 72; the Court's order is `GR-260233:ruling:72` (v0b: `GR-266039:other:59`).
+  - GR-222312: 4 G.R. numbers, caption, `ruling` 7 → 36. GR-238846: 3 G.R. numbers, caption, `ruling` 13 → 22. GR-257827: 4 G.R. numbers, caption, its one "Proceedings before the Court" passage leaves `facts`.
+  - The other 10 decisions are identical.
+  - Correction: RG-02 (PR #9) listed GR-257827's numbered issues as `other` in v0b. The rehearsal shows they are `issues` in v0b too; that bug existed only between v0b and the 2026-11-05 fix. RG-02 now reviews v0c.
+- **Team notes:** `docs/cards/corpus_notes_v0c.md`.
+- **Real runs (by the user, from run sheets):**
+  - [ ] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md`.
+  - [ ] RS-03 on Colab: the v0c dense index and its self-retrieval check.
+- Review guides RG-01 and RG-02 now target v0c.
 
 
 
@@ -364,6 +381,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | M0 scope: RA 9653 and Rule 70 are not in M0 (Runbook-M0, Design, Evidence) | User decision; v0b is the M0 corpus |
 | 2026-11-04 | CONVENTIONS.md: step tags such as `m0-p1.6` for notebooks that need code before the next gate | `colab_index` needs the dense code before `gate-P1` |
 | 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
+| 2026-11-05 | Build specs, *Commands by runbook step*: `ingest decisions --pages-from <version>` re-parses another version's saved pages and copies its scrape log; CONVENTIONS: a parser fix is a re-parse, not a re-crawl | v0c: the parser fixes applied to v0b's pages with nothing else changed (user decision) |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
 ## Small choices made in code (veto any of them)
