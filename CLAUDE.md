@@ -67,3 +67,26 @@ stop and ask. The spec changes first, then the code.
    metric, ask first.
 5. Before finishing a session, make sure ruff and pytest pass, tick finished items in
    `docs/PROGRESS.md`, and summarize what was done, what's next, and any open questions.
+
+## Working agreement (2026-11-05)
+
+The user steers, decides and checks outputs; Claude builds. The user must understand every
+result well enough to defend it to the panel.
+
+1. **Brief before building.** Before a step, say in plain words what goes in, what comes out,
+   the rule, and how a person would notice it's wrong, with a sample of the expected output.
+   The user approves the expectation.
+2. **Claude iterates on fixtures; the user does the real run.** Claude writes and tests code
+   against saved pages and fake data. A run that produces real thesis data (a scrape, a data
+   version, an index, question generation, a model run) is run by the user on their laptop or
+   on Colab, from a run sheet: the exact commands, the expected time, the expected screen
+   output and files, and things to check by eye. The user reports what they got. Claude runs
+   it instead only when the user asks. Write run sheets so a teammate without Claude Code can
+   follow them alone.
+3. **Review outputs, not diffs.** Every PR description has a "What to look at" section: real
+   output samples beside their source, and what should be true of them. Tests, CI and code
+   review cover the code itself.
+4. **Decisions in one format:** the question; the options; what each changes in the thesis;
+   the recommendation and why. Never buried in a long report.
+5. **Teach as we go.** Explain a new term once, in plain words. When something goes wrong,
+   show the evidence so the user can see it themselves.
