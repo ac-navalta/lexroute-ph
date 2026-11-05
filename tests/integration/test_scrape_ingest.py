@@ -584,3 +584,96 @@ def test_ingest_rejects_a_version_that_is_not_a_plain_name(capsys, command, vers
         assert cli.main(["ingest", command, "--version", version, *dry]) == 1
         assert "must be a plain name" in capsys.readouterr().err
     assert not Path("data").exists()
+
+
+# Re-parsing another version's saved pages (--pages-from, 2026-11-05) ---------
+
+
+def _crawl_v0(run, capsys):
+    assert run(["scrape", "statutes", "--version", "v0"]) == 0
+    assert run(["ingest", "statutes", "--version", "v0"]) == 0
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0"]
+    assert run(["scrape", "decisions", *args]) == 0
+    assert run(["ingest", "decisions", "--version", "v0"]) == 0
+    assert run(["ingest", "links", "--version", "v0"]) == 0
+    capsys.readouterr()
+
+
+def test_pages_from_reparses_the_same_pages_without_the_network(offline, monkeypatch, capsys):
+    run = cli.main
+    _crawl_v0(run, capsys)
+
+    class NoNetwork:
+        def __init__(self, *a, **k):
+            pass
+
+        def get(self, url, headers):
+            raise AssertionError(f"--pages-from contacted {url}")
+
+    monkeypatch.setattr(cache, "UrllibClient", NoNetwork)
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 0
+    out = capsys.readouterr().out
+    assert "pages from v0: copied data/scrape_log_v0.csv (7 rows)" in out.replace("\\", "/")
+    assert "3 decisions" in out and "0 failed to parse" in out
+    data = Path("data")
+    # Same pages, same code: the copied log and both outputs match v0 byte for byte.
+    for name in ("scrape_log_{}.csv", "decisions_meta_{}.jsonl", "decisions_{}.jsonl"):
+        assert (data / name.format("v0c")).read_bytes() == (data / name.format("v0")).read_bytes()
+    assert run(["ingest", "statutes", "--version", "v0c"]) == 0
+    assert run(["ingest", "links", "--version", "v0c"]) == 0
+    for name in ("statutes_{}.jsonl", "graph_{}.json"):
+        assert (data / name.format("v0c")).read_bytes() == (data / name.format("v0")).read_bytes()
+
+
+def test_pages_from_never_overwrites_and_is_never_crawled_into(offline, capsys):
+    run = cli.main
+    _crawl_v0(run, capsys)
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 0
+    before = Path("data/decisions_v0c.jsonl").read_bytes()
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 1
+    assert "already exists" in capsys.readouterr().err
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0c"]
+    assert run(["scrape", "decisions", *args]) == 1  # no listing snapshot of its own
+    assert Path("data/decisions_v0c.jsonl").read_bytes() == before
+
+
+def test_pages_from_refuses_a_version_that_already_has_a_log(offline, capsys):
+    run = cli.main
+    _crawl_v0(run, capsys)
+    Path("data/scrape_log_v0c.csv").write_text(",".join(ScrapeLogRow.model_fields) + "\n")
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 1
+    assert "scrape_log_v0c.csv already exists" in capsys.readouterr().err.replace("\\", "/")
+    assert not Path("data/decisions_v0c.jsonl").exists()
+
+
+@pytest.mark.parametrize(
+    "argv, msg",
+    [
+        (["--version", "v0c", "--pages-from", "v0"], "--pages-from needs that version's"),
+        (["--version", "v0", "--pages-from", "v0"], "must name another version"),
+        (["--version", "v0c", "--pages-from", "../v0"], "--pages-from '../v0' must be"),
+    ],
+)
+def test_pages_from_errors(argv, msg, capsys):
+    assert cli.main(["ingest", "decisions", *argv]) == 1
+    assert msg in capsys.readouterr().err
+    assert not Path("data").exists()
+
+
+def test_pages_from_writes_nothing_when_a_saved_page_is_missing(offline, capsys):
+    run = cli.main
+    _crawl_v0(run, capsys)
+    rows = io.read_csv(Path("data/scrape_log_v0.csv"), ScrapeLogRow)
+    Path(next(r.raw_path for r in rows if r.status == "ok")).unlink()
+    assert run(["ingest", "decisions", "--version", "v0c", "--pages-from", "v0"]) == 1
+    assert "a saved page is missing" in capsys.readouterr().err
+    for name in ("scrape_log_v0c.csv", "decisions_meta_v0c.jsonl", "decisions_v0c.jsonl"):
+        assert not (Path("data") / name).exists()
+
+
+def test_pages_from_dry_run_touches_nothing(capsys):
+    argv = ["ingest", "decisions", "--version", "v0c", "--pages-from", "v0b", "--dry-run"]
+    assert cli.main(argv) == 0
+    out = capsys.readouterr().out.replace("\\", "/")
+    assert "would copy data/scrape_log_v0b.csv to data/scrape_log_v0c.csv" in out
+    assert not Path("data").exists()

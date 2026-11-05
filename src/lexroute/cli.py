@@ -83,7 +83,17 @@ COMMANDS: tuple[Command, ...] = (
         ("ingest", "decisions"),
         "P1.4",
         "parse, deduplicate, segment decisions",
-        (VERSION,),
+        (
+            VERSION,
+            Arg(
+                ("--pages-from",),
+                {
+                    "metavar": "VERSION",
+                    "help": "re-parse another version's saved pages (its scrape log is copied "
+                    "to this version); no site is contacted",
+                },
+            ),
+        ),
         handler="ingest_decisions",
     ),
     Command(
@@ -388,18 +398,37 @@ def _ingest_decisions(ns: argparse.Namespace) -> int:
 
     if err := _version_error(ns.version):
         return _fail(err)
+    src = ns.pages_from
+    if src is not None:
+        if err := _version_error(src):
+            return _fail(err.replace("--version", "--pages-from"))
+        if src == ns.version:
+            return _fail("--pages-from must name another version")
     log = DATA / f"scrape_log_{ns.version}.csv"
+    src_log = DATA / f"scrape_log_{src}.csv" if src else log
     meta_out = DATA / f"decisions_meta_{ns.version}.jsonl"
     pass_out = DATA / f"decisions_{ns.version}.jsonl"
     if ns.dry_run:
-        print(f"would read {log} and write {meta_out} and {pass_out}")
+        if src:
+            print(f"would copy {src_log} to {log}")
+        print(f"would read {src_log} and write {meta_out} and {pass_out}")
         return 0
-    if not log.exists():
+    if not src_log.exists():
+        if src:
+            return _fail(f"{src_log} not found; --pages-from needs that version's scrape log")
         return _fail(f"{log} not found; run `lexroute scrape decisions` first")
-    for p in (meta_out, pass_out):
+    for p in (meta_out, pass_out) + ((log,) if src else ()):
         if p.exists():
             return _fail(f"{p} already exists; versions are never overwritten")
-    res = ingest_decisions(io.read_csv(log, ScrapeLogRow))
+    rows = io.read_csv(src_log, ScrapeLogRow)
+    try:
+        res = ingest_decisions(rows)  # parse everything before writing anything
+    except FileNotFoundError as e:
+        return _fail(f"a saved page is missing: {e.filename}; nothing written")
+    if src:
+        # The new version lists exactly the source version's pages: its log is a copy.
+        log.write_bytes(src_log.read_bytes())
+        print(f"pages from {src}: copied {src_log} ({len(rows)} rows) to {log}")
     io.write_jsonl(meta_out, res.metas)
     io.write_jsonl(pass_out, res.passages)
     print(
