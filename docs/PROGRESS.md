@@ -312,7 +312,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - Correction: RG-02 (PR #9) listed GR-257827's numbered issues as `other` in v0b. The rehearsal shows they are `issues` in v0b too; that bug existed only between v0b and the 2026-11-05 fix. RG-02 now reviews v0c.
 - **Team notes:** `docs/cards/corpus_notes_v0c.md`.
 - **Real runs (by the user, from run sheets):**
-  - [ ] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md`.
+  - [x] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md` (PR #12).
   - [ ] RS-03 on Colab: the v0c dense index and its self-retrieval check.
 - Review guides RG-01 and RG-02 now target v0c.
 - **RS-02, first run (user, laptop, 2026-11-05):** the BM25 index has 10,170 entries (2,270 statute units + 7,900 passages, down from v0b's 7,920 as expected). The known-item check gave **39 of 40, not passed**: `GR-262376:ruling:2` (decision ruling, 223 words) ranked 12th.
@@ -320,7 +320,20 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - The user searched `decisions_v0c.jsonl` for the whole quoted element: 7 matches. So the index was right and the item was unfair: its words belong to a statute that many decisions quote.
   - v0b never drew it: v0c has more `ruling` passages, so the seeded draw picked different units.
   - **Fix (user decision, 2026-11-05):** a unit whose opening, as BM25 tokens, occurs unbroken in 5 or more units of other `cite_id`s is not eligible (Build specs, *Known-item index check*, item 2). Five matches the pass bar; a statute quoted by one to four decisions stays eligible. Loosening the bar was rejected because it would weaken the check, and so was leaving it as an explained miss, because P1.6 would stay unpassed.
-  - That first report was never committed; the user deletes it and reruns RS-02 from step 5.
+  - That first report was never committed; the user deleted it and reran RS-02 from step 5.
+- **RS-02 done (user, laptop, 2026-11-05; PR #12).** `corpus_card_v0c.md` and `sanity_queries_v0c.md` are on `main`.
+  - Statutes byte-identical to v0b (`819c4675…`); scrape log a copy of v0b's (`d313735d…`).
+  - 293 decisions, 0 parse failures, 0 duplicates, fallback 17.4% (as v0b).
+  - Passages 7,920 → 7,900: `ruling` 3,495 → 4,107, `other` 2,900 → 2,269, `facts` 1,308 → 1,303, `issues` 217 → 221.
+  - Decisions citing the Civil Code 78 → 79; articles cited 152 → 169 (the citation fixes).
+  - BM25 index: 10,170 entries (`meta.json` `4c6d9f97…`, `postings.jsonl` `ee40e901…`, `units.jsonl` `fa4dbc10…`). Known-item check under the quoted-text rule: **40 of 40, passed**.
+  - Re-parse section: 0 changes.
+- **New gaps the v0c card found, for the v1 crawl:**
+  - GR-276233 (2025-12-03), listed on LawPhil's December 2025 page with the page `gr_274778_2025.html`: readable by the current code, never logged by the v0b crawl.
+  - Two rows the current code can't read, because their G.R. numbers are separated by slashes: "G.R. No. 235870/235877/235922-27" (February 2025) and "G.R. No. 278353/278359" (July 2025).
+- **Tag `m0-p1.6c`** on `96c21a2` (the merge of PR #12) is needed for RS-03, so Colab draws the same sample as RS-02's report. This session can't push tags, so the user creates it.
+  - [ ] Tag `m0-p1.6c` pushed.
+  - [ ] RS-03 on Colab.
 - **Open (code review, 2026-11-05):** the card's listing-gap check finds a re-parsed version's listings only through the shared cache. That works for v0c (v0b's listings are shared), but a future re-parse of a corpus with per-version listings (v1 → v1b) would get "Not checked". Fix before that happens: record the source version and read its listing snapshot.
 
 
