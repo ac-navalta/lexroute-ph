@@ -28,8 +28,15 @@ lexroute-ph/
   CONVENTIONS.md          IDs, versions, code-switch counting rules (P0.2)
   ETHICS.md               sources, rate limits, disclaimer text (P0.5)
   .env.example            names of the environment variables (no values)
+  .github/
+    workflows/ci.yml      CI: ruff, then pytest without gpu/network markers
+    ISSUE_TEMPLATE/       run-report.md, review-report.md (the forms team members file)
   docs/                   this doc, exported as Markdown
     cards/                corpus cards and index sanity reports, committed (P1.6, P1.7)
+    Getting-started.md    one-time setup for a team member: Git, uv, VS Code, Drive, Colab
+    Repo-tour.md          every file in plain words; how GitHub, Drive and Colab fit together
+    runsheets/            RS-NN-<name>.md: exact steps for one real run, written before it runs
+    review-guides/        RG-NN-<name>.md: checklists for human review jobs
   configs/
     base.yaml             shared defaults (see Configs and defaults)
     c0.yaml … c8.yaml     one per condition; only what differs from base
@@ -84,6 +91,8 @@ lexroute-ph/
 - **Runs register first.** Every run command adds its registry row before it starts, then updates the status when it ends.
 - **Raw is read-only.** Nothing writes into `data/raw/` except the scrapers, and they only add files.
 - **Commit messages start with the step ID**, e.g. `P1.2: parse article headings`.
+- **Run sheets before real runs.** Every step that produces real data (a scrape, a data version, an index, question generation, a model run) gets a run sheet in `docs/runsheets/` before it runs, written so a team member without Claude Code can follow it alone. Sheets are numbered `RS-01`, `RS-02`, … in the order they are written; a number is never reused, and a changed procedure gets a new sheet. Each sheet names the step ID, the git tag or commit it was written for, the commands, the expected screen output and files (with SHA-256 where known), and what to check by eye. Results are reported with the *Run report* issue form.
+- **Review guides for human checks.** Every human review job (a card sign-off, a by-eye spot check, question review) gets a guide in `docs/review-guides/` (`RG-01`, `RG-02`, …): what to look at, what counts as right, the known issues not to re-report, and where to record the result (the *Review report* issue form, or the boxes the guide names).
 
 ## Corpus schemas
 
