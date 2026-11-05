@@ -313,7 +313,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - **Team notes:** `docs/cards/corpus_notes_v0c.md`.
 - **Real runs (by the user, from run sheets):**
   - [x] RS-02 on the laptop: v0c statutes, decisions, links, the BM25 index and its check, and `corpus_card_v0c.md` (PR #12).
-  - [ ] RS-03 on Colab: the v0c dense index and its self-retrieval check.
+  - [x] RS-03 on Colab: the v0c dense index and its self-retrieval check (branch `rs-03-v0c-dense`).
 - Review guides RG-01 and RG-02 now target v0c.
 - **RS-02, first run (user, laptop, 2026-11-05):** the BM25 index has 10,170 entries (2,270 statute units + 7,900 passages, down from v0b's 7,920 as expected). The known-item check gave **39 of 40, not passed**: `GR-262376:ruling:2` (decision ruling, 223 words) ranked 12th.
   - Its query was `(2) The means used which include "threat or use of force, or`: the second element of trafficking in persons (RA 9208 as amended), quoted verbatim. The top 5 were five other decisions (GR-234512, GR-272974, GR-278327, GR-273990, GR-256452).
@@ -332,8 +332,23 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - GR-276233 (2025-12-03), listed on LawPhil's December 2025 page with the page `gr_274778_2025.html`: readable by the current code, never logged by the v0b crawl.
   - Two rows the current code can't read, because their G.R. numbers are separated by slashes: "G.R. No. 235870/235877/235922-27" (February 2025) and "G.R. No. 278353/278359" (July 2025).
 - **Tag `m0-p1.6c`** on `96c21a2` (the merge of PR #12) is needed for RS-03, so Colab draws the same sample as RS-02's report. This session can't push tags, so the user creates it.
-  - [ ] Tag `m0-p1.6c` pushed.
-  - [ ] RS-03 on Colab.
+  - [x] Tag `m0-p1.6c` pushed by the user (annotated; it points at `96c21a2`).
+  - [x] RS-03 on Colab.
+- **RS-03 done (user, Colab, 2026-11-05).** Notebook `colab_index.ipynb` from `main`, code at tag `m0-p1.6c`.
+  - The first try failed at install: the settings cell said `m0-p1.6bc`, a tag that doesn't exist. With the tag corrected, it ran.
+  - **Dense index:** 10,170 entries for 10,170 units (OK). Colab cleared the build cell's output, so the user recomputed the fingerprints from the files on Drive (`sha256sum`, same day):
+
+    | File | SHA-256 |
+    | --- | --- |
+    | `index/dense_v0c/embeddings.npy` | `fa0032514c35199cc319d83c57cf858e98f01ba329ddc1c5885169bc1961e489` |
+    | `index/dense_v0c/faiss.index` | `13bee530a6c56e635b346bd5c8776cae54886712c3f009b0fb2450445e317c19` |
+    | `index/dense_v0c/meta.json` | `a36f75beefc3fbf4f32cd4db77f68a141d8ea928173f57430397eb5a01430c1c` |
+    | `index/dense_v0c/units.jsonl` | `85e4fdfe360900ac24f81edde94fd6c7f52e460552f0bec0d2056946bd353aaf` |
+
+    `meta.json` records the model revision, GPU and library versions. The index stays on Drive, never in git.
+  - **Self-test** (added to `sanity_queries_v0c.md`, which only gained lines): BM25 kept as written (passed); **Dense self-retrieval 40 of 40, passed**.
+  - **Dense first 12 words (diagnostic): 35 of 40** (v0b: 33). Misses: CC-468 (not in the top 100), CC-2196 (rank 6), GR-238846:issues:1 (rank 85), GR-262831:issues:1 (rank 6), GR-265395:other:9 (rank 24). Every one opens with a stock or backward-referring phrase ("If it cannot be determined by the rule given in the preceding…", "This Court resolves the following issues…", "By the same token…"); the first three also missed on v0b.
+  - **P1.6 is done for v0c:** BM25 40 of 40 on first words, dense 40 of 40 on self-retrieval.
 - **Open (code review, 2026-11-05):** the card's listing-gap check finds a re-parsed version's listings only through the shared cache. That works for v0c (v0b's listings are shared), but a future re-parse of a corpus with per-version listings (v1 → v1b) would get "Not checked". Fix before that happens: record the source version and read its listing snapshot.
 
 
