@@ -176,6 +176,32 @@ def test_synthetic_resolution_with_footnote_citation():
     assert d.meta.cites == ["ROC70-2", "CC-1673"] and d.meta.civil_relevance == 1
 
 
+def test_sub_headings_and_numbering_keep_the_segment():
+    # Build specs, Decision segmentation item 3 (2026-11-05, code review): a heading that
+    # matches no cue stays `ruling` inside the Court's ruling, and "I"/"II" keep the segment.
+    # Before the Court's ruling, such a heading is still `other`.
+    body = (
+        '<p class="c">The Facts</p><p class="j">FAKE facts.</p>'
+        '<p class="c">Petitioner\'s Arguments</p><p class="j">FAKE argument.</p>'
+        '<p class="c">Issues</p><p class="j">FAKE issues are:</p>'
+        '<p class="c">I</p><p class="j">FAKE first issue?</p>'
+        '<p class="c">II</p><p class="j">FAKE second issue?</p>'
+        '<p class="c">The Court\'s Ruling</p><p class="j">FAKE ruling.</p>'
+        '<p class="c">RULE 1 FAKE Caption</p><p class="j">FAKE quoted rule.</p>'
+        '<p class="j">WHEREFORE, FAKE disposition.</p><p class="j">SO ORDERED.</p>'
+    )
+    d = parse_decision(fake_page(body), source_url="u", **PROV)
+    assert d.meta.segmentation == "cues"
+    assert [p.unit_id for p in d.passages] == [
+        "GR-000001:facts:1",
+        "GR-000001:other:1",
+        "GR-000001:issues:1",
+        "GR-000001:ruling:1",
+    ]
+    assert d.passages[2].text.endswith("FAKE second issue?")
+    assert d.passages[3].text.endswith("WHEREFORE, FAKE disposition.\nSO ORDERED.")
+
+
 def test_synthetic_fallback_without_disposition():
     body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
     d = parse_decision(fake_page(body), source_url="u", **PROV)
@@ -295,6 +321,18 @@ JURIS = DIR.parents[1]
 
 def parse_saved(rel):
     return parse_decision((JURIS / rel).read_bytes(), source_url=rel, **PROV)
+
+
+def test_the_courts_disposition_is_ruling_on_saved_pages():
+    # Code review: a quoted rule's caption (GR-222312) and per-case sub-headings (GR-260233)
+    # inside the Court's ruling had relabelled the rest, disposition included, `other`.
+    for rel in ("juri2025/may2025/gr_222312_2025.html", "juri2025/aug2025/gr_260233_2025.html"):
+        last = parse_saved(rel).passages[-1]
+        assert last.segment == "ruling" and last.text.endswith("SO ORDERED."), rel
+    # "I" and "II" under "Issues" no longer turn the issues themselves into `other`.
+    issues = [p for p in parse_saved("juri2025/mar2025/gr_257827_2025.html").passages
+              if p.segment == "issues"]  # fmt: skip
+    assert len(issues) == 1 and issues[0].text.count("Did the SBN err") == 2
 
 
 @pytest.mark.parametrize(

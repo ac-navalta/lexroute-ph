@@ -93,6 +93,8 @@ _LOWER = re.compile(
     re.I,
 )
 _FACTS = re.compile(r"antecedent|\bfacts?\b|factual|^(?:the )?case$", re.I)
+# A heading that only numbers items: a roman numeral, a single letter or a number.
+_ENUMERATOR = re.compile(r"M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})|[A-Z]|\d+")
 _ISSUES = re.compile(r"\bissues?\b", re.I)
 
 
@@ -273,8 +275,12 @@ def parse_decision(
     cue_found = False
     for b in body:
         if _is_heading(b):
-            current = segment_of(b.text)
-            cue_found = cue_found or current != "other"
+            seg = segment_of(b.text)
+            # Numbering ("I", "II", "A") and a sub-heading of the Court's ruling keep the
+            # current segment (Build specs: Decision segmentation, item 3).
+            if not (_ENUMERATOR.fullmatch(b.text) or (seg == "other" and current == "ruling")):
+                current = seg
+                cue_found = cue_found or current != "other"
             continue
         labelled.append((current, b))
     if not cue_found:
