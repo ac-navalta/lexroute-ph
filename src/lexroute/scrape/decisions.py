@@ -4,7 +4,8 @@ judjuris.html -> juriYYYY/juriYYYY.html -> monYYYY/monYYYY.html -> one row per c
 Only G.R. cases are kept, and only the main decision (the first link in the
 row); separate opinions are separate links and are skipped. A row whose main
 link is greyed out (`<a class=nya xref=...>`: listed, but no HTML page yet) is
-not fetched; it is reported as unavailable. Every decision
+not fetched; it is reported as unavailable. A G.R. row the parser cannot read
+(an unexpected link, number or date) is reported too, never dropped. Every decision
 fetched or failed gets a row in data/scrape_log_vN.csv. A year or month page
 that cannot be fetched is reported and skipped, and the crawl goes on; only the
 main index is required.
@@ -84,22 +85,44 @@ def month_urls(year_url: str, year_html: str, start: dt.date, end: dt.date) -> l
     return [u for _, u in sorted(out)]
 
 
+def _read_row(rx: re.Pattern[str], row: str) -> tuple[str, str, dt.date] | None:
+    """(G.R. number, href, date) of a row this pattern reads; None if it cannot."""
+    m = rx.search(row)
+    if m is None:
+        return None  # not a G.R. case (A.M., A.C., ...) or no main decision link
+    href, label, date_text = m.groups()
+    try:
+        date = parse_long_date(html.unescape(date_text))
+    except ValueError:
+        return None
+    nums = gr_numbers(label)
+    return (nums[0], href, date) if nums else None
+
+
 def _rows(
     rx: re.Pattern[str], month_url: str, month_html: str, start: dt.date, end: dt.date
 ) -> list[Listing]:
     out = []
     for row in _ROW.findall(month_html):
-        m = rx.search(row)
-        if m is None:
-            continue  # not a G.R. case (A.M., A.C., ...) or no main decision link
-        href, label, date_text = m.groups()
-        try:
-            date = parse_long_date(html.unescape(date_text))
-        except ValueError:
-            continue
-        nums = gr_numbers(re.sub(r"G\.\s*R\.\s*Nos?\.\s*", "", label, flags=re.I))
-        if nums and start <= date <= end:
-            out.append(Listing(nums[0], _join(month_url, href), date))
+        r = _read_row(rx, row)
+        if r is not None and start <= r[2] <= end:
+            out.append(Listing(r[0], _join(month_url, r[1]), r[2]))
+    return out
+
+
+# A G.R. row: its first-cell link (live or greyed out) is labelled "G.R. No." in some form.
+_GR_ROW = re.compile(r"<a\b[^>]*>\s*G\.?\s*R\.?\s*Nos?\b", re.I)
+
+
+def unreadable(month_url: str, month_html: str) -> list[str]:
+    """G.R. rows that neither listings() nor unavailable() can read (an unexpected link,
+    a label with no G.R. number, a date that does not parse), as '<month url>: <row text>'.
+    Their date is unknown, so they are reported whatever the window."""
+    out = []
+    for row in _ROW.findall(month_html):
+        if _GR_ROW.search(row) and not (_read_row(_FIRST_LINK, row) or _read_row(_NO_PAGE, row)):
+            text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", row)).split())
+            out.append(f"{month_url}: {text[:150]}")
     return out
 
 
@@ -119,6 +142,7 @@ class CrawlNotes:
 
     no_page: list[Listing] = field(default_factory=list)  # listed, no HTML page yet
     failed_pages: list[str] = field(default_factory=list)  # year/month pages, with reason
+    unread: list[str] = field(default_factory=list)  # G.R. rows the parser cannot read
 
 
 def crawl(
@@ -147,6 +171,7 @@ def crawl(
                 notes.failed_pages.append(str(e))
                 continue
             notes.no_page.extend(unavailable(m, page, start, end))
+            notes.unread.extend(unreadable(m, page))
             yield from listings(m, page, start, end)
 
 

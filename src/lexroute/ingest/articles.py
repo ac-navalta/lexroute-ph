@@ -233,6 +233,8 @@ def ingest_statutes(sources) -> list[StatuteUnit]:
         source_sha256=cc.sha256,
     )
     fc = latest.get("lawphil-eo209")
-    if fc is not None:
-        units = apply_repeal(units, family_code_repeal(Path(fc.raw_path).read_bytes()))
-    return units
+    if fc is None:  # without it the repealed Titles would ship as `unverified`
+        raise ValueError(
+            "sources.csv has no Family Code row (lawphil-eo209); run `scrape statutes`"
+        )
+    return apply_repeal(units, family_code_repeal(Path(fc.raw_path).read_bytes()))

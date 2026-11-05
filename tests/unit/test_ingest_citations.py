@@ -1,5 +1,6 @@
 """Citation regex. Sentences are synthetic: they show citation formats, not law."""
 
+import time
 from pathlib import Path
 
 import pytest
@@ -34,10 +35,32 @@ from lexroute.ingest.citations import civil_relevance, find_citations, unique
         ("Section 9 of Republic Act No. 9653", ["RA9653-9"]),
         ("Sec. 9, R.A. No. 9653", ["RA9653-9"]),
         ("Section 9 of RA 9652", []),
+        # A number with its own "of <law>" after "Civil Code," belongs to that law,
+        # and "... of the Civil Code" twice counts each article once (code review).
+        ("Article 1159 of the Civil Code, Article 26 of the Family Code", ["CC-1159"]),
+        ("the Civil Code, Article 13 of the Labor Code", []),
+        ("Article 1159 of the Civil Code, Article 1160 of the Civil Code", ["CC-1159", "CC-1160"]),
+        ("Civil Code, Articles 19 and 20 of the Labor Code", []),
+        # Ranges, paragraph numbers, a repeated "Article" (code review)
+        ("Articles 1156 to 1159 of the Civil Code", ["CC-1156", "CC-1157", "CC-1158", "CC-1159"]),
+        ("Articles 1156-1158 of the Civil Code", ["CC-1156", "CC-1157", "CC-1158"]),
+        ("Articles 1 to 30 of the Civil Code", ["CC-1", "CC-30"]),  # over MAX_RANGE: the ends
+        ("Article 2208 (11) of the Civil Code", ["CC-2208"]),
+        ("Article 2208(2) of the Civil Code", ["CC-2208"]),
+        ("Article 1724 and Article 1725 of the Civil Code", ["CC-1724", "CC-1725"]),
     ],
-)
+)  # fmt: skip
 def test_forms(text, cites):
     assert find_citations(text) == cites
+
+
+def test_a_long_list_of_another_law_is_read_quickly():
+    # Before the list was read atomically, each extra item doubled the time (22: ~3 s).
+    items = ", ".join(str(n) for n in range(100, 160))
+    start = time.perf_counter()
+    assert find_citations(f"Articles {items} of the Family Code") == []
+    assert len(find_citations(f"Articles {items} of the Civil Code")) == 60
+    assert time.perf_counter() - start < 1.0
 
 
 def test_order_repeats_and_unique():

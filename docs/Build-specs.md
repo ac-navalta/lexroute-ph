@@ -634,7 +634,9 @@ Record both wordlists' sources in `CONVENTIONS.md`.
    - "antecedent", "facts", "factual", "the case", or "ruling/decision/proceedings of the" a lower court or agency (RTC, MTC, MeTC, MTCC, CA, Sandiganbayan, CSC, NLRC, …) → **facts**
    - "issue" → **issues**
    - "ruling of the Court", "our ruling", "the Court's ruling", "ruling" alone → **ruling**. "The Court" is the Supreme Court, so "Ruling of the Supreme Court" counts, and "Decision of the Court" or "Proceedings before the Court" is not a lower court. A curly apostrophe (’) counts as an apostrophe.
-   - any other heading, such as the parties' arguments → **other**
+   - any other heading, such as the parties' arguments → **other**, with two exceptions (2026-11-05):
+     - inside the Court's ruling (after a **ruling** heading), a heading that matches no cue is a sub-heading of the ruling (an issue taken up, one case of a consolidated decision, a quoted rule's caption) and stays **ruling**, so the Court's disposition is always **ruling**;
+     - a heading that is only a roman numeral, a letter or a number ("I", "II", "A", "1") numbers items and keeps the current segment.
 4. **"WHEREFORE" alone is not a cue,** because decisions quote lower-court dispositions that also start with it.
 5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".
 6. **Passages.** Each segment is cut into passages of about 250 words (default; confirm in M0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.

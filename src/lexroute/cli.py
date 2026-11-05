@@ -322,6 +322,14 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
     log = DATA / f"scrape_log_{ns.version}.csv"
     raw = DATA / "raw" / "decisions"
     listing_root = raw / "_listings" / ns.version
+    # A rerun resumes on the version's own listing snapshot. A version with logged rows
+    # but no snapshot (v0, v0b: their listings are the shared copies) is never added to.
+    started = log.exists() and len(log.read_text(encoding="utf-8").splitlines()) > 1
+    if started and not listing_root.exists():
+        return _fail(
+            f"{log} has rows but {listing_root} does not exist, so this version cannot resume "
+            "on its own listing pages; versions are never overwritten (use a new --version)"
+        )
     if ns.dry_run:
         print(f"would crawl {INDEX_URL} for decisions dated {start} to {end}")
         print(f"would keep this version's listing pages under {listing_root}")
@@ -338,11 +346,16 @@ def _scrape_decisions(ns: argparse.Namespace) -> int:
         print(f"{len(notes.no_page)} listed without an HTML page (not fetched):")
         for item in notes.no_page:
             print(f"  {item.gr_number} {item.date} {item.url}")
+    if notes.unread:
+        n = len(notes.unread)
+        print(f"error: {n} G.R. rows could not be read (not fetched):", file=sys.stderr)
+        for row in notes.unread:
+            print(f"  {row}", file=sys.stderr)
     if notes.failed_pages:
         for why in notes.failed_pages:
             print(f"error: listing page skipped: {why}", file=sys.stderr)
         return _fail(f"{len(notes.failed_pages)} listing pages failed; rerun to resume")
-    return 0
+    return 1 if notes.unread else 0
 
 
 def _ingest_statutes(ns: argparse.Namespace) -> int:
@@ -350,6 +363,8 @@ def _ingest_statutes(ns: argparse.Namespace) -> int:
     from lexroute.ingest.articles import ingest_statutes
     from lexroute.scrape.statutes import read_sources
 
+    if err := _version_error(ns.version):
+        return _fail(err)
     out = DATA / f"statutes_{ns.version}.jsonl"
     if ns.dry_run:
         print(f"would read {DATA / 'sources.csv'} and write {out}")
@@ -371,6 +386,8 @@ def _ingest_decisions(ns: argparse.Namespace) -> int:
     from lexroute.ingest.segments import ingest_decisions
     from lexroute.schemas import ScrapeLogRow
 
+    if err := _version_error(ns.version):
+        return _fail(err)
     log = DATA / f"scrape_log_{ns.version}.csv"
     meta_out = DATA / f"decisions_meta_{ns.version}.jsonl"
     pass_out = DATA / f"decisions_{ns.version}.jsonl"
@@ -400,6 +417,8 @@ def _ingest_links(ns: argparse.Namespace) -> int:
     from lexroute.ingest.citations import build_graph
     from lexroute.schemas import DecisionMeta, StatuteUnit
 
+    if err := _version_error(ns.version):
+        return _fail(err)
     statutes = DATA / f"statutes_{ns.version}.jsonl"
     metas = DATA / f"decisions_meta_{ns.version}.jsonl"
     out = DATA / f"graph_{ns.version}.json"
@@ -656,7 +675,12 @@ def _index_sanity(ns: argparse.Namespace) -> int:
         for o in misses:
             where = f"rank {o.rank}" if o.rank else f"not in the top {sanity.DEPTH}"
             print(f"  miss: {o.item.unit_id} ({o.item.stratum}): {where}")
-    return 0 if all(verdicts.values()) else 1
+    # Every index on this machine needs its pass bar: run now, or kept from the report.
+    gates = ((sanity.BM25, bm25_dir), (sanity.SELF, dense_dir))
+    unchecked = [name for name, d in gates if d.exists() and name not in verdicts]
+    for name in unchecked:
+        print(f"error: {name}: not checked, so its pass bar is still open", file=sys.stderr)
+    return 0 if not unchecked and all(verdicts.values()) else 1
 
 
 def _card_corpus(ns: argparse.Namespace) -> int:

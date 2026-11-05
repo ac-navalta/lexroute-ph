@@ -26,6 +26,7 @@ from lexroute.scrape.decisions import (
     month_urls,
     scrape_decisions,
     unavailable,
+    unreadable,
     year_urls,
 )
 from lexroute.scrape.statutes import read_sources, scrape_statutes
@@ -304,6 +305,21 @@ def test_cli_scrape_statutes_failure(monkeypatch, capsys):
     assert "failed" in capsys.readouterr().err
 
 
+def test_ingest_statutes_needs_the_family_code_row(monkeypatch, capsys):
+    # Code review: without the EO 209 row, the 269 repealed articles shipped as unverified.
+    class NoFamilyCode(FixtureClient):
+        def get(self, url, headers):
+            return Response(404, b"", {}) if "eo_209" in url else super().get(url, headers)
+
+    monkeypatch.setattr(cache, "UrllibClient", NoFamilyCode)
+    monkeypatch.setattr(cache.time, "sleep", lambda s: None)
+    assert cli.main(["scrape", "statutes", "--version", "v0"]) == 1  # the Civil Code row stays
+    assert [r.source_id for r in read_sources("data/sources.csv")] == ["lawphil-ra386"]
+    assert cli.main(["ingest", "statutes", "--version", "v0"]) == 1
+    assert "no Family Code row" in capsys.readouterr().err
+    assert not Path("data/statutes_v0.jsonl").exists()
+
+
 def test_ingest_decisions_refuses_existing_outputs(offline, capsys):
     Path("data").mkdir()
     shutil.copy(FIX / "README.md", "data/decisions_meta_v0.jsonl")
@@ -347,6 +363,45 @@ def test_rows_without_an_html_page_are_reported_not_fetched():
     assert not listed & {x.gr_number for x in missing}
     assert missing[0].url.endswith("/jan2026/gr_261757_2026.html")
     assert str(missing[0].date) == "2026-01-29"
+
+
+def _row(cell):
+    return f'<tr class="xy"><td>{cell}</td><td>FAKE A vs. FAKE B</td></tr>'
+
+
+def test_rows_the_parser_cannot_read_are_reported_not_dropped():
+    # Code review: such rows were not fetched, logged or noted, and the card replays the parser.
+    url = "https://www.lawphil.net/judjuris/juri2025/jan2025/jan2025.html"
+    page = "".join(
+        _row(cell + " <br />January 6, 2025")
+        for cell in (
+            '<a href="gr_000001_2025.html">G.R. No. 000001</a>',
+            '<a href="gr_000002_2025.html">G.R. Nos. 000002 AND 000003</a>',  # readable now
+            '<a target="_blank" href="gr_000004_2025.html">G.R. No. 000004</a>',
+            '<a href="gr_000005_2025.html">G.R No. 000005</a>',
+            '<a href="am_000006_2025.html">A.M. No. 000006</a>',  # not a G.R. case
+        )
+    ) + _row('<a href="gr_000007_2025.html">G.R. No. 000007</a> <br />Janury 6, 2025')
+    assert [x.gr_number for x in listings(url, page, *WIDE)] == ["GR-000001", "GR-000002"]
+    bad = unreadable(url, page)
+    assert [b.split(": ", 1)[0] for b in bad] == [url] * 3
+    assert ["000004" in bad[0], "000005" in bad[1], "000007" in bad[2]] == [True] * 3
+
+
+def test_cli_reports_rows_it_cannot_read(offline, monkeypatch, capsys):
+    class OddRow(FixtureClient):
+        def get(self, url, headers):
+            r = super().get(url, headers)
+            if url.endswith("/jan2025/jan2025.html"):
+                odd = '<a target="_blank" href="gr_000004_2025.html">G.R. No. 000004</a>'
+                r = Response(200, r.body + _row(odd + " <br />January 27, 2025").encode(), {})
+            return r
+
+    monkeypatch.setattr(cache, "UrllibClient", OddRow)
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 1
+    err = capsys.readouterr().err
+    assert "1 G.R. rows could not be read" in err and "G.R. No. 000004" in err
 
 
 def test_crawl_collects_rows_without_a_page(tmp_path):
@@ -489,9 +544,43 @@ def test_cli_keeps_listing_pages_per_version(offline, capsys):
     assert str(Path("_listings", "v0")) in capsys.readouterr().out
 
 
+def test_cli_never_adds_to_a_version_without_its_listing_snapshot(offline, capsys):
+    # Code review: v0/v0b keep their listings in the shared cache, and a rerun fetched new
+    # listing pages and appended rows to their finished scrape logs.
+    log = Path("data/scrape_log_v0b.csv")
+    log.parent.mkdir()
+    log.write_text(",".join(ScrapeLogRow.model_fields) + "\nGR-000001,u,ok,200,1,t,p\n")
+    before = log.read_bytes()
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0b"]
+    for dry in (["--dry-run"], []):
+        assert cli.main(["scrape", "decisions", *args, *dry]) == 1
+        assert "cannot resume" in capsys.readouterr().err
+    assert log.read_bytes() == before
+    assert not Path("data/raw").exists()
+
+
+def test_cli_resumes_a_version_whose_log_has_only_its_header(offline):
+    # A crawl that failed on the main index leaves a header-only log and no snapshot.
+    Path("data").mkdir()
+    Path("data/scrape_log_v0.csv").write_text(",".join(ScrapeLogRow.model_fields) + "\n")
+    args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0"]
+    assert cli.main(["scrape", "decisions", *args]) == 0
+    assert len(Path("data/scrape_log_v0.csv").read_text().splitlines()) > 1
+
+
 @pytest.mark.parametrize("version", ["../v0", "v0/x", "", ".hidden"])
 def test_cli_rejects_a_version_that_is_not_a_plain_name(offline, capsys, version):
     args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", version]
     assert cli.main(["scrape", "decisions", *args]) == 1
     assert "must be a plain name" in capsys.readouterr().err
+    assert not Path("data").exists()
+
+
+@pytest.mark.parametrize("command", ["statutes", "decisions", "links"])
+@pytest.mark.parametrize("version", ["x/../raw/statutes/evil", "v1 final", "..", ""])
+def test_ingest_rejects_a_version_that_is_not_a_plain_name(capsys, command, version):
+    # Code review: "x/../raw/statutes/evil" made `ingest statutes` write into data/raw/.
+    for dry in ([], ["--dry-run"]):
+        assert cli.main(["ingest", command, "--version", version, *dry]) == 1
+        assert "must be a plain name" in capsys.readouterr().err
     assert not Path("data").exists()

@@ -176,6 +176,32 @@ def test_synthetic_resolution_with_footnote_citation():
     assert d.meta.cites == ["ROC70-2", "CC-1673"] and d.meta.civil_relevance == 1
 
 
+def test_sub_headings_and_numbering_keep_the_segment():
+    # Build specs, Decision segmentation item 3 (2026-11-05, code review): a heading that
+    # matches no cue stays `ruling` inside the Court's ruling, and "I"/"II" keep the segment.
+    # Before the Court's ruling, such a heading is still `other`.
+    body = (
+        '<p class="c">The Facts</p><p class="j">FAKE facts.</p>'
+        '<p class="c">Petitioner\'s Arguments</p><p class="j">FAKE argument.</p>'
+        '<p class="c">Issues</p><p class="j">FAKE issues are:</p>'
+        '<p class="c">I</p><p class="j">FAKE first issue?</p>'
+        '<p class="c">II</p><p class="j">FAKE second issue?</p>'
+        '<p class="c">The Court\'s Ruling</p><p class="j">FAKE ruling.</p>'
+        '<p class="c">RULE 1 FAKE Caption</p><p class="j">FAKE quoted rule.</p>'
+        '<p class="j">WHEREFORE, FAKE disposition.</p><p class="j">SO ORDERED.</p>'
+    )
+    d = parse_decision(fake_page(body), source_url="u", **PROV)
+    assert d.meta.segmentation == "cues"
+    assert [p.unit_id for p in d.passages] == [
+        "GR-000001:facts:1",
+        "GR-000001:other:1",
+        "GR-000001:issues:1",
+        "GR-000001:ruling:1",
+    ]
+    assert d.passages[2].text.endswith("FAKE second issue?")
+    assert d.passages[3].text.endswith("WHEREFORE, FAKE disposition.\nSO ORDERED.")
+
+
 def test_synthetic_fallback_without_disposition():
     body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
     d = parse_decision(fake_page(body), source_url="u", **PROV)
@@ -215,10 +241,41 @@ def test_malformed_pages_raise(missing, header):
         ("000099-01", ["GR-000099", "GR-000100", "GR-000101"]),  # suffix rolls over: carry
         ("000099-50", ["GR-000099"]),  # carry would span 51 numbers: never made up
         ("262727-99", ["GR-262727", "GR-262799"]),  # increasing but too long: both
+        # Code review: "AND" and a lowercase prefix are read; a prefix stops at "G.R. No."
+        ("000001 AND 000002", ["GR-000001", "GR-000002"]),
+        ("e-000001", ["GR-E-000001"]),
+        ("E-000001 and G.R. No. 000002", ["GR-E-000001", "GR-000002"]),
+        ("2 61757", []),  # a stray space: never guessed
     ],
 )
 def test_gr_numbers(spec, ids):
     assert gr_numbers(spec) == ids
+
+
+def test_an_unreadable_gr_number_is_a_parse_error_not_a_crash():
+    from lexroute.ingest.segments import ingest_decisions
+    from lexroute.schemas import ScrapeLogRow
+
+    header = '<p class="cb">THIRD DIVISION</p><p>G.R. No. 0 00001, March 4, 2025</p>'
+    page = fake_page('<p class="j">FAKE only paragraph.</p>', header=header)
+    with pytest.raises(ValueError, match="no G.R. number"):
+        parse_decision(page, source_url="u", **PROV)
+    raw = Path("bad.html")
+    raw.write_text(page, encoding="cp1252")
+    row = ScrapeLogRow(
+        gr_number="GR-000001", url="u", status="ok", attempts=1, fetched_at="t", raw_path=str(raw)
+    )
+    res = ingest_decisions([row])
+    assert res.metas == [] and res.errors[0][0] == "u"
+
+
+def test_a_consolidated_header_with_upper_case_and_keeps_the_first_number():
+    header = _header(title="D E C I S I O N").replace(
+        "G.R. No. 000001,", "G.R. No. 000001 AND G.R. No. 000002,"
+    )
+    body = '<p class="j">FAKE only paragraph.</p><p class="j">SO ORDERED.</p>'
+    m = parse_decision(fake_page(body, header=header), source_url="u", **PROV).meta
+    assert m.cite_id == "GR-000001" and m.all_gr_numbers == ["GR-000001", "GR-000002"]
 
 
 @pytest.mark.parametrize(
@@ -264,6 +321,18 @@ JURIS = DIR.parents[1]
 
 def parse_saved(rel):
     return parse_decision((JURIS / rel).read_bytes(), source_url=rel, **PROV)
+
+
+def test_the_courts_disposition_is_ruling_on_saved_pages():
+    # Code review: a quoted rule's caption (GR-222312) and per-case sub-headings (GR-260233)
+    # inside the Court's ruling had relabelled the rest, disposition included, `other`.
+    for rel in ("juri2025/may2025/gr_222312_2025.html", "juri2025/aug2025/gr_260233_2025.html"):
+        last = parse_saved(rel).passages[-1]
+        assert last.segment == "ruling" and last.text.endswith("SO ORDERED."), rel
+    # "I" and "II" under "Issues" no longer turn the issues themselves into `other`.
+    issues = [p for p in parse_saved("juri2025/mar2025/gr_257827_2025.html").passages
+              if p.segment == "issues"]  # fmt: skip
+    assert len(issues) == 1 and issues[0].text.count("Did the SBN err") == 2
 
 
 @pytest.mark.parametrize(
@@ -475,6 +544,8 @@ def test_a_caption_line_that_mentions_a_gr_number_stays():
         ("RESOLUTION", True),
         ("D E C I S I O N (BASED ON COMPROMISE AGREEMENT)", True),
         ("RESOLUTION (FAKE NOTE)", True),
+        ("A M E N D E D D E C I S I O N", True),  # a spaced qualifier (code review)
+        ("S U P P L E M E N T A L R E S O L U T I O N", True),
         ("A M E N D E D", False),  # any other spaced capitals are not a title
         ("F A K E", False),
         ("DECISIONS", False),
