@@ -706,7 +706,7 @@ The index check uses no hand-written questions (the question set is fully synthe
 - **Citing decisions per Code book** (a decision can count in several), and decisions citing each other law.
 - **Known gaps:**
   - scrape-log rows that failed
-  - month-page rows with no HTML page, and G.R. rows listed but not in the scrape log (both read from the version's saved listing pages under `data/raw/decisions/_listings/vN/`; v0 and v0b predate that folder, so their card reads the shared copies the crawl saved)
+  - month-page rows with no HTML page, and G.R. rows listed but not in the scrape log (both read from the version's saved listing pages under `data/raw/decisions/_listings/vN/`; v0 and v0b predate that folder, so their card reads the shared copies the crawl saved; v0c, re-parsed from v0b's pages, reads the same copies)
   - passages that a re-parse of the saved pages with the current code would change (in memory; nothing is written)
 - **Team notes:** if `docs/cards/corpus_notes_vN.md` exists, it is copied in verbatim. It records the team's decisions about the gaps.
 
@@ -809,11 +809,13 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 | P1.1 | `lexroute scrape statutes --version v0` | `data/raw/statutes/`, `data/sources.csv` |
 | P1.2 | `lexroute ingest statutes --version v0` | `data/statutes_v0.jsonl` |
 | P1.3 | `lexroute scrape decisions --from <date> --to <date> --version v0` | `data/raw/decisions/` (decision pages, shared by every version), `data/raw/decisions/_listings/v0/` (the index, year and month pages as this version saw them), `data/scrape_log_v0.csv` |
-| P1.4 | `lexroute ingest decisions --version v0` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl` |
+| P1.4 | `lexroute ingest decisions --version v0 [--pages-from <version>]` | `data/decisions_meta_v0.jsonl`, `data/decisions_v0.jsonl`; with `--pages-from`, also `data/scrape_log_v0.csv` |
 | P1.5 | `lexroute ingest links --version v0` | `data/graph_v0.json`, the `cites` fields |
 | P1.6 | `lexroute index build --version v0 [--part bm25\|dense\|all]` (BM25 on a laptop, dense on Colab) | `index/bm25_v0/`, `index/dense_v0/` |
 | P1.6 | `lexroute index sanity --version v0 [--per-stratum 4] [--config configs/base.yaml]` | `docs/cards/sanity_queries_v0.md` |
 | P1.7 | `lexroute card corpus --version v0` | `docs/cards/corpus_card_v0.md` |
+
+`ingest decisions --pages-from <version>` re-parses another version's saved decision pages with the current code, without contacting any site. It reads `data/scrape_log_<version>.csv` and copies it byte for byte to the new version's `data/scrape_log_<new>.csv`, so the new version lists the same pages and its card reads the same log. It refuses when the source log is missing, when the new version already has a scrape log, or when both versions are the same. A version made this way is never crawled into: `scrape decisions` refuses it, because it has no listing snapshot of its own. Use it to apply parser fixes to an existing corpus (v0b → v0c, 2026-11-05). `ingest statutes` and `ingest links` need no option, because they already read only shared or same-version files.
 
 `index build` with `--part all` (the default) builds each part that is missing. BM25 builds anywhere. Dense builds only with a CUDA GPU and the `dense` extra; otherwise it is skipped with a note. An existing part is never rebuilt: `all` skips it, and naming it with `--part` is an error. So is `--part dense` without a GPU. The dense part reads `index.embedder` from `--config` (default `configs/base.yaml`).
 

@@ -34,13 +34,13 @@ flowchart LR
 | Thing | What it is | Where it lives |
 | --- | --- | --- |
 | `data/raw/` | Every page downloaded from LawPhil, saved exactly as received | Drive, inside the corpus archive |
-| `data/statutes_v0b.jsonl` | 2,270 Civil Code article cards | Drive |
-| `data/decisions_meta_v0b.jsonl` | One line per decision: G.R. number, date, division, ponente, articles it cites | Drive |
-| `data/decisions_v0b.jsonl` | 7,920 decision passage cards, each labelled facts / issues / ruling / other | Drive |
-| `data/graph_v0b.json` | The links: which decisions cite which articles | Drive |
-| `data/scrape_log_v0b.csv` | One row per page fetched: when, from where, OK or failed | Drive |
-| `index/bm25_v0b/`, `index/dense_v0b/` | The keyword and meaning search indexes | Drive |
-| `corpus_v0b_2026-11-03.tar.gz` | One bundle of all of `data/`, so the exact library can be restored | Drive |
+| `data/statutes_v0c.jsonl` | 2,270 Civil Code article cards (identical in v0b and v0c) | Laptop; Drive for Colab |
+| `data/decisions_meta_v0c.jsonl` | One line per decision (293): G.R. number, date, division, ponente, articles it cites | Laptop |
+| `data/decisions_v0c.jsonl` | The decision passage cards, each labelled facts / issues / ruling / other | Laptop; Drive for Colab |
+| `data/graph_v0c.json` | The links: which decisions cite which articles | Laptop |
+| `data/scrape_log_v0b.csv` | One row per page fetched: when, from where, OK or failed (v0c's is a copy) | Laptop |
+| `index/bm25_v0c/`, `index/dense_v0c/` | The keyword index (laptop) and the meaning index (Drive, built on Colab) | Laptop, Drive |
+| `corpus_v0b_2026-11-03.tar.gz` | One bundle of v0, v0b and every saved page, so the library can be restored; v0c is rebuilt from it in seconds (RS-02) | Drive `archives/` |
 | `.env` | Secret API keys, once we use paid models | Only on the machine that needs it |
 
 ## 2. The assembly line
@@ -57,7 +57,7 @@ Almost every code file belongs to one station:
 
 ### What a card looks like
 
-One line of `data/statutes_v0b.jsonl`, shortened (the full one is
+One line of `data/statutes_v0c.jsonl`, shortened (the full one is
 `tests/fixtures/golden/cc_1673.json`):
 
 | Field | Value | Meaning |
@@ -110,9 +110,10 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `Repo-tour.md` | ✅ | This page |
 | `runsheets/` | ✅ | Run sheets `RS-NN`: exact steps for each real run, written before it runs. Start with `README.md` |
 | `review-guides/` | ✅ | Review guides `RG-NN`: checklists for human checks. Start with `README.md` |
-| `cards/corpus_card_v0b.md` | 👥 | The library's ID card: counts, months, gaps, fingerprints. Your Methodology's corpus description. Needs all three members' review (RG-01) |
-| `cards/corpus_notes_v0b.md` | ✅ | The team's notes on the gaps, copied word for word into the card |
-| `cards/sanity_queries_v0b.md` | ✅ | The indexes' self-test report: keyword 40 of 40, meaning 40 of 40 |
+| `cards/corpus_card_v0c.md` | 👥 | The M0 library's ID card: counts, months, gaps, fingerprints. Your Methodology's corpus description. Written by RS-02; needs all three members' review (RG-01) |
+| `cards/corpus_card_v0b.md` | ✅ | The card of v0b, kept as written; compare it with v0c's to see what the parser fixes changed |
+| `cards/corpus_notes_v0b.md`, `corpus_notes_v0c.md` | ✅ | The team's notes on each version, copied word for word into its card. v0c's says what v0c is and what changed |
+| `cards/sanity_queries_v0b.md` | ✅ | The indexes' self-test report for v0b: keyword 40 of 40, meaning 40 of 40. v0c's is written by RS-02 and RS-03 |
 | `img/` | ✅ | Diagrams: phase map, spiral model, system architecture |
 
 ### `configs/`: one settings file per experiment condition
@@ -191,8 +192,10 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 
 ## 4. Three ideas that hold it together
 
-- **Versions.** Every data build has a name: v0, v0b, later v1. A version is never overwritten;
-  a fix makes a new one. That's why v0b stays as built though the parser has improved.
+- **Versions.** Every data build has a name: v0, v0b, v0c, later v1. A version is never
+  overwritten; a fix makes a new one. v0c is v0b's same pages re-parsed with the fixed parser
+  (`ingest decisions --pages-from v0b`), so the fixes are its only difference. v0b stays as
+  built, for comparison.
 - **Tags.** A tag is a permanent bookmark on one exact state of the code, like `m0-p1.6b`. Colab
   always installs from a tag, so we know exactly which code produced a result.
 - **Fingerprints.** A SHA-256 hash is a file's fingerprint: change one character and it changes
@@ -233,7 +236,7 @@ fingerprints come back to GitHub.
 | Problem, objectives, hypotheses | `docs/Design.md` | ✅ written |
 | Development model (Spiral) | `Design.md`, the runbook gates | ✅ written |
 | Data sources and ethics | `ETHICS.md`, `scrape/`, `sources.csv` | 👥 TO CHECK cells |
-| Corpus construction and description | `ingest/`, `corpus_card_v0b.md`, RG-01, RG-02 | ✅ M0 done, 👥 review |
+| Corpus construction and description | `ingest/`, `corpus_card_v0c.md`, RG-01, RG-02 | 👥 RS-02, RS-03, then review |
 | Retrieval design | `index/`, `assemble.py`, `base.yaml` | ✅ half done |
 | Router and routes (the core contribution) | `features.py`, `routes/`, `router.py` | 🔲 |
 | Question set | `questions/`, the shared sheet | 🔲 |

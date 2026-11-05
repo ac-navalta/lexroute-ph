@@ -28,6 +28,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 - **v0** is M0 and **v1** onward is full scale, so the two never mix. Files are named `<name>_vN.<ext>`, e.g. `statutes_v0.jsonl`, `index/dense_v0/`.
 - **Never overwritten.** Every command that writes data takes `--version` and refuses an existing version. A fix is a new version.
+- **A parser fix is a re-parse, not a re-crawl.** A new version that only applies code fixes to an existing corpus is made from the same saved pages with `ingest decisions --pages-from <old>`, so the fixes are its only difference (v0c from v0b, 2026-11-05). A new crawl is for new data (v1).
 - **Promotion:** if a v0 output comes out byte-identical at full scale (same SHA-256), it is promoted to v1 instead of rebuilt.
 - **Data cards:** each version's card records the file names, line counts and SHA-256 hashes (`lexroute card corpus`, `questions_card_v1.md`).
 - **Raw is read-only.** Only the scrapers write into `data/raw/`, and they only add files. Statute and decision pages are shared by every version; the decision listing pages are kept per version under `data/raw/decisions/_listings/<version>/` (agreed 2026-11-04).
