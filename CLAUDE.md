@@ -26,6 +26,10 @@ The study compares nine conditions (C0-C8) on a synthetic, human-checked bilingu
 | `docs/Design.md` | Why the system is built this way |
 | `docs/Evidence.md` | Decision log and references |
 | `docs/PROGRESS.md` | Which acceptance-checklist items are done (you maintain this) |
+| `docs/Repo-tour.md` | Every file in plain words; how GitHub, Drive and Colab fit (you keep it current) |
+| `docs/Getting-started.md` | One-time setup for a team member without Claude Code |
+| `docs/runsheets/` | `RS-NN` sheets: exact steps for each real run, for any team member |
+| `docs/review-guides/` | `RG-NN` guides: checklists for human review jobs |
 
 If code needs a name, field, file, command or metric that differs from `docs/Build-specs.md`,
 stop and ask. The spec changes first, then the code.
@@ -81,8 +85,16 @@ result well enough to defend it to the panel.
    version, an index, question generation, a model run) is run by the user on their laptop or
    on Colab, from a run sheet: the exact commands, the expected time, the expected screen
    output and files, and things to check by eye. The user reports what they got. Claude runs
-   it instead only when the user asks. Write run sheets so a teammate without Claude Code can
-   follow them alone.
+   it instead only when the user asks.
+   - **Run sheets are written as we build, for the whole team.** Two of the three members
+     don't use Claude Code. When a step that produces real data is built, save its run sheet
+     in `docs/runsheets/` (format in `docs/runsheets/README.md`) in the same PR, before the
+     real run. Test every command in it on fixtures first, and give the expected output as
+     it will actually print.
+   - **Every human check gets a review guide** in `docs/review-guides/`, with the known
+     issues listed so reviewers don't re-report them.
+   - Results come back through the *Run report* and *Review report* issue forms. Read them
+     before continuing a step.
 3. **Review outputs, not diffs.** Every PR description has a "What to look at" section: real
    output samples beside their source, and what should be true of them. Tests, CI and code
    review cover the code itself.
@@ -90,3 +102,5 @@ result well enough to defend it to the panel.
    the recommendation and why. Never buried in a long report.
 5. **Teach as we go.** Explain a new term once, in plain words. When something goes wrong,
    show the evidence so the user can see it themselves.
+6. **Keep the map current.** When a file or folder is added, renamed or removed, update
+   `docs/Repo-tour.md` (and the README layout if it changes) in the same PR.
