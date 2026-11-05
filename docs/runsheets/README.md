@@ -1,0 +1,37 @@
+# Run sheets
+
+A run sheet tells any team member how to do one real run on their own: what to type, what the
+screen should show, and what to check. You don't need Claude Code or any coding to follow one.
+Do the one-time setup in [`../Getting-started.md`](../Getting-started.md) first.
+
+**Why we have them.** A run that produces thesis data (a scrape, a data version, an index, a
+batch of questions, a model run) has to be repeatable by any of us, and each of us has to
+understand what came out. A sheet is written and tested before the real run, so the expected
+output is known in advance. If what you see doesn't match the sheet, that's a finding, not your
+mistake. Stop and report it.
+
+**How to report.** When you finish (or stop), open a *Run report* on GitHub: **Issues → New
+issue → Run report**. Paste what the screen showed and say whether the checks passed.
+
+## The sheets
+
+| Sheet | Step | What it does | Who | Time |
+| --- | --- | --- | --- | --- |
+| [RS-01](RS-01-bm25-rebuild.md) | P1.6 | Rebuild the v0b keyword index from the Drive archive and confirm its fingerprints match | Every member (good first run) | 15 min |
+
+Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
+which sheet replaced it.
+
+## Format of a sheet
+
+Every sheet has these parts, in this order:
+
+1. **Header:** step ID, what it produces, who runs it, time, the git tag or commit it was written
+   for, and what you need before starting.
+2. **What this run does:** two or three plain sentences, and where it sits in the pipeline.
+3. **Steps:** numbered. Each step has the exact command, then **Expect:** (what the screen should
+   show) and, where useful, **Predict first:** (a question to answer before running it).
+4. **Checks:** things to confirm by eye, each with what counts as right.
+5. **If something doesn't match:** what to stop and report.
+6. **Report:** what to put in the Run report.
+7. **Answers:** the answers to the predict questions, folded away.
