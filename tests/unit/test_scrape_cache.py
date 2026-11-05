@@ -149,6 +149,19 @@ def test_network_error_counts_as_failure(tmp_path):
     assert 30 in t.sleeps  # a network error is transient: backoff, then one retry
 
 
+def test_a_cut_off_response_is_retried_like_a_network_error(tmp_path):
+    # Code review: IncompleteRead is an HTTPException, not an OSError, and aborted the crawl.
+    import http.client
+
+    cut = http.client.IncompleteRead(b"<html>", 1000)
+    f, _, _ = make(tmp_path, {f"{HOST}/a.html": [cut, page()]})
+    r = f.fetch(f"{HOST}/a.html")
+    assert r.ok and r.attempts == 2
+    f, _, _ = make(tmp_path / "2", {f"{HOST}/a.html": [cut]})
+    r = f.fetch(f"{HOST}/a.html")
+    assert r.status == "failed" and r.http_code is None and r.attempts == 2
+
+
 def test_missing_robots_allows_everything(tmp_path):
     f, _, _ = make(
         tmp_path, {f"{HOST}/robots.txt": Response(404, b"", {}), f"{HOST}/a.html": page()}

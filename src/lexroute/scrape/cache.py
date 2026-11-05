@@ -11,7 +11,8 @@
 * **Cache.** Every page is saved raw under the cache root, mirroring the URL
   path, and is never fetched twice or overwritten. A cache hit reports the
   time the page was saved (the file's modification time) as `fetched_at`.
-* **Retry once, transient failures only.** A network error, HTTP 429 or 5xx is
+* **Retry once, transient failures only.** A network error (including a
+  response cut off mid-transfer, http.client.IncompleteRead), HTTP 429 or 5xx is
   retried once after `backoff` seconds (or the server's Retry-After). Any other
   answer (404, 410, ...) is final and is not requested again.
 """
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import http.client
 import time
 import urllib.error
 import urllib.request
@@ -160,7 +162,7 @@ class Fetcher:
         self.requests += 1
         try:
             return self.client.get(url, self._headers())
-        except OSError:
+        except (OSError, http.client.HTTPException):  # also a body cut off mid-transfer
             return None
 
     def robots(self, url: str) -> RobotFileParser | None:
