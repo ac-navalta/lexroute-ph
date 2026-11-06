@@ -66,7 +66,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 The algorithm is in Build specs (*Code-switch ratio*); this section records its word lists and hand lists. Decided 2026-11-06 (D4, option B′), filled in at P2.4 rather than P3.1 because the writer bars use the band.
 
-- Tokens: runs of letters, keeping hyphenated words whole. Words with digits (numbers, peso amounts, unit IDs) are skipped, and so is a capitalised word that doesn't start a sentence and is in neither list (a name).
+- Tokens: runs of letters, keeping hyphenated words whole. Words with digits (numbers, peso amounts, unit IDs) are skipped, and so is a capitalised word without a hyphen that doesn't start a sentence (a name or an acronym), except the pronoun *I*.
 - Tagging order, first match wins:
   1. The homograph list below → **Tagalog**.
   2. Filipino Zipf ≥ English Zipf + 1.0 → **Tagalog** (so *isang*, *ibig*, *ilang*, *pala* never reach the affix rule).

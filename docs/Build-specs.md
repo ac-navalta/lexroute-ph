@@ -680,7 +680,7 @@ Plain-language recipes for every non-obvious computation. Each names the module 
 
 Decided 2026-11-06 (D4, option B′). The word lists are wordfreq 3.1.1's Filipino (`fil`) and English (`en`) frequency lists; a **Zipf score** is a word's frequency on a log scale (7 is *the*, 3 is uncommon, 1.0 apart is about ten times as common). Sources, licences and the hand lists are in `CONVENTIONS.md`.
 
-1. Split the question into words: runs of letters, keeping hyphenated words whole (*i-evict*). Numbers, peso amounts and unit IDs contain digits and are skipped. A capitalised word that doesn't start a sentence and is in neither list (Zipf below 2.5 in both) is a name and is skipped.
+1. Split the question into words: runs of letters, keeping hyphenated words whole (*i-evict*). Numbers, peso amounts and unit IDs contain digits and are skipped. A capitalised word without a hyphen that doesn't start a sentence is a name (or an acronym) and is skipped, except the English pronoun *I*. Stage B questions rarely name anyone, and common Filipino names are frequent in the Filipino list, so a frequency test can't tell them apart.
 2. Tag each word (lower-cased), taking the first rule that applies:
    1. **Homograph list → Tagalog.** A short hand list of Tagalog words that are also English words (*may, para, na, pa, ba, po, ako, ko, nang, ng, at, man, …*).
    2. **Clearly Tagalog → Tagalog:** its Filipino Zipf is at least 1.0 above its English Zipf. This runs before the affix rule, so *isang* (i + sang), *ibig*, *ilang* and *pala* stay Tagalog.
