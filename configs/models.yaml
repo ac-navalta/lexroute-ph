@@ -11,6 +11,9 @@
 # provider's model ID) are copied from the provider's own documentation page by a person, and
 # stay null until then (run sheet RS-05, step 1). The API backend refuses a null. `key_env` names
 # the environment variable that holds the key, read from .env (never git).
+# `thinking: true` records the decision (on for every writer call). If the provider's page shows a
+# request field that switches thinking on, copy it under `request_extra`; the backend sends
+# `request_extra` with every call. Thinking tokens are logged either way.
 # `revision` is added when a model is pinned (P4.6 for answering and judging; before M0-scale
 # generation for the writers: the dated API version, if the provider gives one).
 
