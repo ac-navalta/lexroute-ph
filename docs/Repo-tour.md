@@ -115,6 +115,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `cards/corpus_notes_v0b.md`, `corpus_notes_v0c.md` | ✅ | The team's notes on each version, copied word for word into its card. v0c's says what v0c is and what changed |
 | `cards/sanity_queries_v0b.md` | ✅ | The indexes' self-test report for v0b: keyword 40 of 40, meaning 40 of 40. v0c's is written by RS-02 and RS-03 |
 | `img/` | ✅ | Diagrams: phase map, spiral model, system architecture |
+| `notes/model-selection/` | 👥 | Working notes for choosing the models (generator, regional pair, question writers, judges): a SEA-HELM Filipino leaderboard snapshot, the tally of its 24 filter views, price and power scripts, and the prompt for the next planning session. Not decisions yet: waiting on Cedric's choices. Start with its `README.md` |
 
 ### `configs/`: one settings file per experiment condition
 
