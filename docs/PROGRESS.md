@@ -364,16 +364,28 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 
 ## Session 4: questions (P2.1–P2.4, P2.6)
 
-- [ ] `questions plan`, `stage-a`, `stage-b` and `check`, tested with the stub LLM.
-- [ ] The code-switch counter, with the Filipino fixtures (*i-evict*, *magfile*, *nang/ng*, enclitics).
-- [ ] A test proving no provision text ever reaches a Stage B prompt.
-- [ ] `sheet push` and `sheet pull`, tested against a fake sheet client.
-- [ ] A writer per seed, each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
-- [ ] The hosted API backend for the writers, with the provider pinned and logged (moved up from Session 5).
-- [ ] `configs/models.yaml` and the family check (`llm/families.py`).
-- [ ] M0-scale rating tabs and `questions report --by writer`; `questions carry`; run sheet and review guide for the M0-scale questions (P2.4a).
+Built 2026-11-06 on branch `claude/hopeful-ride-01hryp`, after the decision brief (every recommendation accepted: `docs/notes/session-4/SESSION-4-DECISIONS.md`). Everything is tested with stub writers and fake clients only; no live call was made.
+
+- [x] `questions plan`, `stage-a`, `stage-b` and `check`, tested with the stub LLM.
+  `questions/plan.py`, `stage_a.py`, `stage_b.py`, `checks.py`, `writers.py`; `tests/unit/test_questions_plan.py`, `test_questions_stages.py`, `test_questions_checks.py`, on a generated FAKE corpus sized for the M0 grid (`tests/conftest.py`). The grid's counts are met exactly; the same seed gives byte-identical files.
+- [x] The code-switch counter, with the Filipino fixtures (*i-evict*, *magfile*, *nang/ng*, enclitics).
+  `questions/codeswitch.py` (rule B′, D4); `tests/unit/test_codeswitch.py`: also the traps *isang*, *ibig*, *ilang*, *pala*, and the brief's sample question at 5 ÷ 18 = 0.28 (mid).
+- [x] A test proving no provision text ever reaches a Stage B prompt.
+  `test_no_provision_text_reaches_stage_b`: a stub copies the whole SOURCES block into the legal issue and answer points; no 8-word run of any source, no `cite_id`, no legal-issue or answer-point text reaches any of the 110 Stage B prompts. Checked to fail when Stage B is made to leak.
+- [x] `sheet push` and `sheet pull`, tested against a fake sheet client.
+  `questions/sheet.py` (`FakeSheet`; `GspreadClient` behind the optional extra `sheets`, first used live in RS-07); `tests/unit/test_questions_sheet.py`.
+- [x] A writer per seed, each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
+- [x] The hosted API backend for the writers, with the provider pinned and logged (moved up from Session 5).
+  `llm/api_backend.py`, tested with a fake transport (`tests/unit/test_api_backend.py`). It refuses a writer whose `api_model` or `base_url` is still null: **these come from the providers' pages (RS-05 step 1)**.
+- [x] `configs/models.yaml` and the family check (`llm/families.py`).
+  `tests/unit/test_families.py`: a clashing family stops a job before any call.
+- [x] M0-scale rating tabs and `questions report --by writer`; run sheets and review guide for the M0-scale questions (P2.4a).
+  `questions/report.py`; run sheets RS-04 (plan), RS-05 (Stage A and B), RS-06 (check, Colab, `notebooks/colab_questions.ipynb`), RS-07 (sheet setup), RS-08 (ratings and writer report); review guide RG-03 (blind rating). Every command in them was rehearsed on the FAKE corpus; the expected output is as printed.
+  - [ ] `questions carry`: left as a stub until full-scale P2.5, as agreed.
 - [x] Open from the Session 4 brief, settle first: D4 (the code-switch counter's frequency rule), D1, D3, D5–D9.
   Settled 2026-11-06: every recommendation accepted (`docs/notes/session-4/SESSION-4-DECISIONS.md`); D4 is option B′.
+
+**Next (the user's real runs, in order):** fill the writers' `api_model` and `base_url` from the providers' pages and the ETHICS.md provider rows; RS-04; RS-05; tag `m0-p2.4` and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
@@ -449,6 +461,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-05 | Build specs, *Commands by runbook step*: `ingest decisions --pages-from <version>` re-parses another version's saved pages and copies its scrape log; CONVENTIONS: a parser fix is a re-parse, not a re-crawl | v0c: the parser fixes applied to v0b's pages with nothing else changed (user decision) |
 | 2026-11-06 | Design *How the models are chosen* (new); Evidence rows for models, decoding, writers, judge, relevance labels, test size, human sample, delivery; Build specs: `configs/models.yaml`, seed fields `spec.writer`, `spec.batch`, `review.ratings`, `checks.llm_votes`, `provenance.calls`, log fields `provider` and `tokens_thinking`, generator settings `thinking`, `decoding`, `aux_thinking`, the `relevance_v1.txt` prompt, *Pilot decision rules*, commands `questions report` and `pilot relevance`, new tunable numbers; Full-scale runbook P2.4a and gate G2a, P3.9, P4.3–P4.4 as one round, P6.1, P6.3, P7.2, P7.5, P8.4a; CONVENTIONS *Models* | The model-selection method (user decisions, 2026-11-06) |
 | 2026-11-06 | Session 4 decisions (D3–D9, N1–N4): Build specs *Code-switch ratio* (rule B′), *The generation loop* (new), seed fields `spec.topic`, `questions.FIL.generated`, `provenance` keys, `checks.by_try`, `llm_votes` with `try` and `sufficient_unit`, rating `notes`; the call log `qgen_calls_vN.jsonl`; personas by Title; four generated question types; out-of-scope topics; `models.yaml` API fields and `thinking: on`; commands `plan --corpus`, `--backend`/`--limit`, `sheet push/pull --version --tab --raters`; rating tabs and settling; CONVENTIONS code-switch lists; ETHICS provider rows; `.env.example` key names; Design and Runbook P2.1, P2.4a | User decisions, 2026-11-06 (`docs/notes/session-4/SESSION-4-DECISIONS.md`) |
+| 2026-11-06 | Build specs, while building Session 4: a capitalised mid-sentence word without a hyphen is skipped as a name (except *I*); each try's `checks.by_try` record is written by its first check (`checked_fil_sha256` tracks rechecks); rating pairs cycle over each writer's seeds in seed-ID order and only PASS seeds go to raters; the third rater settles in their own tab; a decision adds no banned terms; `qgen_oos_v1` prompt text; `request_extra` in `models.yaml`; prompt files ship in the package; `notebooks/colab_questions` | Found while building and rehearsing (commit messages give each reason) |
 | 2026-11-06 | M0 becomes a scale inside the one runbook: *At M0 scale* lines, steps M0.1–M0.3 and the M0 gate in `Runbook-Full-scale.md`; `Runbook-M0.md` kept as the record of the v0 corpus; test size 150–200 by the power rule at the M0 gate; command `questions carry`; split `m0` and `gate-M0` kept | The user chose a small pass first (briefly replaced the same day by full scale from the start, then restored) |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
@@ -477,3 +490,11 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - `scrape decisions` refuses a version whose log has rows but which has no listing snapshot of its own (v0, v0b). A G.R. row it cannot read is printed, and the command exits 1.
 - The fixture-corpus dense test needs 80% of known items to pass, because its text is made-up words; the real corpus needs all of them.
 - `.gitignore` anchors `/data/` and `/index/` to the repo root. The bare `index/` also hid `src/lexroute/index/`, from git and from ruff.
+- Session 4 (questions):
+  - **Banned terms:** TF-IDF stopwords are the BM25 list plus common function words and the Code's boilerplate (*shall*, *article*, *thereof*…), and idf = ln((1 + n) / (1 + df)) + 1.
+  - **Top 10% overlap:** k = ⌈n / 10⌉, with ties at the cut flagged and zeros never flagged.
+  - **Stage B:** a reply over 60 words is retried.
+  - **Writer replies:** temperature is the provider's default; a reply's `<think>` block and one surrounding code fence are removed before its JSON is read.
+  - **The writer decision** waits for settled ratings of every accepted (PASS) seed; a dropped seed is never rated. Minutes accept a decimal comma.
+  - **The check report** is rewritten on every `check` run (a derived card).
+  - **The stub writer** follows its prompt (cites the seed's sources, writes Filipino in the asked band, answers checks from the sources it was given) and numbers its questions, so rehearsals behave like a real run.

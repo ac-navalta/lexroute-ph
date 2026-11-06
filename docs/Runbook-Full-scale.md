@@ -198,6 +198,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. For out-of-scope seeds, it gets the outside topic instead of a provision.
   4. Log every prompt and output.
 - **Output:** the situation, issue and answer-point columns; `prompts/qgen_a_v1.txt`.
+- **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop).
 - **Done when:** every seed has all three.
 
 ### P2.3 Stage B: situation to questions
@@ -215,6 +216,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. For out-of-scope seeds, retrieve with R1 and flag the top results for a reviewer.
   4. Regenerate, relabel (an L2/L3 seed failing necessity becomes L1) or drop each failure. Rerun the checks on changed rows.
 - **Output:** check columns and a status column; `check_report_v1.md` (pass rates per check).
+- **At M0 scale:** run sheet [RS-06](runsheets/RS-06-questions-check.md) (on Colab, `--checker all`).
 - **Done when:** every remaining seed shows PASS.
 
 ### P2.4a Writer and band check (gate G2a)
@@ -230,6 +232,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why.
   5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new version (`v0b` of the questions); never edit a version in place.
 - **Output:** `docs/cards/writer_check_v0.md`; `check_report_v0.md`; `questions_v0.jsonl`; a run report.
+- **Run sheets:** [RS-07](runsheets/RS-07-question-sheet.md) (the sheet and the rating tabs), review guide [RG-03](review-guides/RG-03-blind-rating.md) (the blind rating), [RS-08](runsheets/RS-08-ratings-and-writer-report.md) (the ratings and the writer report).
 - **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked.
 
 **Gate G2a (M0-scale questions)**

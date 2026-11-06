@@ -155,9 +155,9 @@ def test_writer_report_before_ratings(generated, capsys):
     assert cli.main([*CHECK, "--checker", "all"]) == 0
     assert cli.main(["questions", "report", "--version", "v0", "--by", "writer"]) == 0
     out = capsys.readouterr().out
-    assert "First-try pass (≥ 60%): 100% (clears)" in out
-    assert "Pairs equivalent (≥ 85%): – (not measured)" in out
-    assert "Not decided yet: 55 of 55 seeds still need settled ratings" in out
+    assert "First-try pass (>= 60%): 100% (clears)" in out
+    assert "Pairs equivalent (>= 85%): – (not measured)" in out
+    assert "Not decided yet: 55 of 55 accepted seeds still need settled ratings" in out
     text = Path("docs/cards/writer_check_v0.md").read_text(encoding="utf-8")
     assert "## Band hits by target band" in text and "## How lenient" in text
 
@@ -201,7 +201,7 @@ def test_necessity_failure_relabels_then_passes(generated, monkeypatch, capsys):
         mine = [s for s in again.values() if s.spec.writer == w]
         first = sum(s.checks.by_try[0].status == "PASS" for s in mine) / len(mine)
         mark = "clears" if first >= 0.6 else "MISSES"
-        assert f"{w}:\n  First-try pass (≥ 60%): {100 * first:.0f}% ({mark})" in out
+        assert f"{w}:\n  First-try pass (>= 60%): {100 * first:.0f}% ({mark})" in out
 
 
 class OnlyDecisions(Varied):
@@ -451,7 +451,33 @@ def test_decision_texts():
         bad = report.WriterBars(w, 2, 0.0, 3.0, 2, 0.0, 0.5, 0.5, 0.0, 2)
         return good if clears else bad
 
-    assert report.decision([bars("a", True), bars("b", True)], 4).startswith("Both writers")
-    one = report.decision([bars("a", False), bars("b", True)], 4)
+    assert report.decision([bars("a", True), bars("b", True)]).startswith("Both writers")
+    one = report.decision([bars("a", False), bars("b", True)])
     assert one.startswith("Only b clears") and "rewrites a's M0 seeds" in one
-    assert report.decision([bars("a", False), bars("b", False)], 4).startswith("Neither")
+    assert report.decision([bars("a", False), bars("b", False)]).startswith("Neither")
+
+
+def test_dropped_seeds_do_not_block_the_decision():
+    # 3 seeds, 2 accepted and rated, 1 dropped (never rated): the rule can decide.
+    a = report.WriterBars("a", 3, 1.0, 1.0, 2, 1.0, 0.0, 0.0, 1.0, 2)
+    b = report.WriterBars("b", 3, 1.0, 1.0, 2, 1.0, 0.0, 0.0, 1.0, 1)
+    assert report.decision([a, a]).startswith("Both writers")
+    assert report.decision([a, b]).startswith("Not decided yet: 1 of 4 accepted seeds")
+
+
+@pytest.mark.parametrize("passes, clears", [(15, True), (14, False)])
+def test_first_try_bar_boundary(passes, clears):
+    # Testing.md: 15 of 25 first-try passes = 60% clears; 14 of 25 misses.
+    seeds = [
+        bar_seed(
+            f"S{i:04d}",
+            "w",
+            ["PASS"] if i < passes else ["REGENERATE", "PASS"],
+            "PASS",
+            [True] * (1 if i < passes else 2),
+            [],
+        )
+        for i in range(25)
+    ]
+    name, _, cleared = report.writer_bars(seeds, "w").results()[0]
+    assert name.startswith("First-try pass") and cleared is clears

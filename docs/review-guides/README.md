@@ -19,6 +19,7 @@ that felt off.
 | --- | --- | --- | --- | --- |
 | [RG-01](RG-01-corpus-card.md) | P1.7 | The v0c corpus card against LawPhil and the data | All three members (each signs off) | 45 min |
 | [RG-02](RG-02-passage-labels.md) | P1.4 | Facts/issues/ruling labels on 20 decisions, by eye | Data lead, or anyone | 1.5–2 h |
+| [RG-03](RG-03-blind-rating.md) | P2.4a | Rate the M0-scale questions blind: naturalness and equivalence | All three members, each in their own tab | 1 h |
 
 ## Format of a guide
 

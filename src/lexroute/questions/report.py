@@ -186,15 +186,16 @@ def writer_bars(seeds: list[Seed], writer: str) -> WriterBars:
     )
 
 
-def decision(bars: list[WriterBars], n_seeds: int) -> str:
-    """The MS2 rule's decision, in words."""
+def decision(bars: list[WriterBars]) -> str:
+    """The MS2 rule's decision, in words. Only accepted (PASS) seeds go to raters, so the rule
+    waits for every accepted seed's settled ratings."""
     a, b = bars
-    complete = all(x.clears is not None for x in bars) and all(x.n_rated == x.n_seeds for x in bars)
-    if not complete:
-        missing = sum(x.n_seeds - x.n_rated for x in bars)
+    accepted = sum(x.n_accepted for x in bars)
+    missing = sum(x.n_accepted - x.n_rated for x in bars)
+    if missing or not accepted or any(x.clears is None for x in bars):
         return (
-            f"Not decided yet: {missing} of {n_seeds} seeds still need settled ratings, or a "
-            "check has not run. Rerun this report when they are in."
+            f"Not decided yet: {missing} of {accepted} accepted seeds still need settled "
+            "ratings, or a check has not run. Rerun this report when they are in."
         )
     if a.clears and b.clears:
         return "Both writers clear all five bars: they write the full-scale seeds half each."
@@ -254,7 +255,7 @@ def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
         "",
         "## Decision the rule gives",
         "",
-        decision(bars, len(seeds)),
+        decision(bars),
         "",
         "People confirm it in the run report; the code only applies the rule.",
         "",

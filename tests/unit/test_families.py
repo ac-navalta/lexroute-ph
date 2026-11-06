@@ -95,3 +95,12 @@ def test_thinking_reads_on_and_off(tmp_path):
         tmp_path, "z:\n  hf_id: fake/z\n  family: Zeta\n  roles: [judging]\n  thinking: 'off'\n"
     )
     assert load_models(p)["z"].thinking is False
+
+
+def test_sharing_a_family_inside_one_role_is_allowed():
+    models = load_models(MODELS)
+    assert models["sea-lion-v4.5-27b"].family == models["qwen-3.6-27b"].family == "Alibaba"
+    assert set(check_job("answering", ["sea-lion-v4.5-27b", "qwen-3.6-27b"], models)) == {
+        "sea-lion-v4.5-27b",
+        "qwen-3.6-27b",
+    }

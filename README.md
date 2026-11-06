@@ -30,7 +30,8 @@ LexRoute-PH is a query router for retrieval-augmented generation (RAG) over Phil
 Top-level folders only; every file is explained in [`docs/Repo-tour.md`](docs/Repo-tour.md). The exact layout, schemas, configs and commands are in [`docs/Build-specs.md`](docs/Build-specs.md), the contract the code follows.
 
 ```
-configs/        settings: base.yaml plus one file per condition
+configs/        settings: base.yaml, one file per condition, models.yaml (every model and its family)
+prompts/        the prompt files (Stage A and B, the checks, …), shipped inside the package
 src/lexroute/   the program, one command: lexroute
 tests/          automatic checks, saved LawPhil pages, a fake mini-library
 notebooks/      thin Colab notebooks
@@ -49,7 +50,7 @@ uv sync                 # install Python and the pinned dependencies from uv.loc
 uv run pytest           # every test should pass (one GPU test is skipped)
 ```
 
-The dense index (bge-m3, P1.6) needs a GPU and the optional `dense` extra (sentence-transformers, faiss-cpu). It is built on Colab with `notebooks/colab_index.ipynb`; laptops and CI don't install it. API keys, once needed, go in a `.env` file copied from `.env.example`; never commit it.
+The dense index (bge-m3, P1.6) needs a GPU and the optional `dense` extra (sentence-transformers, faiss-cpu). It is built on Colab with `notebooks/colab_index.ipynb`; laptops and CI don't install it. The question sheet needs the optional `sheets` extra (`uv sync --extra sheets`, RS-07). API keys (the two question writers) and the sheet's key file go in a `.env` file copied from `.env.example`; never commit it.
 
 ## Everyday commands
 

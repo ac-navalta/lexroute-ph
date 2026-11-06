@@ -7,6 +7,7 @@ sources it replies INSUFFICIENT.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -130,8 +131,16 @@ class StubBackend(LLMBackend):
             return reply
         if key == "check" and (reply := stub_check(prompt)):
             return reply
-        if key == "qgen_b_fil" and (m := _BAND.search(prompt)):
-            return json.dumps({"question": FIL_BY_BAND[m.group(1)]}, ensure_ascii=False)
+        if key in ("qgen_b_en", "qgen_b_fil"):
+            m = _BAND.search(prompt)
+            base = FIL_BY_BAND[m.group(1)] if key == "qgen_b_fil" and m else None
+            base = (base or FIXED_JSON[key]["question"]).removesuffix(" FAKE-0")
+            # A number from the writer, the call count and the prompt, so no two questions
+            # are the same text (the near-duplicate check would flag them all).
+            k = self._seen.get(key, 0)
+            self._seen[key] = k + 1
+            n = int(hashlib.sha256(f"{self.model}:{k}:{prompt}".encode()).hexdigest(), 16)
+            return json.dumps({"question": f"{base} FAKE-{n % 10**6}"}, ensure_ascii=False)
         return json.dumps(FIXED_JSON[key], ensure_ascii=False)
 
     def _generate(self, prompt_name: str, prompt: str) -> LLMResponse:

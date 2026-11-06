@@ -232,7 +232,7 @@ def test_command_writes_both_files_once(tmp_path, repo_configs, capsys):
     write_plan_corpus(Path("data"), "vt")
     assert cli.main(ARGS) == 0
     out = capsys.readouterr().out
-    assert "out-of-scope topics: index/bm25_vt not found" in out
+    assert "out-of-scope topics: index/bm25_vt not found" in out.replace("\\", "/")
     seeds = io.read_jsonl("data/questions_v0.jsonl", Seed)
     assert len(seeds) == 55
     csv_sha = io.sha256_file("data/generation_plan_v0.csv")

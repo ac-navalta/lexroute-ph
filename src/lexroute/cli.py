@@ -1083,8 +1083,10 @@ def _questions_report(ns: argparse.Namespace) -> int:
         print(f"{b.writer}:")
         for name, value, cleared in b.results():
             mark = {True: "clears", False: "MISSES", None: "not measured"}[cleared]
+            # ASCII on screen: a redirected Windows console can't print the card's >= sign.
+            name = name.replace("≥", ">=").replace("≤", "<=")
             print(f"  {name}: {value} ({mark})")
-    print(qr.decision(bars, len(seeds)))
+    print(qr.decision(bars))
     out.parent.mkdir(parents=True, exist_ok=True)
     write_text(out, qr.writer_report(seeds, ns.version, writers))
     print(f"wrote {out}")
