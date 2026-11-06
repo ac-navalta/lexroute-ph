@@ -253,9 +253,11 @@ def test_stage_a_needs_a_plan(tmp_path, repo_configs, capsys):
     assert "run `lexroute questions plan` first" in capsys.readouterr().err
 
 
-def test_api_backend_without_confirmed_ids_stops_before_calls(planned, capsys):
+def test_api_backend_without_a_key_stops_before_calls(planned, capsys, monkeypatch):
+    monkeypatch.delenv("ZAI_API_KEY", raising=False)
+    monkeypatch.delenv("MINIMAX_API_KEY", raising=False)
     assert cli.main(["questions", "stage-a", "--version", "v0"]) == 1
-    assert "RS-05" in capsys.readouterr().err
+    assert "ZAI_API_KEY is not set; put the key in .env" in capsys.readouterr().err
     assert not Path("data/qgen_calls_v0.jsonl").exists()
 
 

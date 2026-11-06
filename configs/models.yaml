@@ -38,26 +38,39 @@ qwen-3.6-27b:
   licence: apache-2.0
   family_read: "2026-11-06"
 
+# Writers: read on 2026-11-06 from the providers' own pages (user approved):
+#   Z.ai     https://docs.z.ai/guides/llm/glm-5.2, /guides/capabilities/thinking,
+#            /api-reference/llm/chat-completion
+#   MiniMax  https://platform.minimax.io/docs/guides/text-generation, /guides/models-intro,
+#            /api-reference/text-openai-api, /guides/pricing
+# Neither offers a dated model version, so `revision` stays null; the call log keeps the date.
 glm-5.2:
   api: zai
   family: Z.ai
   roles: [writing]
-  api_model: null           # TO CONFIRM from Z.ai's API documentation (RS-05 step 1)
-  base_url: null            # TO CONFIRM: the OpenAI-compatible chat endpoint
+  api_model: glm-5.2
+  base_url: https://api.z.ai/api/paas/v4
   key_env: ZAI_API_KEY
   thinking: true            # on for every writer call (decided 2026-11-06)
-  max_output_tokens: 8192   # visible reply plus thinking
+  # Z.ai's switch; "enabled" is its default and lets GLM-5.2 decide per request how much to
+  # think. reasoning_effort is left at the provider's default (max).
+  request_extra: {thinking: {type: enabled}}
+  max_output_tokens: 16384  # covers the thinking too, so a long think doesn't cut the reply
   family_read: "2026-11-06"
 
 minimax-m3:
   api: minimax
   family: MiniMax
   roles: [writing]
-  api_model: null           # TO CONFIRM from MiniMax's API documentation (RS-05 step 1)
-  base_url: null            # TO CONFIRM: the OpenAI-compatible chat endpoint
+  api_model: MiniMax-M3     # the newer MiniMax-M3.1-Flash is a different model; not used
+  base_url: https://api.minimax.io/v1
   key_env: MINIMAX_API_KEY
   thinking: true
-  max_output_tokens: 8192
+  # MiniMax's switch: "adaptive" (thinking on, the model decides how much; its default when
+  # omitted). reasoning_split puts the thinking in reasoning_content, not inside the reply.
+  # MiniMax-M3 ignores temperature (always 1.0).
+  request_extra: {thinking: {type: adaptive}, reasoning_split: true}
+  max_output_tokens: 16384  # MiniMax counts thinking inside max_tokens
   family_read: "2026-11-06"
 
 muse-glimmer-30b:

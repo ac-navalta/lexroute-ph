@@ -7,7 +7,7 @@
 | **Who** | Cedric. The calls cost money, so only one person runs them |
 | **Time** | About 1–1.5 hours: 55 Stage A calls and 110 Stage B calls, each a few seconds to a minute (the writers think first) |
 | **Cost** | About ₱190–370 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
-| **Written for** | `main` with Session 4 merged, **and** the merge from step 1 |
+| **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06) |
 | **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows filled in; API keys from Z.ai and MiniMax |
 
 ## What this run does
@@ -23,22 +23,20 @@ That way the questions can't copy the law's wording. A test in the code proves n
 
 Open PowerShell in your folder (`cd "C:\Users\My PC\Thesis\lexroute-ph"`), then `git checkout main`, `git pull`, `uv sync`.
 
-### 1. Fill in the writers' model IDs (once, before anything else)
+### 1. Check the writers' model IDs (once, before anything else)
 
-`configs/models.yaml` leaves each writer's `api_model` and `base_url` empty (`null`). They must come from the provider's own documentation page, not from memory. Until they're filled, Stage A stops before any call with `has no api_model or base_url yet … (run sheet RS-05, step 1)`.
+The model IDs and endpoints in `configs/models.yaml` were copied from the providers' own pages on 2026-11-06 (the URLs are at the top of the writers' block):
 
-1. Open Z.ai's API documentation and find:
-   - the model ID for GLM 5.2;
-   - the base URL of its OpenAI-compatible chat API (the part before `/chat/completions`);
-   - how to turn thinking on, if the page shows a request field for it.
-2. Do the same on MiniMax's API documentation for MiniMax M3.
-3. Send the values to Claude in a session, or edit `configs/models.yaml` yourself on a branch:
-   - `api_model: <the ID>`;
-   - `base_url: <the URL>`;
-   - only if the page shows a thinking switch, `request_extra:` with that field.
+| Writer | `api_model` | `base_url` | Thinking switch (`request_extra`) |
+| --- | --- | --- | --- |
+| `glm-5.2` | `glm-5.2` | `https://api.z.ai/api/paas/v4` | `thinking: {type: enabled}` |
+| `minimax-m3` | `MiniMax-M3` | `https://api.minimax.io/v1` | `thinking: {type: adaptive}`, `reasoning_split: true` |
 
-   Write the page's URL and today's date in the commit message, then open a PR and merge it.
-4. `git pull` on `main`. Note the commit: `git rev-parse --short HEAD`.
+Before the first call, open the four documentation URLs listed in `configs/models.yaml` and check that the IDs and URLs still read the same. Providers rename models. If one differs, stop and report it: the file changes on a branch and through a PR, never on your laptop only.
+
+Also confirm the ETHICS.md *Hosted model providers* rows are complete. MiniMax's terms must be read by a person in a browser, because they couldn't be read automatically.
+
+Note the commit you are on: `git rev-parse --short HEAD`.
 
 ### 2. Put the keys in `.env`
 
@@ -88,7 +86,7 @@ calls and tokens this run:
   glm-5.2: 2 calls; tokens in 1,612, out 410, thinking 2,034
 ```
 
-Both seeds can belong to the same writer, as here.
+Both seeds can belong to the same writer, as here. If `thinking` shows 0, the provider didn't report its thinking tokens separately. Neither provider's documentation lists that field, so expect 0. The thinking is then already inside `out`, which is still the billed output: use `out + thinking` either way.
 
 **Work out the cost of those calls:**
 

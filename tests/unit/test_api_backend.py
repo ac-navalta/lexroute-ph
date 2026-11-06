@@ -151,14 +151,46 @@ def test_backend_needs_an_entry():
         ApiBackend()
 
 
-def test_committed_writers_are_refused_until_confirmed():
+def test_committed_writers_are_confirmed_and_think():
     from pathlib import Path
 
     from lexroute.llm.families import load_models
 
     models = load_models(Path(__file__).resolve().parents[2] / "configs" / "models.yaml")
-    with pytest.raises(LLMError, match="RS-05"):
-        make_api_backend(models["glm-5.2"], {"ZAI_API_KEY": "x"})
+    t = FakeTransport([(200, ok_body("{}"))] * 2)
+    env = {"ZAI_API_KEY": "x", "MINIMAX_API_KEY": "y"}
+    for key, url, extra in (
+        (
+            "glm-5.2",
+            "https://api.z.ai/api/paas/v4/chat/completions",
+            {"thinking": {"type": "enabled"}},
+        ),
+        (
+            "minimax-m3",
+            "https://api.minimax.io/v1/chat/completions",
+            {"thinking": {"type": "adaptive"}, "reasoning_split": True},
+        ),
+    ):
+        b = make_api_backend(models[key], env, transport=t)
+        r = b.complete("check_v1", "P")
+        url_sent, _, body = t.requests[-1]
+        assert url_sent == url and body["model"] == models[key].api_model
+        assert {k: body[k] for k in extra} == extra and body["max_tokens"] == 16384
+        assert r.provider == url.split("/")[2]
+
+
+def test_thinking_not_reported_stays_in_tokens_out():
+    raw = json.dumps(
+        {
+            "choices": [{"message": {"content": "{}", "reasoning_content": "hmm"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 900},
+        }
+    ).encode()
+    b, _ = backend([(200, raw)])
+    r = b.complete("check_v1", "P")
+    # Neither provider documents reasoning_tokens in usage: the whole completion (thinking
+    # included) is then logged as tokens_out, so out + thinking is still the billed output.
+    assert (r.tokens_out, r.tokens_thinking, r.text) == (900, 0, "{}")
 
 
 def test_read_dotenv(tmp_path):

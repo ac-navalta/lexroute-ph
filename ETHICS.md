@@ -32,8 +32,8 @@ The two question writers are called through their providers' official APIs, from
 
 | Provider | Model | Sent | Terms of use / API data policy | Trains on API inputs? | Keeps inputs for | Checked by, on |
 | --- | --- | --- | --- | --- | --- | --- |
-| Z.ai | GLM 5.2 (`glm-5.2`) | Civil Code article text; decision passages; generated situations, questions and answer points | **TO CHECK** (URL) | **TO CHECK** | **TO CHECK** | |
-| MiniMax | MiniMax M3 (`minimax-m3`) | The same | **TO CHECK** (URL) | **TO CHECK** | **TO CHECK** | |
+| Z.ai | GLM 5.2 (`glm-5.2`) | Civil Code article text; decision passages; generated situations, questions and answer points | [Terms of service](https://chat.z.ai/legal-agreement/terms-of-service) (updated 2026-04-14); [privacy policy and DPA](https://chat.z.ai/legal-agreement/privacy-policy) (updated 2025-09-29). Operator: Jingsheng Hengxing Technology Pte. Ltd., Singapore; data "generally processed in Singapore" | No, unless we agree: "For enterprises and developers using API Services, we will not use your User Content for developing or improving Services unless you explicitly agree to such use." | No period stated: the DPA says API data is stored only "temporarily … for the purposes of providing the API Services or in compliance with applicable laws" | Claude Code, 2026-11-06 (user approved); **a person confirms** |
+| MiniMax | MiniMax M3 (`minimax-m3`) | The same | [Terms of service](https://platform.minimax.io/protocol/terms-of-service); [privacy policy](https://platform.minimax.io/protocol/privacy-policy) | **TO CHECK**: the pages load their text in a browser only, so the official wording could not be read automatically. Third-party reviews disagree, and some say the API terms allow training by default. A person reads the official text | **TO CHECK**: no period found; third-party reviews say none is published | URLs: Claude Code, 2026-11-06; **terms: a person** |
 
 - **What is sent is public, or made up.** Statutes and decisions are Philippine government works, already published by the Court and LawPhil. The situations and questions are synthetic, with fake personas. No team member's or reviewer's personal data is sent.
 - **Decision passages can name private parties.** They are sent exactly as published, never edited (decided 2026-11-06), only the passages an L3 seed needs (at most 3 per seed). Nothing else about the parties is extracted or sent.
@@ -61,4 +61,4 @@ The abstention reply (when the sources don't cover the question) carries the sam
 - [ ] The RA 9653 and Rule 70 rows are complete.
 - [ ] The rate limit is confirmed against each site's robots.txt.
 - [ ] The Filipino disclaimer is agreed.
-- [ ] The Z.ai and MiniMax rows are complete (terms read by a person before RS-05).
+- [ ] The Z.ai and MiniMax rows are complete: a person confirms the Z.ai row and reads MiniMax's terms in a browser before RS-05. If MiniMax may train on API inputs, the team decides whether that is acceptable for public law text, published decision passages and synthetic questions (no personal data of ours).
