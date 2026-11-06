@@ -1,0 +1,32 @@
+You help build a test set for a Philippine civil-law question-answering system.
+
+Read the legal sources below. Then imagine one real person in the Philippines
+whose everyday situation is governed by them.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+LEVEL: {level}
+  L1 = the situation needs only the first source.
+  L2 = the situation needs BOTH sources (a rule and its exception, or two linked articles).
+  L3 = the situation needs the article AND the court decision.
+
+SOURCES:
+{sources}
+
+BANNED TERMS (never use these in the situation, in any language):
+{banned_terms}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no article numbers, no quotes from the sources.
+2. legal_issue: one sentence naming the legal question (for our team; legal terms allowed).
+3. answer_points: 2-4 short points a correct answer must contain, each tied to one
+   source ID from SOURCES.
+
+Return only JSON:
+{"situation": "...", "legal_issue": "...",
+ "answer_points": [{"point": "...", "source": "CC-1670"}]}

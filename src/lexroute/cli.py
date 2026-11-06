@@ -27,6 +27,15 @@ class Arg:
 VERSION = Arg(("--version",), {"required": True, "help": "data version to write, e.g. v0"})
 VERSION_OPT = Arg(("--version",), {"default": "v1", "help": "data version (default v1)"})
 SPLIT = Arg(("--split",), {"required": True, "choices": SPLITS})
+BACKEND = Arg(
+    ("--backend",),
+    {
+        "choices": ("api", "stub"),
+        "default": "api",
+        "help": "api: the writers' hosted APIs (default); stub: a rehearsal with no network",
+    },
+)
+LIMIT = Arg(("--limit",), {"type": int, "help": "do at most N seeds; a rerun resumes"})
 CONFIG = Arg(
     ("--config",),
     {"default": "configs/base.yaml", "help": "config to read (default configs/base.yaml)"},
@@ -142,12 +151,31 @@ COMMANDS: tuple[Command, ...] = (
         "plan the generation sample",
         (
             VERSION,
-            Arg(("--n",), {"type": int, "required": True, "help": "number of seeds"}),
+            Arg(("--corpus",), {"required": True, "help": "corpus version to draw from, e.g. v0c"}),
+            Arg(("--n",), {"type": int, "required": True, "help": "number of in-scope seeds"}),
             Arg(("--books",), {"required": True, "help": "comma-separated Code books"}),
+            Arg(
+                ("--writers",),
+                {"required": True, "help": "the two writers' keys in configs/models.yaml"},
+            ),
+            CONFIG,
         ),
+        handler="questions_plan",
     ),
-    Command(("questions", "stage-a"), "P2.2", "Stage A: provision to situation", (VERSION,)),
-    Command(("questions", "stage-b"), "P2.3", "Stage B: situation to questions", (VERSION,)),
+    Command(
+        ("questions", "stage-a"),
+        "P2.2",
+        "Stage A: provision to situation",
+        (VERSION, BACKEND, LIMIT),
+        handler="questions_stage_a",
+    ),
+    Command(
+        ("questions", "stage-b"),
+        "P2.3",
+        "Stage B: situation to questions",
+        (VERSION, BACKEND, LIMIT),
+        handler="questions_stage_b",
+    ),
     Command(
         ("questions", "check"),
         "P2.4",
@@ -762,6 +790,154 @@ def _card_corpus(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _questions_plan(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.config import ConfigError, load_config
+    from lexroute.index import INDEX
+    from lexroute.index.bm25 import Bm25Index
+    from lexroute.llm.families import FamilyError, check_job
+    from lexroute.questions import plan as qp
+    from lexroute.questions import plan_path, seeds_path
+    from lexroute.schemas import CitationGraph, DecisionMeta, DecisionPassage, StatuteUnit
+
+    for v in (ns.version, ns.corpus):
+        if err := _version_error(v):
+            return _fail(err)
+    books = tuple(b.strip() for b in ns.books.split(",") if b.strip())
+    writers = tuple(w.strip() for w in ns.writers.split(",") if w.strip())
+    try:
+        check_job("writing", list(writers))
+        cfg = load_config(ns.config).config
+    except (FamilyError, ConfigError) as e:
+        return _fail(str(e))
+    files = {
+        "statutes": DATA / f"statutes_{ns.corpus}.jsonl",
+        "metas": DATA / f"decisions_meta_{ns.corpus}.jsonl",
+        "passages": DATA / f"decisions_{ns.corpus}.jsonl",
+        "graph": DATA / f"graph_{ns.corpus}.json",
+    }
+    missing = [str(p) for p in files.values() if not p.exists()]
+    if missing:
+        return _fail(f"not found: {', '.join(missing)}")
+    outs = (qp_out := plan_path(ns.version), seeds_path(ns.version))
+    exists = [str(p) for p in outs if p.exists()]
+    if exists and not ns.dry_run:
+        return _fail(f"{', '.join(exists)} already exists; versions are never overwritten")
+    try:
+        plan = qp.make_plan(
+            io.read_jsonl(files["statutes"], StatuteUnit),
+            io.read_jsonl(files["metas"], DecisionMeta),
+            io.read_jsonl(files["passages"], DecisionPassage),
+            io.read_json(files["graph"], CitationGraph),
+            corpus_version=ns.corpus,
+            books=books,
+            writers=writers,
+            n=ns.n,
+            seed=cfg.seed,
+        )
+    except qp.PlanError as e:
+        return _fail(str(e))
+    print(
+        f"corpus {ns.corpus}; books {', '.join(books)}; writers {', '.join(writers)}; "
+        f"seed {cfg.seed}"
+    )
+    for line in qp.summary(plan):
+        print(line)
+    bm25_dir = INDEX / f"bm25_{ns.corpus}"
+    if bm25_dir.exists():
+        print("out-of-scope topics, top 5 BM25 hits (a reviewer confirms none governs them):")
+        idx = Bm25Index.load(bm25_dir)
+        for line in qp.oos_hits(plan.seeds, idx, cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b):
+            print(line)
+    else:
+        print(f"out-of-scope topics: {bm25_dir} not found, so no BM25 hits printed")
+    if ns.dry_run:
+        for p in outs:
+            print(f"would write {p}" + (" (error: it already exists)" if p.exists() else ""))
+        return 1 if exists else 0
+    try:
+        io.guard_new(qp_out).write_bytes(qp.plan_csv(plan.seeds).encode("utf-8"))
+        io.write_jsonl(seeds_path(ns.version), plan.seeds)
+    except OSError as e:
+        for p in outs:
+            p.unlink(missing_ok=True)
+        return _fail(f"writing the plan failed: {e}; nothing kept")
+    for p in outs:
+        print(f"wrote {p} (sha256 {io.sha256_file(p)})")
+    return 0
+
+
+def _questions_stage(ns: argparse.Namespace, stage: str) -> int:
+    from lexroute.llm.families import FamilyError
+    from lexroute.questions import calls_path, load_seeds, save_seeds, seeds_path, stage_a, stage_b
+    from lexroute.questions.writers import CallLog, StopRun, drive, make_backends
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.limit is not None and ns.limit < 1:
+        return _fail("--limit must be at least 1")
+    try:
+        seeds = load_seeds(ns.version)
+        if stage == "a":
+            articles, passages, banned = stage_a.load_sources(seeds)
+    except (FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    needs = stage_a.needs_stage_a if stage == "a" else stage_b.needs_stage_b
+    todo = [s for s in seeds if needs(s)]
+    writers = sorted({s.spec.writer for s in seeds})
+    name = "Stage A" if stage == "a" else "Stage B"
+    per_writer = {w: sum(s.spec.writer == w for s in todo) for w in writers}
+    shown = ", ".join(f"{w} {n}" for w, n in per_writer.items())
+    batch = len(todo) if ns.limit is None else min(ns.limit, len(todo))
+    print(
+        f"{name}: {len(todo)} of {len(seeds)} seeds to do ({shown}); this run: {batch}; "
+        f"backend {ns.backend}"
+    )
+    if ns.dry_run:
+        print(f"would update {seeds_path(ns.version)} and append to {calls_path(ns.version)}")
+        return 0
+    if not todo:
+        print("nothing to do")
+        return 0
+    try:
+        backends = make_backends(writers, ns.backend)
+    except (FamilyError, StopRun) as e:
+        return _fail(str(e))
+    log = CallLog(calls_path(ns.version))
+    if stage == "a":
+
+        def work(seed):
+            return stage_a.run_seed(
+                seed, backends[seed.spec.writer], log, banned, articles, passages
+            )
+    else:
+
+        def work(seed):
+            return stage_b.run_seed(seed, backends[seed.spec.writer], log)
+
+    res = drive(ns.version, seeds, todo, work, ns.limit, save_seeds)
+    print(
+        f"{name}: {res.done} done, {len(res.failed)} failed, {res.left} left; "
+        f"saved {seeds_path(ns.version)}"
+    )
+    for sid, why in res.failed:
+        print(f"  {sid}: no usable reply after 3 tries ({why})")
+    print("calls and tokens this run:")
+    for line in log.usage_lines():
+        print(line)
+    if res.stopped:
+        return _fail(f"stopped: {res.stopped}; finished seeds are saved, rerun to resume")
+    return 1 if res.failed else 0
+
+
+def _questions_stage_a(ns: argparse.Namespace) -> int:
+    return _questions_stage(ns, "a")
+
+
+def _questions_stage_b(ns: argparse.Namespace) -> int:
+    return _questions_stage(ns, "b")
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -772,6 +948,9 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "index_build": _index_build,
     "index_sanity": _index_sanity,
     "card_corpus": _card_corpus,
+    "questions_plan": _questions_plan,
+    "questions_stage_a": _questions_stage_a,
+    "questions_stage_b": _questions_stage_b,
 }
 
 

@@ -106,3 +106,136 @@ class FakeEncoder:
 def fake_encoder():
     """The FakeEncoder class (subclass it to break it on purpose)."""
     return FakeEncoder
+
+
+# A FAKE corpus big enough for the M0 seed grid (Session 4) --------------------------------
+
+_FAKE_SYLLABLES = "ka lo mi nu pe ri sa to vu ze ba di fo gu he".split()
+
+
+def _fake_words(rng, n):
+    return " ".join(
+        "".join(rng.choice(_FAKE_SYLLABLES) for _ in range(rng.randint(2, 3))) for _ in range(n)
+    )
+
+
+def build_plan_corpus():
+    """(statutes, metas, passages, graph): FAKE articles CC-9101... in Books IV (40 articles),
+    III (25) and II (25), each with a Title; cross-references to the next article; 30 FAKE
+    decisions GR-000101... citing them, with ruling and facts passages. Generated, not law."""
+    import datetime as dt
+    import random
+
+    from lexroute.ingest.citations import build_graph
+    from lexroute.schemas import DecisionMeta, DecisionPassage, StatuteUnit
+
+    rng = random.Random(7)
+    prov = dict(
+        source_url="https://example.invalid/fake",
+        retrieved_at="2026-01-01T00:00:00Z",
+        source_sha256="0" * 64,
+    )
+    layout = [
+        ("IV", ["VI", "VIII", "XI", "I"], 40),
+        ("III", ["III", "IV", "V"], 25),
+        ("II", ["II", "III", "VII"], 25),
+        ("I", ["I"], 5),
+    ]
+    statutes, by_book = [], {}
+    num = 9100
+    for book, titles, n in layout:
+        for k in range(n):
+            num += 1
+            cid = f"CC-{num}"
+            short = k == n - 1
+            text = _fake_words(rng, 6 if short else rng.randint(24, 40)) + ". (FAKE TEXT, NOT LAW.)"
+            refs = [f"CC-{num + 1}"] if k % 2 == 0 and k < n - 2 else []
+            statutes.append(
+                StatuteUnit(
+                    unit_id=cid,
+                    cite_id=cid,
+                    law="CC",
+                    article=str(num),
+                    book=book,
+                    title=titles[k % len(titles)],
+                    text=text,
+                    cross_refs=refs,
+                    validity="repealed" if k == 3 else "unverified",
+                    **prov,
+                )
+            )
+            by_book.setdefault(book, []).append(cid)
+    metas, passages = [], []
+    plan = [("IV", 18), ("III", 6), ("II", 6)]
+    gr = 100
+    for book, n in plan:
+        for k in range(n):
+            gr += 1
+            gid = f"GR-{gr:06d}"
+            pool = [c for i, c in enumerate(by_book[book]) if i not in (3, len(by_book[book]) - 1)]
+            cites = sorted(rng.sample(pool, 2))
+            seg = "fallback" if k % 5 == 0 else "cues"
+            metas.append(
+                DecisionMeta(
+                    cite_id=gid,
+                    all_gr_numbers=[gid],
+                    date=dt.date(2025, 1, 1 + k % 28),
+                    division="first",
+                    ponente="FAKE, J.",
+                    caption=f"FAKE v. FAKE {gr}",
+                    criminal_caption=False,
+                    civil_relevance=2,
+                    cites=cites,
+                    segmentation=seg,
+                    **prov,
+                )
+            )
+            passages.append(
+                DecisionPassage(
+                    unit_id=f"{gid}:facts:1",
+                    cite_id=gid,
+                    segment="facts",
+                    part=1,
+                    text=_fake_words(rng, 30) + " (FAKE.)",
+                    cites=[],
+                )
+            )
+            passages.append(
+                DecisionPassage(
+                    unit_id=f"{gid}:ruling:1",
+                    cite_id=gid,
+                    segment="other" if seg == "fallback" else "ruling",
+                    part=1,
+                    text=_fake_words(rng, 40) + " (FAKE.)",
+                    cites=cites,
+                )
+            )
+    return statutes, metas, passages, build_graph(statutes, metas)
+
+
+def write_plan_corpus(data_dir: Path, version: str):
+    from lexroute import io
+
+    statutes, metas, passages, graph = build_plan_corpus()
+    io.write_jsonl(data_dir / f"statutes_{version}.jsonl", statutes)
+    io.write_jsonl(data_dir / f"decisions_meta_{version}.jsonl", metas)
+    io.write_jsonl(data_dir / f"decisions_{version}.jsonl", passages)
+    io.write_json(data_dir / f"graph_{version}.json", graph)
+    return statutes, metas, passages, graph
+
+
+@pytest.fixture
+def plan_corpus():
+    return build_plan_corpus()
+
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def repo_configs(tmp_path):
+    """Copy the repo's configs/ into the test's working directory (commands read them there)."""
+    import shutil
+
+    shutil.copytree(REPO / "configs", tmp_path / "configs")
+    return tmp_path / "configs"

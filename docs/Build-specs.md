@@ -448,7 +448,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 
 ## Prompt templates
 
-Each prompt is a versioned text file in `prompts/`. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them at M0 scale.
+Each prompt is a versioned text file in `prompts/`, copied into the installed package (so Colab has them too); a test checks each file against its block here. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them at M0 scale.
 
 ### Stage A: `qgen_a_v1.txt` (P2.2)
 
@@ -488,6 +488,30 @@ Return only JSON:
 ```
 
 For out-of-scope seeds, `qgen_oos_v1.txt` keeps the same shape but replaces SOURCES with `TOPIC: {topic}` (at M0 scale, the topics in *Every tunable number*) and asks for no answer points. The code sets one fixed answer point: the answer must say the question falls outside the civil-law sources and point to the right kind of help.
+
+```
+You help build a test set for a Philippine civil-law question-answering system.
+
+Imagine one real person in the Philippines with an everyday problem about the
+topic below. The problem is about a government process, not about contracts,
+property, inheritance or family matters.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+TOPIC: {topic}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no names of laws, no article numbers.
+2. legal_issue: one sentence naming what the person needs to know (for our team).
+
+Return only JSON:
+{"situation": "...", "legal_issue": "...", "answer_points": []}
+```
 
 **What SOURCES holds** (D6). Each source unit as `[cite_id]` and its text: an article's whole text (its parts joined); for an L3 seed's decision, the decision's passages whose `cites` include the primary article, at most 3, `ruling` passages first, then in document order. The plan only draws an article–decision pair that has at least one such passage. `provenance.stage_a_units` lists the passages used.
 
@@ -699,7 +723,7 @@ Decided 2026-11-06 (D4, option B′). The word lists are wordfreq 3.1.1's Filipi
 
 1. Treat every Civil Code article as one document. Compute TF-IDF over word unigrams and bigrams, with stopwords removed.
 2. For each article, take its 8 highest-scoring terms, plus any term in its heading, plus any legal role word it contains (from a fixed list: lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee, bailor, bailee, depositor, depositary, usufructuary, testator, devisee, legatee, pledgor, pledgee). A term made only of the seed's persona words (*tenant*, *landlord*) is never banned for that seed, because Stage B is given the persona.
-3. For L2 and L3 seeds, take the union across the source units.
+3. For L2 and L3 seeds, take the union across the seed's articles. A decision is not one of the TF-IDF documents, so it adds no terms.
 4. **The check:** a case-insensitive match of any banned term (or its simple plural) in the question fails it.
 
 ### The generation loop (`questions/`; P2.1–P2.4)
