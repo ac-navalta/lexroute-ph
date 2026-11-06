@@ -62,24 +62,56 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 - **Model family:** two models are in the same family if (1) the same organization trained them, (2) one is fine-tuned, distilled or merged from the other, or both from the same base, or (3) its model card or paper says a main part of its training data came from the other's outputs. Writing, answering and judging never share a family (Design, *How the models are chosen*). Record each model's family in `models.yaml` from its model card, with the date read.
 - **Keys:** API keys live in `.env` under the names in `.env.example`, never in git.
 
-## Code-switch counting (P2.4, P3.1)
+## Code-switch counting (P2.4, P3.1; agreed 2026-11-06)
 
-*Filled in at P3.1.* The algorithm is in Build specs (*Code-switch ratio*):
+The algorithm is in Build specs (*Code-switch ratio*); this section records its word lists and hand lists. Decided 2026-11-06 (D4, option B′), filled in at P2.4 rather than P3.1 because the writer bars use the band.
 
-- Tokens split on spaces and punctuation, keeping hyphenated words whole. Numbers, peso amounts, unit IDs and personal or place names are skipped.
-- Tagging order:
-  1. A Tagalog prefix on an English stem counts as **English** (*i-evict*, *magfile*).
-  2. A word in the Tagalog wordlist counts as **Tagalog** (ties go to Tagalog: *may*, *para*, *ako*).
-  3. A word in the English wordlist counts as **English**.
-  4. Anything else gets language ID, or *unknown* if confidence is low.
+- Tokens: runs of letters, keeping hyphenated words whole. Words with digits (numbers, peso amounts, unit IDs) are skipped, and so is a capitalised word that doesn't start a sentence and is in neither list (a name).
+- Tagging order, first match wins:
+  1. The homograph list below → **Tagalog**.
+  2. Filipino Zipf ≥ English Zipf + 1.0 → **Tagalog** (so *isang*, *ibig*, *ilang*, *pala* never reach the affix rule).
+  3. A Tagalog prefix on an English stem → **English** (*i-evict*, *magfile*, *nagfa-file*).
+  4. English Zipf ≥ Filipino Zipf and ≥ 2.5 → **English** (*security*, *okay*, *file*).
+  5. A hyphenated word whose parts agree → that language (*araw-araw*).
+  6. Otherwise lingua (English vs Tagalog) at confidence ≥ 0.80, else *unknown* and left out.
 - ratio = English ÷ (English + Tagalog).
 - Bands: low below 0.10, mid 0.10–0.30, high above 0.30 (proposed; confirmed at M0 scale, frozen at P6.1).
 
-Still to record at P3.1:
+**The word lists**
 
-- [ ] The Tagalog wordlist: source, version, licence
-- [ ] The English wordlist: source, version, licence
-- [ ] The prefix list and how enclitics (*ba*, *na*, *pa*, *po*) and *nang*/*ng* are handled
+- [x] **Tagalog wordlist:** wordfreq 3.1.1, the Filipino list (`fil`, the "small" list, 30,270 words), read with `zipf_frequency(word, "fil")`. Code: Apache-2.0. Data: CC BY-SA 4.0, as wordfreq's README states (it credits the sources it was built from). The data ships inside the package, and `uv.lock` pins 3.1.1, so the same word always gets the same score.
+- [x] **English wordlist:** wordfreq 3.1.1, the English list (`en`), read with `zipf_frequency(word, "en")`. Same licences.
+- [x] **Language ID for leftover words and the whole-question check:** lingua 2.1.1 (`lingua-language-detector`, Apache-2.0), limited to English and Tagalog, offline.
+
+**The hand lists**
+
+- [x] **Prefixes** (rule 3): *i, ipa, ipag, mag, nag, ma, na, pa, mang, maka, naka, pinag, mai, nai*. Each may be followed by a hyphen and by one repeated syllable of 1–3 letters with a hyphen (*nagfa-file*, *mag-a-apply*). The stem must have English Zipf ≥ 2.5 and must not be clearly Tagalog by rule 2. The spec's first list (*i, mag, nag, ma, pa, ipa, mang*) plus the common completed and abilitative forms (*na, naka, maka, nai, mai*) and *ipag, pinag*.
+- [x] **Enclitics and *nang*/*ng*:** *ba, na, pa, po, nang, ng* are on the homograph list, so they always count as Tagalog words (each counts once, like any word). Their Filipino Zipf is 2.1–4.0 above English, so rule 2 would catch them too; the list makes the rule explicit.
+- [x] **Homograph list** (rule 1), 24 words. Built on 2026-11-06 by listing every word in the Filipino list with Zipf ≥ 3.5 that is within 1.0 of its English score (4,392 words, nearly all English words used in Taglish, or names) and keeping the Tagalog words a legal question could contain:
+
+| Word | Tagalog sense | Why it needs the list |
+| --- | --- | --- |
+| may | there is, has | English *may* (Filipino 6.82, English 5.98) |
+| para | for, so that | Also Spanish/English *para*; kept for the spec's examples |
+| na, pa, ba, po | enclitics | Short English collisions (*na*, *pa*, *po*) |
+| ako, ko | I, my | Kept for the spec's examples |
+| nang, ng | linkers | *ng* collides with abbreviations |
+| at | and | English *at* |
+| man | even, also | English *man* |
+| ring | also (after a vowel) | English *ring* |
+| sang | one (short for *isang*) | English *sang* |
+| dating | former; arriving | English *dating* |
+| ate | older sister | English *ate* |
+| bale | so, basically | English *bale* |
+| halo | mixed | English *halo* |
+| san | where (short for *saan*) | Name prefix *San* (skipped when capitalised mid-sentence) |
+| un | that (short for *iyon*/*yun*) | French/English *un-* |
+| ha | tag question | English *ha* |
+| napa | was made to | English *Napa* |
+| e | particle (*e kasi*) | Single letter |
+| nay | mother (*Nay*) | English *nay* |
+
+Known misses (listed in review guide RG-03 so reviewers don't re-report them): a Tagalog word that is also English and not on the list counts as English; nativised spellings (*kontrata*, *aplay*) count as Tagalog; *okay* and *ok* count as English.
 
 ## Agreement
 

@@ -26,6 +26,20 @@ All scraping follows these rules. The scraper code enforces them, and live scrap
 - **Identify honestly.** The User-Agent names the project (`LexRoute-PH thesis research scraper`), with no impersonation of a browser and no personal contact details.
 - **Scope.** Only the pages the study needs: the statutes above and one year of decisions in M0, then the chosen date window at full scale.
 
+## Hosted model providers (P2.2–P2.4)
+
+The two question writers are called through their providers' official APIs, from a team member's laptop (Stage A and B) and from Colab (the checks), with keys from `.env` or Colab's Secrets panel, never git (CONVENTIONS, *Models*). Approved by Anthony Cedric Navalta on 2026-11-06.
+
+| Provider | Model | Sent | Terms of use / API data policy | Trains on API inputs? | Keeps inputs for | Checked by, on |
+| --- | --- | --- | --- | --- | --- | --- |
+| Z.ai | GLM 5.2 (`glm-5.2`) | Civil Code article text; decision passages; generated situations, questions and answer points | **TO CHECK** (URL) | **TO CHECK** | **TO CHECK** | |
+| MiniMax | MiniMax M3 (`minimax-m3`) | The same | **TO CHECK** (URL) | **TO CHECK** | **TO CHECK** | |
+
+- **What is sent is public, or made up.** Statutes and decisions are Philippine government works, already published by the Court and LawPhil. The situations and questions are synthetic, with fake personas. No team member's or reviewer's personal data is sent.
+- **Decision passages can name private parties.** They are sent exactly as published, never edited (decided 2026-11-06), only the passages an L3 seed needs (at most 3 per seed). Nothing else about the parties is extracted or sent.
+- **LawPhil's CC BY-NC notice.** Sending page text to a provider to write test questions is part of the study's non-commercial research use; the questions credit nothing to LawPhil because they quote nothing (the overlap and banned-term checks enforce that).
+- **Budget.** About ₱190–370 for the M0 scale (55 seeds); run sheet RS-05 computes it from the providers' price pages on the day.
+
 ## Personal data
 
 - **Questions contain no personal data.** They are synthetic, generated from fake personas, and reviewers check for real names during P2.6.
@@ -47,3 +61,4 @@ The abstention reply (when the sources don't cover the question) carries the sam
 - [ ] The RA 9653 and Rule 70 rows are complete.
 - [ ] The rate limit is confirmed against each site's robots.txt.
 - [ ] The Filipino disclaimer is agreed.
+- [ ] The Z.ai and MiniMax rows are complete (terms read by a person before RS-05).
