@@ -31,8 +31,8 @@ The fixture corpus holds about 30 articles and 10 decision passages, stored in `
 | `generate.py` | Unit + integration, stub LLM | Every log line has route, unit IDs, tokens, latency, and GPU or API model; a killed run resumes with nothing missing or duplicated | 85% |
 | `routes/` | Integration, stub LLM | R3 issues at most three sub-queries and one link hop; R2's generated text never reaches the generator | 80% |
 | `scrape/` | Smoke only | Site reachable; rate limit respected; second fetch hits the cache | None |
-| `eval/pilot.py` | Unit, hand-computed cases | Writer bars: 15 of 25 first-try passes = 60% passes, 14 of 25 fails; main pipeline: a challenger 5.0 points ahead keeps Gemma, 5.1 switches; judge: κ 0.70 overall with Filipino 0.58 fails; ties within ₱500 go to higher κ | 95% |
-| `llm/families.py` | Unit | A writer and a judge from the same family stop the job before any call; a model used outside its roles is refused; Gemma (answering) with Gemini (reference) is allowed | 95% |
+| `eval/pilot.py` | Unit, hand-computed cases | Writer bars: 15 of 25 first-try passes = 60% passes, 14 of 25 fails; answer gate: 95 of 100 Filipino answers in Filipino passes, 94 fails; judge: κ 0.70 overall with Filipino 0.58 fails, so the next candidate in the order is tried | 95% |
+| `llm/families.py` | Unit | A writer and a judge from the same family stop the job before any call; a model used outside its roles is refused; SEA-LION and Qwen (both answering, same family) are allowed | 95% |
 
 **Write first.** The 95% modules come first, before any real run. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
 

@@ -342,15 +342,15 @@ router:
   type: none                    # none | fixed | rules | learned
   fixed_route: null             # R1 | R2 | R3 when type = fixed
   features: [complexity, language]
-  model_path: null
-  tau: null                     # P5.4
+  model_path: null              # a template with {model}, e.g. routers/{model}/router_c7_v1; one router per generator
+  tau: null                     # a map from generator key to τ; P5.4
 
 generator:
   backend: vllm                 # vllm | api | stub
-  model: gemma-4-31b            # a key in configs/models.yaml; the main pipeline is set at P4.3
+  model: gemma-4-31b            # a key in configs/models.yaml; `run --model` sets each of the three generators
   revision: null                # weights hash or dated API version, pinned at P4.6
-  thinking: off                 # off | on; P4.3
-  decoding: greedy              # greedy (temperature 0) | model_card (the card's sampling, seed per question); P4.3
+  thinking: off                 # off | on; frozen off (Design, How the models are chosen)
+  decoding: greedy              # greedy (temperature 0) | model_card (the card's sampling, seed per question); checked at P3.9
   max_output_tokens: 700        # the visible answer; with thinking on, P4.3 raises the cap to cover thinking
   aux_thinking: off             # rewrite, decompose, HyDE calls; frozen
 
@@ -367,7 +367,6 @@ prompts:
 gemma-4-31b:        {hf_id: google/gemma-4-31B-it, family: Google, roles: [answering], licence: apache-2.0}
 sea-lion-v4.5-27b:  {hf_id: aisingapore/Qwen-SEA-LION-v4.5-27B-IT, family: Alibaba, roles: [answering], licence: mit}
 qwen-3.6-27b:       {hf_id: Qwen/Qwen3.6-27B, family: Alibaba, roles: [answering], licence: apache-2.0}
-gemini-3.8-flash:   {api: google, family: Google, roles: [reference]}
 glm-5.2:            {api: zai, family: Z.ai, roles: [writing]}
 minimax-m3:         {api: minimax, family: MiniMax, roles: [writing]}
 muse-glimmer-30b:   {hf_id: meta-models/Muse-Glimmer-30B, family: Meta, roles: [judging], licence: apache-2.0}
@@ -377,7 +376,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 
 - `revision` (a weights commit or a dated API version) is added when a model is pinned (P4.6 for answering and judging; before the first batch for writers).
 - Hosted models use the official API. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider.
-- **Family check:** a job refuses to start if a model is used outside its `roles`, or if two roles in the study share a family (`reference` counts as answering). The check reads the whole file, so adding a model with a clashing family fails before anything runs.
+- **Family check:** a job refuses to start if a model is used outside its `roles`, or if two roles in the study share a family. The check reads the whole file, so adding a model with a clashing family fails before anything runs.
 
 **What each condition overrides**
 
@@ -389,8 +388,8 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 | C3 always R2 | `router.type: fixed`, `fixed_route: R2` |
 | C4 always R3 | `router.type: fixed`, `fixed_route: R3` |
 | C5 rule router | `router.type: rules` |
-| C6 complexity router | `router.type: learned`, `features: [complexity]`, `model_path` set at P5.5 |
-| C7 proposed | `router.type: learned`, `features: [complexity, language]`, `model_path` set at P5.5 |
+| C6 complexity router | `router.type: learned`, `features: [complexity]`, `model_path` and `tau` (per generator) set at P5.5 |
+| C7 proposed | `router.type: learned`, `features: [complexity, language]`, `model_path` and `tau` (per generator) set at P5.5 |
 | C8 oracle | No run. Derived from C2–C4 at P7.8 |
 
 **Every tunable number in one place**
@@ -417,17 +416,16 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 | R3 sub-queries / hops / iterations | 3 / 1 / 1 (≤ 3) | frozen / frozen / default | P4.2 |
 | Decisions added per article | 2 | default | P4.2 |
 | Abstention threshold | provisional | default | P4.5 |
-| Router τ | none | tuned | P5.4 |
-| Decoding / max output | greedy unless > 2% of P4.3 answers loop; 700 answer tokens, raised to cover thinking if on | default | P4.3; frozen at P4.6 |
-| Main pipeline margin | another model replaces Gemma 4 31B only if > 5 points better; thinking on only if > 5 points better than off | frozen | P4.3 |
-| Reference trigger | Gemini 3.8 Flash > 10 points above the chosen arm reopens the closed replication | frozen | P4.3 |
-| Judge calibration set | 120 answers (40 dev questions × 3 arms); shared 30 for the students' κ | frozen | P4.4 |
-| Judge bar | students κ ≥ 0.60; setup κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10 | frozen | P4.4 |
+| Router τ | none; one value per generator | tuned | P5.4 |
+| Decoding / max output | greedy unless > 2% of P3.9 answers loop or hit the cap; 700 answer tokens | default | P3.9; frozen at P4.6 |
+| Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |
+| Judge calibration set | 120 answers (40 dev questions × 3 generators); shared 30 for the students' κ | frozen | P4.4 |
+| Judge bar and order | students κ ≥ 0.60; judge κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10; tried in order: Muse Glimmer 30B, gpt-oss-120b, the pair, DeepSeek V4 Pro | frozen | P4.4 |
 | Relevance-label check | 200 dev pairs; model κ ≥ students' κ − 0.05 and recall ≥ 0.80 | frozen | P4.4 |
-| Test rerun | a stratified 25% of test seeds, main pipeline, C0–C7 | frozen | P6.3 |
+| Test rerun | a stratified 25% of test seeds, all three generators, C0–C7 | frozen | P6.3 |
 | Cross-validation | 5 folds, grouped by primary article | frozen | P5.3 |
 | Pool depth | top 10 per condition | frozen | P7.1 |
-| Human grading sample | every answer for 10% of test seeds (stratified by level, band and writer), all conditions and pipelines | frozen | P7.5 |
+| Human grading sample | every answer for 10% of test seeds (stratified by level, band and writer), all conditions and generators | frozen | P7.5 |
 | Bootstrap resamples | 10,000 | frozen | P6.1 |
 | Significance | α = 0.05, Holm-corrected | frozen | P6.1 |
 
@@ -796,6 +794,9 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 
 ### Silver labels and router training (`router.py`; P5.2–P5.4)
 
+Everything below runs once per generator: each generator's silver labels come from its own train runs, and it gets its own C6 and C7 routers and its own τ.
+
+
 1. **Cost order:** R1, then R2, then R3, confirmed by the mean measured cost on train.
 2. **For each train question and route:**
    - *hit*: any gold statute is in `context_units`
@@ -836,9 +837,9 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 Each rule is fixed here before its pilot runs (Design, *How the models are chosen*). The code computes the numbers and prints the decision the rule gives; people confirm it in the pilot report.
 
 1. **Writers (first batch, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%).
-2. **Decoding (P4.3).** Share of answers that hit the token cap or repeat a 20-token span three times. Temperature 0 is kept if the share is ≤ 2%.
-3. **Main pipeline and thinking mode (P4.3).** Gates per arm: Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. Score = the judge's correct rate on in-scope questions (EN and FIL together). Each model's best arm is compared with Gemma 4 31B's best arm; another model becomes main only if it is more than 5 points higher. Then, for the main model, thinking is on only if the on arm is more than 5 points above the off arm. The reference model is compared with the chosen arm: more than 10 points higher prints a warning that reopens the closed-replication question.
-4. **Judge (P4.4).** Cohen's κ on correct/incorrect between the two students on their shared answers; κ between each of the seven setups and the settled human grade, overall, on English and on Filipino. A setup passes at κ ≥ 0.70 overall, ≥ 0.60 on Filipino, and Filipino κ ≥ English κ − 0.10, provided the students reached κ ≥ 0.60. Among passing setups, the cheapest wins (API pesos + G4 hours × the Colab rate); costs within ₱500 are tied, then higher overall κ.
+2. **Decoding (P3.9).** Share of smoke-run answers that hit the token cap or repeat a 20-token span three times, per generator. Temperature 0 is kept if every generator's share is ≤ 2%.
+3. **Answer gates (P4.3).** Per generator, on the dev answer round: share of Filipino questions answered in Filipino (≥ 95%); share of answers citing an ID not in their context (≤ 2%); share cut off or looping (≤ 2%). A failed gate is reported with its examples; it never swaps a generator out. Also: C1's English − Filipino correctness gap across the three generators, with its CI, for the H3 decision.
+4. **Judge (P4.4).** Cohen's κ on correct/incorrect between the two students on their shared answers; κ between each candidate and the settled human grade, overall, on English and on Filipino. A candidate passes at κ ≥ 0.70 overall, ≥ 0.60 on Filipino, and Filipino κ ≥ English κ − 0.10, provided the students reached κ ≥ 0.60. Candidates are tried in a fixed order, and the first that passes is the judge: Muse Glimmer 30B; gpt-oss-120b; the pair (correct only if both say so); DeepSeek V4 Pro.
 5. **Relevance labels (P4.4).** κ between the students; κ between the model and the settled label; the model's recall of human-relevant passages. The model labels test pools if its κ ≥ the students' κ − 0.05 and its recall ≥ 0.80.
 
 Every κ is reported with a bootstrap 95% CI (resampling questions), so the margin of error is visible.
@@ -851,7 +852,8 @@ Every κ is reported with a bootstrap 95% CI (resampling questions), so the marg
 ### Statistics (`eval/stats.py`; P8)
 
 - **McNemar's test:** exact (binomial) when there are fewer than 25 discordant pairs.
-- **Bootstrap:** 10,000 resamples, drawing **seeds** (not questions), so both language versions move together.
+- **Bootstrap:** 10,000 resamples, drawing **seeds** (not questions), so both language versions, and all three generators' answers, move together.
+- **Across generators (primary test):** for each hypothesis, the paired difference in correctness is averaged over the three generators within each resample; the 95% CI and p-value come from that bootstrap. Each generator's own McNemar or Wilcoxon result is reported beside it as a consistency check.
 - **Gap (H3):** in each resample, compute (EN − FIL) under C1 minus (EN − FIL) under C7.
 - **Mixed model (H5):** logistic, with a random intercept per seed (statsmodels, or lme4 in R).
 
@@ -901,12 +903,12 @@ Versions below show `v0`, the corpus built before 2026-11-06; the study's data i
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P3.9, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split dev [--model <key>] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row. `--model` swaps the answering model (the other pipelines); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun) |
+| P3.9, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split dev [--model <key>] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun) |
 | P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `relevance` / `abstain --split dev` | Sections of `pilot_report.md`, each ending with the decision its rule gives |
 | P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
-| P5.2 | `lexroute router labels --runs <run_ids>` | `silver_labels_v1.csv` |
-| P5.3 | `lexroute router train --features complexity` (C6), then `--features complexity,language` (C7) | `router_c6_v1`, `router_c7_v1`, the CV table |
-| P5.4 | `lexroute router tune-tau --split dev` | τ, written into `c6.yaml` and `c7.yaml` |
+| P5.2 | `lexroute router labels --runs <run_ids>` (one generator's three train runs) | `silver_labels_<model>_v1.csv` |
+| P5.3 | `lexroute router train --model <key> --features complexity` (C6), then `--features complexity,language` (C7) | `router_c6_<model>_v1`, `router_c7_<model>_v1`, the CV table |
+| P5.4 | `lexroute router tune-tau --model <key> --split dev` | τ per generator, written into `c6.yaml` and `c7.yaml` |
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
 

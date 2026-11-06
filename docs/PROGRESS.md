@@ -402,12 +402,13 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 
 ## Model selection and the full-scale recalibration (2026-11-06)
 
-**Decisions (user, 2026-11-06).** All the recommendations from the planning session were accepted (Design, *How the models are chosen*):
+**Decisions (user, 2026-11-06, final form).** Design, *How the models are chosen*:
 
-- Answering: Gemma 4 31B (default main), SEA-LION v4.5 27B and Qwen 3.6 27B, all on the G4. Reference: Gemini 3.8 Flash on dev only.
+- Generators: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4, tested as a **co-equal set** ("we tested the architecture with three generators"), thinking off, one router per generator. Each hypothesis is tested once across all three; each generator's estimate is a consistency check.
+- **No selection pilots.** Every model is chosen from the literature and benchmark data under the role-family rule, with each choice labelled by its basis (literature, benchmark, model card, our data, engineering judgment), then checked against human judgment before use. This replaced, the same day, an earlier plan with a six-arm generator pilot and a Gemini reference (the user's reasons: the contribution is the architecture; pilots this small mostly measure noise).
 - Writers: GLM 5.2 and MiniMax M3, half each, cross-checking; qualified on the first batch. Muse Glimmer is not a writer.
-- Judges: Muse Glimmer 30B, gpt-oss-120b (local), DeepSeek V4 Pro (hosted, used only if needed); P4.4 picks the setup.
-- Setup O1 with the hosted judge only if needed; no closed replication unless the P4.3 trigger fires; no thinking-off test arm; humans grade every answer for 10% of test seeds; no real questions (a limitation).
+- Judge: Muse Glimmer 30B on the G4, used if it clears κ ≥ 0.70 (≥ 0.60 on Filipino) against the law students' grades; fallbacks in order gpt-oss-120b, the pair, DeepSeek V4 Pro (hosted).
+- No closed-model generator (a limitation); humans grade every answer for 10% of test seeds; no real questions (a limitation).
 - **Full scale from the start.** No separate M0 question or run steps. The v0 corpus stays as built. M0's checks moved into the first P2 batch (P2.4a, gate G2a), the P3.9 smoke run and the P4.3–P4.4 round. Because no measuring run comes before the split, test size is fixed at 200 seeds, and decoding and H3's status are decided on dev at P4.3.
 
 **Live checks (2026-11-06, approved by the user).**
@@ -416,6 +417,8 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - Muse Glimmer 30B (`meta-models/Muse-Glimmer-30B`): Apache 2.0 plus Meta's usage policy; distilled from Meta's Muse Spark; lists LLM-as-a-judge as an intended use. Reasoning is set by level (low to xhigh) and can't be switched off. About 60 GB in BF16, so it fits the G4. Whether the download is gated was not visible.
 - Gemma 4 31B-it and Qwen3.6-27B: Apache 2.0. Both recommend sampling at temperature 1.0 in thinking mode; neither states a thinking-token budget. Qwen3.6 thinks by default (`enable_thinking: False` switches it off; vLLM ≥ 0.19, `--reasoning-parser qwen3`). Gemma switches with `enable_thinking` or a `<|think|>` system token.
 - Prices (official pages): DeepSeek V4 Pro $1.32 / $3.96 per 1M tokens at peak, half off-peak; MiniMax M3 $0.30 / $1.20 ("permanent 50% off"); GLM 5.2 $1.40 / $4.40. The hosted-judge reserve is about ₱4,700–8,100 off-peak.
+
+**Citations checked live (2026-11-06, user approved):** Zheng et al. (2023), Li et al. (2025, ICLR 2026), Chen et al. (2023), Susanto et al. (2025, SEA-HELM), Verga et al. (2024), Thomas et al. (2023), Upadhyay et al. (2024), Rahmani et al. (2024), Angelopoulos et al. (2023), Landis & Koch (1977), Connor (1987). Evidence lists each with what is still unconfirmed (two end pages; Thomas et al.'s venue; whether Chen et al. has a journal version).
 
 **Still open:** Colab's compute units per hour for the G4 (read in Colab's Resources panel); the decision date window for v1; reviewer commitments (about 12 lawyer hours on test items; two law students from P4); ETHICS.md TO CHECK cells for the v1 sources.
 

@@ -2,7 +2,9 @@
 
 **Status: decided 2026-11-06.** The method and the decision rules are now in `docs/Design.md`
 (*How the models are chosen*), `docs/Evidence.md` and the runbooks. These files are the evidence
-behind them; `method_numbers.py` reproduces every number in that Design section.
+behind them. The final form (same day) has no selection pilots: the three generators are a
+co-equal set. `method_numbers.py` still reproduces the power and cost numbers; its P4.3
+"arms" and Gemini lines belong to the earlier plan.
 
 Model cards and prices checked live on 2026-11-06: SEA-LION v4.5 (base Qwen3.6-27B, distilled from
 Qwen3.5-397B, MIT); Muse Glimmer 30B (`meta-models/Muse-Glimmer-30B`, Apache 2.0, distilled from

@@ -52,8 +52,7 @@ These terms are used with one meaning throughout every tab. They are listed roug
 | **Judge** | A language model, or a panel of two or three, that scores answers, checked against human grades before it is trusted. |
 | **Role-family rule** | The models that write the questions, answer them and judge them come from separate model families; no family plays two roles (defined in *How the models are chosen*). |
 | **Pilot** | A small experiment on the dev split that picks a component (embedder, generator, judge) by a rule written before it runs. |
-| **Pipeline** | The whole system run with one answering model. The test runs three. |
-| **Main pipeline** | The pipeline whose train runs make the silver labels and whose results are the headline H1–H5 tests. |
+| **Generator** | The answering model. The architecture is tested with three: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B. Every condition runs with each. |
 | **First batch** | The first 50 seeds of P2. They qualify the question writers and test the checks and band cut-offs before the rest are generated. |
 | **Freeze** | Lock a choice so later steps cannot change it, recorded with a git tag. |
 | **Gate** | The checklist that closes a phase. The next phase starts only after it passes. |
@@ -150,7 +149,7 @@ Every question passes the same five stages in order. Only the route choice chang
 
 - **What:** a classifier (logistic regression or random forest) that picks R1, R2 or R3.
 - **How:**
-  - It learns from silver labels: the cheapest route that answered each training question correctly.
+  - It learns from silver labels: the cheapest route that answered each training question correctly. Each generator gets its own router, trained on its own train runs.
   - If no route succeeded, it falls back to the question's complexity level, as Jeong et al. (2024) fall back on dataset type.
   - Below a confidence threshold τ, it escalates to the more thorough route.
   - Until silver labels exist, a hand-written rule router stands in. It stays on afterwards as baseline C5.
@@ -197,7 +196,7 @@ Every question passes the same five stages in order. Only the route choice chang
 
 ### 5. Generator
 
-- **What:** an open model on the Colab G4. Three are run: Gemma 4 31B, SEA-LION v4.5 27B and its base, Qwen 3.6 27B. The P4.3 pilot picks the main pipeline and the thinking mode by a pre-set rule, then everything is frozen (see *How the models are chosen*).
+- **What:** three open models on the Colab G4, a designed set: Gemma 4 31B, SEA-LION v4.5 27B and its base, Qwen 3.6 27B (see *How the models are chosen*). All run with thinking off and are frozen at P4.6.
 - **How:**
   - **Prompt contract:**
     - answer only from the given units
@@ -205,7 +204,7 @@ Every question passes the same five stages in order. Only the route choice chang
     - say so when the corpus has no answer
     - reply in the question's language, quoting the English provision where wording matters
     - end with a not-legal-advice line
-  - **Decoding:** one setting for every pipeline, chosen at P4.3: temperature 0 unless it loops, otherwise the model card's sampling with a fixed seed per question; one token cap covering thinking and answer; a pinned model version; a checkpoint after every question. Rewrite, decompose and HyDE calls always run with thinking off, so route costs reflect retrieval, not reasoning.
+  - **Decoding:** one setting for every generator, checked in the P3.9 smoke run: temperature 0 unless it loops, otherwise the model card's sampling with a fixed seed per question; one token cap covering thinking and answer; a pinned model version; a checkpoint after every question. Rewrite, decompose and HyDE calls always run with thinking off, so route costs reflect retrieval, not reasoning.
 - **Why:** cited answers can be checked for support (Gao et al., 2023). Models often reply in the wrong language without an explicit instruction (Chirkova et al., 2024; Liu et al., 2025). Filipino ability varies widely by model, so the choice is tested rather than assumed (Miranda et al., 2025).
 - **Produces:** the answer, its citations, and a log line recording the route, unit IDs, tokens, latency, and the GPU or API model.
 
@@ -221,12 +220,11 @@ The four specific objectives become five hypotheses, tested on nine conditions w
 - **H4, language features matter:** C7 beats C6 (the complexity-only router) on Filipino questions.
 - **H5, code-switching (exploratory):** for heavily code-switched Filipino questions, C7 picks R1 more often than for near-pure Tagalog ones, with no drop in correctness.
 
-**H3 is tested only if the test can see it.** At 200 test seeds, H3 can detect a change in the gap of about 9–12 points. If C1's own gap on dev (measured in the P4.3 round) is smaller than that, H3 is pre-registered as an estimate with its CI, with no pass/fail.
+**H3 is tested only if the test can see it.** At 200 test seeds, H3 can detect a change in the gap of about 9–12 points. If C1's own gap on dev (measured in the P4.3 dev answer round) is smaller than that, H3 is pre-registered as an estimate with its CI, with no pass/fail.
 
-**Secondary analyses** (pre-registered at P6.1; reported, not counted as H1–H5 tests)
+**Three generators, one test per hypothesis.** Every condition runs with all three generators, and each generator has its own trained router. Each hypothesis is tested once, on the answers of all three together: a paired comparison bootstrapped over seeds, so all of a seed's answers move together, with Holm correction across hypotheses. Each generator's own estimate is reported beside it with its CI, as a consistency check, not a separate test. The headline claim is then about the architecture: "across three generators, language-aware routing…".
 
-- **Replication:** H1–H4 on the two other pipelines, which reuse the main pipeline's frozen router. Does the router still help when only the answering model changes?
-- **Regional tuning (exploratory):** the English − Filipino gap under SEA-LION v4.5 vs its base, Qwen 3.6 27B, in the same conditions, as an estimate with its CI.
+**Secondary analysis** (pre-registered at P6.1; exploratory): **regional tuning.** The English − Filipino gap under SEA-LION v4.5 vs its base, Qwen 3.6 27B, in the same conditions, as an estimate with its CI. Does a Filipino-tuned model shrink the gap on its own, and does routing still help it?
 
 **Objective → test matrix**
 
@@ -266,17 +264,17 @@ The four specific objectives become five hypotheses, tested on nine conditions w
 
 **Who scores the answers**
 
-- **The judge** is one model or a panel, drawn from Muse Glimmer 30B and gpt-oss-120b (on the G4) and DeepSeek V4 Pro (hosted). P4.4 picks the cheapest setup that clears a pre-set agreement bar against human grades (Hada et al., 2024; on panels, Verga et al., 2024).
-- **Humans** grade every answer for a stratified 10% of test seeds: all conditions, both languages, all three pipelines, shuffled and blind to condition. A paired sample lets the correction work on the differences the hypotheses test, and graders read each question and rubric once.
-- **Bias correction:** prediction-powered inference uses that human sample to correct the judge's scores (Saad-Falcon et al., 2024).
+- **The judge** is Muse Glimmer 30B on the G4, used only after it clears a pre-set agreement bar against human grades (Hada et al., 2024). The fallbacks, in a fixed order, are gpt-oss-120b, the two as a pair, and DeepSeek V4 Pro (hosted) (on pairs and panels: Verga et al., 2024).
+- **Humans** grade every answer for a stratified 10% of test seeds: all conditions, both languages, all three generators, shuffled and blind to condition. A paired sample lets the correction work on the differences the hypotheses test, and graders read each question and rubric once.
+- **Bias correction:** prediction-powered inference uses that human sample to correct the judge's scores (Angelopoulos et al., 2023; Saad-Falcon et al., 2024).
 - **Role-family rule:** the judges, the answering models and the question writers come from separate families, since judges favor their own outputs (Panickssery et al., 2024).
-- **Relevance labels for pooling:** a judge model labels the test pools only if it matches the law students on a 200-pair dev check (P4.4); the students then label a 20% sample (Thomas et al., 2024; Upadhyay et al., 2024).
+- **Relevance labels for pooling:** a judge model labels the test pools only if it matches the law students on a 200-pair dev check (P4.4); the students then label a 20% sample (Thomas et al., 2023; Upadhyay et al., 2024).
 
 **Statistics**
 
-- **Paired comparisons:** every condition answers the same questions. Use McNemar's test for correct/incorrect outcomes, Wilcoxon signed-rank for scores, paired bootstrap 95% CIs, and Holm correction across comparisons (Dror et al., 2018; Koehn, 2004; Holm, 1979).
+- **Paired comparisons:** every condition answers the same questions with the same three generators. The primary test for each hypothesis pools the three generators: the paired difference in correctness, averaged over generators, with a 95% CI and p-value from a paired bootstrap that resamples seeds. McNemar's test (correct/incorrect) and Wilcoxon signed-rank (scores) give each generator's own result as a consistency check. Holm correction runs across the hypotheses' comparisons (Dror et al., 2018; Koehn, 2004; Holm, 1979).
 - **Language gap (H3):** a difference-in-differences of the English − Filipino gap, bootstrapped over seeds.
-- **Code-switching (H5):** a mixed-effects logistic model, correct \~ condition × language + condition × code-switch band + (1 | seed) (Barr et al., 2013).
+- **Code-switching (H5):** a mixed-effects logistic model, correct \~ condition × language + condition × code-switch band + generator + (1 | seed) (Barr et al., 2013).
 - **Thresholds are pre-registered before the test run** (P6.1): the cost margin, the minimum correctness gain, the judge-agreement bar, and the code-switch band cut-offs.
 
 **Robustness checks** (these replace a human-written replication set). Rerun the H1 and H3 comparisons on two subsets of the test split: the half with the lowest word overlap with its source, and the questions reviewers rated most natural. If the conclusions hold on both, lexical echo and odd phrasing did not produce them (P8.5).
@@ -348,53 +346,79 @@ Before annotating, both students and the lawyer label the same 10 items and sett
 - **Keep pairs together:** both language versions of a seed stay in one split.
 - **Stratify** by complexity level and code-switch band.
 - **Report overlap:** the share of test gold articles that also appear in train gold.
-- **Test size:** 200 seeds, fixed on 2026-11-06 because no measuring run comes before the split. At 15–25% discordant pairs, H1 can detect a gain of about 7–9 correctness points.
+- **Test size:** 200 seeds, fixed on 2026-11-06 because no measuring run comes before the split. At 15–25% discordant pairs, H1 can detect a gain of about 7–9 correctness points with one generator; tested across three, the detectable gain is smaller, by an amount that depends on how closely the generators' outcomes move together.
 - **The first batch** (50 seeds) is split with the rest; it is the writers' qualifying round, not a separate set.
 
 **Limitation.** Results describe performance on synthetic questions. Two robustness checks back the conclusions (see *Statistics* above), and testing on real user questions is future work.
 
 ## How the models are chosen
 
-Four roles need language models: **answering** (the pipelines under test), **writing** (the question writers and their checks), **judging** (grading answers and labelling relevance), and a **reference** model that is measured but never chosen. Each choice is made in two stages, and every rule below was written down on 2026-11-06, before any pilot ran. The commit that added this section is the proof.
+Three roles need language models: **answering** (the generators the architecture is tested with), **writing** (the question writers and their checks), and **judging** (grading answers and labelling relevance). The models are chosen from the literature and from benchmark data under one rule, the role-family rule, and then each is **checked against human judgment before its output is used**. There are no selection pilots (decided 2026-11-06). The contribution is the routing architecture, and every condition runs with every generator, so which generator is used does not change how fairly the conditions are compared.
 
-1. **Stage 1, the leaderboard narrows.** The SEA-HELM Filipino leaderboard (snapshot dated 2026-09-18, 113 models, read in all 24 filter views; working notes in `docs/notes/model-selection/`) gives a shortlist and a **default** for each role. FilBench (Miranda et al., 2025) and Batayan (Montalan et al., 2025) give the axes: open vs closed, general vs regional, size.
-2. **Stage 2, our pilots decide.** A pilot on our own data keeps the default unless a challenger beats it by more than a margin fixed in advance, or a candidate fails a pass bar. Pilots use the first batch and the dev split only, never test.
+Each choice below names its basis: **L** = literature, **B** = benchmark data (the SEA-HELM Filipino leaderboard, snapshot dated 2026-09-18, read in all 24 filter views; working notes in `docs/notes/model-selection/`), **C** = model card or official page (read 2026-11-06), **D** = our own data (a check before use), **J** = engineering judgment.
 
-**Why defaults and margins instead of "the highest score wins".** Our pilots are small, so their numbers are noisy (95% margins):
+**The answering models: a designed set of three**
 
-| Pilot | Size | Margin of error | It can tell apart… |
-| --- | --- | --- | --- |
-| Writer check (first batch) | about 25 seeds per writer | ±17 points on a pass rate | a bad writer from a good one |
-| Generator pilot (P4.3) | 114 in-scope dev questions, paired | ±7–9 points on a difference | models about 10 points apart |
-| Judge pilot (P4.4) | 120 human-graded answers | ±0.13 on κ | κ 0.75 from 0.50, not from 0.68 |
+| Model | Why it is in the set | Basis |
+| --- | --- | --- |
+| Gemma 4 31B | The strongest open model on the Filipino leaderboard that fits the Colab G4: statistically tied with the leader in all 16 views where it appears, and on the price frontier | B |
+| SEA-LION v4.5 27B | A model tuned for Southeast Asian languages, Filipino among them. General vs regional is one of the axes FilBench and Batayan use to compare models for Filipino | L (Miranda et al., 2025; Montalan et al., 2025), B, C |
+| Qwen 3.6 27B | SEA-LION v4.5's own base model. The pair isolates what regional tuning adds | C |
 
-Inside the margin, the pilot cannot tell the candidates apart, so noise would be choosing. The default from Stage 1 holds instead.
+- **Thinking off for all three** (J, B): answers cost 2–3× less G4 time, repeat more reliably, and each condition's cost then reflects its retrieval route rather than how long the model reasons (H2 is about cost). Gemma loses 1.3 points on the leaderboard without thinking, inside the confidence interval. With thinking off, SEA-LION leads its base by 5.9 points (73.28 vs 67.43, intervals well apart), so the regional comparison has something to measure.
+- **One router per generator** (J): each generator's silver labels come from its own train runs, so the claim is "the architecture, trained for the model it serves". A router trained on one model and reused would make that model special again.
+- **Hypotheses are tested across all three** (see *What we test and how*).
 
-**The models and their roles**
+**Role-family rule.** The families used for writing, answering and judging never overlap. Judges rate outputs from their own model or family more favourably (Panickssery et al., 2024; "self-enhancement bias" in Zheng et al., 2023). When the model that generated the data and the judge are related, by being the same model, by inheritance (one is derived from the other) or by belonging to the same family, the judge is biased toward that data (Li et al., 2025, "preference leakage"). So two models are in the **same family** if (1) the same organization trained them, (2) one is fine-tuned, distilled or merged from the other, or both from the same base, or (3) its model card or paper says a main part of its training data came from the other's outputs. Only documented training can be checked, which is a stated limitation. Sharing inside one role is allowed (SEA-LION with Qwen). Writing includes the LLM checks; answering includes the rewrite, decompose and HyDE calls; judging includes correctness, faithfulness, relevance, citation support and relevance labels. Code refuses a job whose roles share a family (Build specs, `configs/models.yaml`).
 
-| Role | Models | Families | Where they run |
-| --- | --- | --- | --- |
-| Answering | Gemma 4 31B (default main), SEA-LION v4.5 27B, Qwen 3.6 27B | Google; Alibaba (SEA-LION v4.5 is fine-tuned from Qwen 3.6 27B and distilled from Qwen 3.5 397B) | Colab G4 |
-| Reference (P4.3 only, never chosen) | Gemini 3.8 Flash | Google | Hosted |
-| Writing | GLM 5.2, MiniMax M3 | Z.ai; MiniMax | Hosted, open weights |
-| Judging | Muse Glimmer 30B, gpt-oss-120b, DeepSeek V4 Pro | Meta; OpenAI; DeepSeek | G4, G4, hosted |
+| Role | Models | Families |
+| --- | --- | --- |
+| Answering | Gemma 4 31B; SEA-LION v4.5 27B; Qwen 3.6 27B | Google; Alibaba (SEA-LION v4.5 is fine-tuned from Qwen 3.6 27B and distilled from Qwen 3.5 397B, per its card) |
+| Writing | GLM 5.2; MiniMax M3 | Z.ai; MiniMax |
+| Judging | Muse Glimmer 30B; gpt-oss-120b; DeepSeek V4 Pro (hosted fallback) | Meta; OpenAI; DeepSeek |
 
-**Model family, exactly.** Two models are in the same family if (1) the same organization trained them, (2) one is fine-tuned, distilled or merged from the other, or both from the same base, or (3) its model card or paper says a main part of its training data came from the other family's outputs. Only documented training can be checked; that is a stated limitation. **Role-family rule:** the families used for writing, answering and judging never overlap. Sharing inside one role is allowed (Gemma with Gemini; SEA-LION with Qwen). Writing includes the LLM checks; answering includes the rewrite, decompose and HyDE calls; judging includes correctness, faithfulness, relevance, citation support and relevance labels. Code refuses a job whose roles share a family (Build specs, `configs/models.yaml`). Model cards read 2026-11-06: SEA-LION v4.5 names only Qwen models as base and teacher; Muse Glimmer is distilled from Meta's Muse Spark and lists LLM-as-a-judge as an intended use (Apache 2.0).
+**The writers: GLM 5.2 and MiniMax M3, half the seeds each**
 
-**Decision rules**
+| Choice | Why | Basis |
+| --- | --- | --- |
+| Families left after the answering families are removed, and Meta, OpenAI and DeepSeek are kept for judging | The role-family rule | L |
+| GLM 5.2 | The highest Cultural sub-score of any model available to the role (77.0), and statistically tied with the top open model | B |
+| MiniMax M3 | The next-highest Cultural score (74.6), and cheap. Its weak point is instruction following (81.4, the lowest of the candidates), which the first-batch bars test | B, C |
+| The Cultural score as a guide to natural Filipino questions | Our inference: nobody has shown it predicts question naturalness. Human raters check every first-batch question and every test question, so a writer whose questions read wrong fails, whatever its score | J, checked by D |
+| Two writers, not one | Synthetic test collections can be biased toward LLM-based systems (Rahmani et al., 2024). Two writers keep one model's style out of the whole set, and the results are checked on each writer's half (P8.5) | L, D |
+| Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
+| Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
 
-| ID | Decision | Candidates | Pilot and data | Rule | When |
-| --- | --- | --- | --- | --- | --- |
-| MS2 | Which writers write | GLM 5.2, MiniMax M3 | The first batch of 50 seeds, half each; checks run by the other writer; two blind raters per seed | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes everything, and the other's batch seeds are rewritten. Neither: revise the prompts once and rerun on 20 new seeds | P2, first batch |
-| MS4 | Decoding | Temperature 0; the model card's sampling with a fixed seed | The P4.3 answers | Temperature 0 if ≤ 2% of answers loop or hit the token cap; otherwise the model card's settings with a fixed seed per question. The token cap covers thinking and answer, set from the measured thinking lengths | P4.3 |
-| MS5 | Main pipeline and thinking mode | The three answering models, each with thinking on and off (six arms); Gemini 3.8 Flash as reference | Every dev question under R1, scored by the P4.4 judge. Gates: Filipino answered in Filipino ≥ 95%; answers citing an ID not in the context ≤ 2%; cut off or looping ≤ 2% | Main is Gemma 4 31B unless another model's best arm beats Gemma's best arm by more than 5 points of in-scope correctness. Thinking is off for all pipelines unless on beats off by more than 5 points for the main model. If Gemini beats the chosen arm by more than 10 points, a closed-model replication is reconsidered; otherwise the gap is reported as a limitation | P4.3 |
-| MS6 | Judge setup | Seven setups: each judge alone, each pair (correct only if both say so), all three (majority) | 120 of the P4.3 answers (40 questions × 3 arms), graded blind by the law students, both on a shared 30 | The students must agree at κ ≥ 0.60, or the grading guide is fixed first. A setup passes at κ ≥ 0.70 overall, ≥ 0.60 on Filipino answers, and Filipino κ no more than 0.10 below English κ. Pick the cheapest passing setup; costs within ₱500 count as tied, then higher κ. None passes: revise the judge prompt once; still none, the team decides and reports it | P4.4 |
-| MS7 | Model relevance labels | The local judge models | 200 dev (question, decision passage) pairs from the P4.2 pools, labelled by both students | The model labels the test pools if its κ with the settled human label is at least the students' κ minus 0.05 and it finds ≥ 80% of the passages humans called relevant. Students then label a 20% sample. Otherwise P7.2 stays fully human | P4.4 |
-| MS12 | H3: test or estimate | — | C1's English − Filipino gap on dev, from the P4.3 round | If the gap is smaller than the change the 200-seed test can detect (about 9–12 points), H3 is pre-registered as an estimate with its CI | Before P6.1 |
+The writers must clear five bars on the first batch of 50 seeds (MS2, below) before the other 450 are made.
 
-**Settled without a pilot (2026-11-06):** setup O1, meaning hosted writers, local answering models and local judges, with the hosted judge used only if MS6 needs it; no closed-model replication unless MS5's trigger fires; no thinking-off arm on test (the six-arm dev table is the evidence); the test runs all three answering pipelines; humans grade every answer for 10% of test seeds; no real user questions (a limitation); test size 200 seeds.
+**The judge: Muse Glimmer 30B, checked against human grades**
 
-**What it costs.** API at ₱58 per US$ (rates read 2026-11-06): writers about ₱700–1,400 for the whole set; pilots about ₱740–1,330. The hosted judge, if needed, about ₱4,700–8,100 run off-peak (₱9,500–16,200 at DeepSeek's peak rate). The G4 needs about 5 hours for the pilots; its peso rate is read from Colab. Human time for the pilots: the team about 4 hours (first-batch ratings), the law students about 19 hours (judge calibration and relevance check).
+| Choice | Why | Basis |
+| --- | --- | --- |
+| Local first | Judging is the largest model workload in the study. On the G4 it costs only G4 time; hosted it would cost about ₱4,700–16,200. Open, pinned weights keep the grades reproducible (Chen et al., 2023) | J, L |
+| Muse Glimmer 30B as the judge | The strongest model of an available family that fits the G4. Its card lists "LLM-as-a-judge" among its intended uses, under Apache 2.0 | B, C |
+| gpt-oss-120b as the first fallback | The next model that fits the G4, from another family. It is the weakest of the candidates (71.4), and it is used only if Muse fails the bar | B, J |
+| DeepSeek V4 Pro (hosted) as the last fallback | The strongest model left, with the highest Knowledge sub-score (87.0); knowing the law matters most when deciding whether an answer is legally right. It is used only if both local options fail | B, J |
+| A pair of judges as an intermediate fallback | Panels of smaller judges from different families can outperform a single large judge, with less intra-model bias, at lower cost (Verga et al., 2024) | L |
+| Checked against humans, then corrected | LLM judges lean high in lower-resource languages (Hada et al., 2024), so the judge must agree with the law students' grades, with a separate bar on Filipino answers; prediction-powered inference then corrects its scores with the human sample (Angelopoulos et al., 2023; Saad-Falcon et al., 2024) | L, D |
+| The bar: κ ≥ 0.70 | Inside the band Landis and Koch (1977) call "substantial" agreement (0.61–0.80), and fixed before any grading | L, J |
+
+**What the leaderboard can and cannot tell us.** SEA-HELM measures how well a model handles Filipino. It does not measure how well a model grades legal answers or writes natural questions, and FilBench shows that rankings shift between tasks (Miranda et al., 2025). So the leaderboard only decides which models are tried; the checks below decide whether their output is used.
+
+**Checks before use** (rules fixed 2026-11-06, before any data)
+
+| ID | Check | Data | Rule | When |
+| --- | --- | --- | --- | --- |
+| MS2 | Writers | The first batch of 50 seeds, half per writer; LLM checks run by the other writer; two blind raters per seed | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes the rest and rewrites the other's batch seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a |
+| MS4 | Decoding | The P3.9 smoke run | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | P3.9 |
+| MS5 | Answer gates | The dev answer round, each generator | Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. A generator that fails a gate is not swapped out: the cause is found and fixed, the team decides, and it is reported | P4.3 |
+| MS6 | Judge | 120 dev answers (40 questions × 3 generators), graded blind by the law students, both on a shared 30 | The students must agree at κ ≥ 0.60, or the grading guide is fixed first. Muse Glimmer is the judge if its κ with the settled grade is ≥ 0.70 overall and ≥ 0.60 on Filipino, with Filipino no more than 0.10 below English. Otherwise try, in order: gpt-oss-120b; the pair (correct only if both say so); DeepSeek V4 Pro. If none passes, revise the judge prompt once; then the team decides and the thesis reports it | P4.4 |
+| MS7 | Model relevance labels | 200 dev (question, decision passage) pairs from the P4.2 pools, labelled by both students | The judge model labels the test pools if its κ with the settled label is at least the students' κ minus 0.05 and it finds ≥ 80% of the passages the students called relevant; the students then label a 20% sample. Otherwise P7.2 stays fully human. LLM relevance labels have matched human labellers elsewhere (Thomas et al., 2023; Upadhyay et al., 2024), but only a check on our data shows whether they do here | P4.4 |
+| MS12 | H3: test or estimate | C1's English − Filipino gap on dev, across the three generators | If the gap is smaller than the change the 200-seed test can detect (about 9–12 points), H3 is pre-registered as an estimate with its CI | P4.3, before P6.1 |
+
+**Settled without a check (2026-11-06):** hosted writers and local judges, with the hosted judge used only as the last fallback; no closed-model generator (the gap to closed frontier models is a stated limitation, backed by the leaderboard: the three closed models above Gemma are statistically tied with it at 15–100× the price); humans grade every answer for 10% of test seeds; no real user questions (a limitation); test size 200 seeds.
+
+**What it costs.** API at ₱58 per US$ (rates read 2026-11-06): writers about ₱700–1,400 for all seeds; the hosted judge, only if needed, about ₱4,700–8,100 run off-peak. G4: about 3–5 hours for the dev answer round and judge checks, plus about 4–8 hours because each generator has its own train runs. Human time for the checks: the team about 4 hours (first-batch ratings), the law students about 19 hours (judge calibration and relevance check).
 
 ## Software development model: Spiral
 
@@ -530,9 +554,9 @@ The design is locked except for a few small items, and none of them blocks the w
 | Questions | Fully synthetic: two-stage guided generation, six automatic checks and human review; no hand-written questions |
 | Code-switch bands | Fixed at 0.10 and 0.30; confirmed on the first batch, then frozen |
 | Split | By primary source article, with an overlap report |
-| Answering models | Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4; P4.3 picks the main pipeline and the thinking mode by a pre-set rule (changed 2026-11-06) |
+| Generators | Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4, tested as a co-equal set, thinking off, one router each; chosen from the literature and benchmark data, no selection pilot (changed 2026-11-06) |
 | Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the first batch qualifies them (2026-11-06) |
-| Judge | The cheapest of seven setups (Muse Glimmer 30B, gpt-oss-120b, DeepSeek V4 Pro, alone or as a panel) that clears the agreement bar at P4.4 (changed 2026-11-06) |
+| Judge | Muse Glimmer 30B on the G4, checked against human grades at P4.4; fallbacks in order: gpt-oss-120b, the pair, DeepSeek V4 Pro (changed 2026-11-06) |
 | Reviewers | A practicing lawyer adjudicates; UC College of Law students annotate, if they agree |
 | Delivery | Full scale from the start. The v0 corpus is done; M0's question and run checks moved into the first batch, the P3.9 smoke run and the P4 round (changed 2026-11-06) |
 | Test size | 200 seeds (changed 2026-11-06) |
@@ -541,7 +565,7 @@ The design is locked except for a few small items, and none of them blocks the w
 **Still to decide**
 
 - [ ] The decision date window for the full corpus (the prototype uses one year).
-- [x] The answering, writer and judge models (2026-11-06; see *How the models are chosen*).
+- [x] The generators, writers and judge (2026-11-06; see *How the models are chosen*).
 - [ ] Reviewer commitments: the lawyer's time, and two student annotators.
 - [ ] Pre-registered thresholds: the cost margin and the minimum correctness gain. The judge-agreement bar is set (κ ≥ 0.70 overall, ≥ 0.60 on Filipino).
 
