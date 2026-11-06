@@ -38,6 +38,7 @@ class ModelEntry(BaseModel):
     key_env: str | None = None
     thinking: bool = False
     max_output_tokens: int = Field(default=8192, ge=1)
+    request_extra: dict | None = None  # extra request fields from the provider's docs
     licence: str | None = None
     revision: str | None = None
     family_read: str | None = None
