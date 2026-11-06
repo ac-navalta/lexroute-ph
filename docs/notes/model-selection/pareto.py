@@ -1,0 +1,176 @@
+# Quality (SEA-HELM TL, 2026-09-18) vs price. Cost per 1,000 answers at the central token profile:
+# 2,500 input tokens; 400 visible + 1,000 thinking output tokens.
+# Non-reasoning variants: 400 output tokens.
+P = {  # name: (TL, lo, hi, family, open/closed, $in, $out, price source, fits G4?)
+    "GPT 6 Astra": (79.97, 78.72, 81.19, "OpenAI", "closed", 10, 50, "OpenAI official", False),
+    "Gemini 3.1 Pro Preview": (
+        79.24,
+        77.98,
+        80.48,
+        "Google",
+        "closed",
+        2,
+        12,
+        "Google (summary, verify)",
+        False,
+    ),
+    "Gemini 3.8 Flash": (
+        79.09,
+        77.82,
+        80.30,
+        "Google",
+        "closed",
+        1.50,
+        7.50,
+        "Google official, 2027 price (0.75/3.75 until 2026-12-31)",
+        False,
+    ),
+    "GPT 5.6 Sol": (78.84, 77.55, 80.06, "OpenAI", "closed", 4, 20, "OpenAI official", False),
+    "Gemma 4 31B": (
+        78.44,
+        77.14,
+        79.71,
+        "Google",
+        "open",
+        0.15,
+        0.40,
+        "OpenRouter hosts; or local G4",
+        True,
+    ),
+    "GPT 5.5": (78.35, 77.06, 79.56, "OpenAI", "closed", 5, 30, "OpenAI official", False),
+    "Gemini 3.6 Flash": (
+        78.29,
+        77.01,
+        79.45,
+        "Google",
+        "closed",
+        1.50,
+        7.50,
+        "Google official, 2027 price",
+        False,
+    ),
+    "Opus 4.8": (77.67, 76.26, 78.97, "Anthropic", "closed", 5, 25, "Anthropic official", False),
+    "GPT 5.6 Terra": (77.53, 76.22, 78.74, "OpenAI", "closed", 2, 12, "OpenAI official", False),
+    "GPT 5.4": (77.51, 76.17, 78.76, "OpenAI", "closed", 2.5, 15, "OpenAI official", False),
+    "Qwen 3.5 397B": (
+        77.26,
+        75.96,
+        78.47,
+        "Alibaba",
+        "open",
+        0.39,
+        2.34,
+        "OpenRouter (Alibaba Cloud host)",
+        False,
+    ),
+    "Gemma 4 31B [non-R]": (
+        77.12,
+        75.64,
+        78.65,
+        "Google",
+        "open",
+        0.15,
+        0.40,
+        "OpenRouter hosts; or local G4",
+        True,
+    ),
+    "Sonnet 5": (77.01, 75.64, 78.27, "Anthropic", "closed", 2, 10, "Anthropic official", False),
+    "Gemini 3.1 Flash Lite": (
+        76.71,
+        75.33,
+        78.03,
+        "Google",
+        "closed",
+        0.25,
+        1.50,
+        "Google official",
+        False,
+    ),
+    "DeepSeek V4 Pro": (
+        76.44,
+        75.23,
+        77.61,
+        "DeepSeek",
+        "open",
+        1.42,
+        2.83,
+        "OpenRouter (Alibaba Cloud host)",
+        False,
+    ),
+    "Gemma 4 26B": (76.01, 74.68, 77.33, "Google", "open", None, None, "local G4", True),
+    "GPT 5.6 Luna": (75.97, 74.55, 77.31, "OpenAI", "closed", 0.20, 1.20, "OpenAI official", False),
+    "GLM 5.2": (75.93, 74.63, 77.14, "Z.ai", "open", 1.40, 4.40, "Z.ai official", False),
+    "Qwen 3.5 122B": (75.37, 74.06, 76.70, "Alibaba", "open", 0.26, 2.08, "OpenRouter", False),
+    "Inkling": (
+        75.32,
+        74.16,
+        76.44,
+        "Thinking Machines",
+        "open",
+        1.00,
+        4.05,
+        "OpenRouter (Together)",
+        False,
+    ),
+    "Qwen 3.6 27B": (
+        75.23,
+        73.98,
+        76.51,
+        "Alibaba",
+        "open",
+        0.45,
+        2.70,
+        "OpenRouter (Alibaba host)",
+        True,
+    ),
+    "SEA-LION v4.5 (Qwen) 27B": (
+        75.16,
+        73.80,
+        76.52,
+        "AISG (Qwen base)",
+        "open",
+        None,
+        None,
+        "local G4 only (no host found)",
+        True,
+    ),
+    "Muse Glimmer 30B": (
+        74.28,
+        72.96,
+        75.58,
+        "Meta",
+        "open",
+        None,
+        None,
+        "local G4 only (no host found)",
+        True,
+    ),
+    "MiniMax M3": (
+        73.76,
+        72.41,
+        75.14,
+        "MiniMax",
+        "open",
+        0.30,
+        1.20,
+        "OpenRouter (first party)",
+        False,
+    ),
+    "Haiku 4.5": (70.17, 68.61, 71.68, "Anthropic", "closed", 1, 5, "Anthropic official", False),
+}
+rows = []
+for n, (tl, lo, hi, fam, acc, pi, po, src, g4) in P.items():
+    out = 400 if "non-R" in n else 1400
+    c = None if pi is None else 1000 * (2500 * pi + out * po) / 1e6
+    rows.append((n, tl, lo, hi, fam, acc, c, src, g4))
+print(f"{'model':26s} {'TL':>6s}  {'family':18s} {'acc':6s} {'$/1k ans':>9s}  G4")
+for r in sorted(rows, key=lambda r: -r[1]):
+    print(
+        f"{r[0]:26s} {r[1]:6.2f}  {r[4]:18s} {r[5]:6s} "
+        f"{f'{r[6]:.2f}' if r[6] is not None else 'local':>9s}  {'yes' if r[8] else ''}"
+    )
+priced = [r for r in rows if r[6] is not None]
+front = [r for r in priced if not any(o[1] > r[1] and o[6] <= r[6] for o in priced)]
+print("\nPareto frontier (no other model is both better and cheaper):")
+for r in sorted(front, key=lambda r: r[6]):
+    print(f"  {r[0]:24s} TL {r[1]:.2f}  ${r[6]:.2f} per 1,000 answers")
