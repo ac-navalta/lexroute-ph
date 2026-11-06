@@ -185,7 +185,8 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book.
   4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus (labour, tax, criminal penalties), split across the writers.
   5. Use the fixed random seed, and write each seed as a row in the question sheet.
-- **At M0 scale:** about 50 seeds plus about 5 out-of-scope, from two or three Code books where v0c has citing decisions (`--version v0`). If L3 pairs are scarce, take what exists and note the shortfall.
+- **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from two or three Code books where v0c has citing decisions (`--version v0`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall.
+- **Level mix:** a third per level in every split, at both scales. It is fixed now and is never changed because of which routes win (decided 2026-11-06).
 - **Output:** `generation_plan_v1.csv` (`_v0` at M0 scale); the sheet's questions tab.
 - **Done when:** every quota is met, or each shortfall is noted.
 
@@ -400,6 +401,7 @@ These steps exist only in the M0-scale pass. They run the pipeline once on the M
   2. **Judge dry run:** two members grade the same 40 answers (20 questions × C1 and C5, both languages) with the rubric, logging minutes per answer. Muse Glimmer 30B scores the same 40. Report the members' κ and Muse's κ with their settled grade. This tests the P4.4 machinery; the real check uses the law students on dev.
   3. With Muse's grades on every M0 answer, measure: how often two conditions disagree on a question (C1 vs C2, C1 vs C5), how often a seed's English and Filipino versions flip together, the run-to-run flip rate, and C1's English − Filipino gap.
   4. Measure tokens, G4-seconds and LLM calls per question for each condition and generator.
+  5. **Route mix (report only):** for each in-scope question and generator, the cheapest route that was correct (C2 = R1, C3 = R2, C4 = R3), with the dry-run judge, by language and level. It is reported in `m0_report.md` and changes no quota: the level mix stays a third each, and the router's balanced class weights handle a rare route.
 - **Output:** `scores_m0/`; the measurements section of `m0_report.md`.
 - **Done when:** every measurement above is recorded.
 

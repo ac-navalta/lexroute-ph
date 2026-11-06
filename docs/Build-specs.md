@@ -397,7 +397,9 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 | --- | --- | --- | --- |
 | Random seed | 2026 | frozen | P0.2 |
 | Seeds per split | 240 / 60 / 150–200; out-of-scope about 5% | frozen; test size set at the M0 gate | P2.1, M0.3 |
-| M0 scale | about 50 seeds + about 5 out-of-scope on v0c, half per writer; M0 seeds carry to train only if their gold is unchanged in v1 | frozen | P2.1, P2.5 |
+| M0 scale | 50 in-scope seeds + 5 out-of-scope on v0c; M0 seeds carry to train only if their gold is unchanged in v1 | frozen | P2.1, P2.5 |
+| M0 seed grid | levels L1 / L2 / L3 = 17 / 17 / 16; Filipino target bands low / mid / high within each level: L1 6 / 6 / 5, L2 6 / 5 / 6, L3 5 / 6 / 5 (totals 17 / 17 / 16); writers alternate within each cell (25 / 25); out-of-scope bands 2 / 2 / 1, writers 3 / 2; question types (definition, permission, procedure, consequence, other) rotated, about 10 each | frozen | P2.1 |
+| Level mix | a third per level in every split (train, dev, test), fixed before any data; never changed from route results | frozen | P2.1, P2.5 |
 | Writer bars | first-try pass ≥ 60%; tries ≤ 2.0; band hit ≥ 80%; rejected ≤ 15% per language; equivalent ≥ 85% | frozen | P2.4a |
 | Test size rule | the smallest size in steps of 25 seeds at which H1 detects an 8-point gain (Holm α 0.025, 80% power), from the M0 run's numbers; 150 ≤ size ≤ 200 | frozen | M0.3 |
 | Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed at M0 scale; frozen at P6.1 |

@@ -317,6 +317,8 @@ Word overlap with the source (ROUGE-L) is also recorded for every question. The 
 
 **Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. The M0-scale pass tests these cut-offs; they are frozen before the rest of generation and pre-registered.
 
+**Level mix.** Every split holds about a third of each level (L1, L2, L3), fixed before any data. The M0 run reports which route each question actually needed, but the mix is never changed because of it: adding easy questions after seeing which routes win could tilt H1 and H2 toward the router. A third each means equal coverage of each complexity level, not a claim about how often real people ask each kind; the real-world mix is unknown and is a stated limitation.
+
 **Gold labels and correctness**
 
 - **Statutes:** the spec's source units. On test, annotators may add articles, and the lawyer adjudicates.
