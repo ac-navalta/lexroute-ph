@@ -206,6 +206,7 @@ class Checks(Record):
     status: Status | None = None
     llm_votes: list[LlmVote] = Field(default_factory=list)
     by_try: list[TryResult] = Field(default_factory=list)
+    checked_fil_sha256: str | None = None  # the Filipino text these fields describe
 
 
 class Rating(Record):

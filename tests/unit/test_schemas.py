@@ -140,6 +140,7 @@ SAMPLES: dict[type, dict] = {
                     "fil_sha256": "0" * 64,
                 }
             ],
+            "checked_fil_sha256": "0" * 64,
         },
         "review": {
             "naturalness": "fix",

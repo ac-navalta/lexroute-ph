@@ -182,8 +182,21 @@ COMMANDS: tuple[Command, ...] = (
         "run the automatic checks",
         (
             VERSION,
+            Arg(
+                ("--checker",),
+                {
+                    "choices": ("other", "all"),
+                    "default": "other",
+                    "help": "other: the other writer runs the LLM checks (default); all: "
+                    "both writers, for the record (M0 scale)",
+                },
+            ),
             Arg(("--changed-only",), {"action": "store_true", "help": "only edited rows"}),
+            BACKEND,
+            LIMIT,
+            CONFIG,
         ),
+        handler="questions_check",
     ),
     Command(("sheet", "push"), "P2.4-P2.9", "write the JSONL into the sheet"),
     Command(
@@ -204,7 +217,11 @@ COMMANDS: tuple[Command, ...] = (
         ("questions", "report"),
         "P2.4a",
         "first-batch writer report and the decision its rule gives",
-        (VERSION,),
+        (
+            VERSION,
+            Arg(("--by",), {"choices": ("writer",), "default": "writer", "help": "writer"}),
+        ),
+        handler="questions_report",
     ),
     Command(
         ("questions", "carry"),
@@ -938,6 +955,125 @@ def _questions_stage_b(ns: argparse.Namespace) -> int:
     return _questions_stage(ns, "b")
 
 
+def _questions_check(ns: argparse.Namespace) -> int:
+    from lexroute.config import ConfigError, load_config
+    from lexroute.index import INDEX, write_text
+    from lexroute.index.bm25 import Bm25Index
+    from lexroute.llm.families import FamilyError
+    from lexroute.questions import (
+        CARDS,
+        calls_path,
+        checks,
+        load_seeds,
+        report,
+        save_seeds,
+        seeds_path,
+        stage_a,
+    )
+    from lexroute.questions.writers import CallLog, StopRun, corpus_version_of, make_backends
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.limit is not None and ns.limit < 1:
+        return _fail("--limit must be at least 1")
+    try:
+        cfg = load_config(ns.config).config
+        seeds = load_seeds(ns.version)
+        articles, passages, _ = stage_a.load_sources(seeds)
+    except (ConfigError, FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    writers = sorted({s.spec.writer for s in seeds})
+    targets = [s for s in seeds if checks.is_target(s, ns.changed_only)]
+    batch = targets if ns.limit is None else targets[: ns.limit]
+    llm = [s for s in batch if checks.needs_votes(s, writers, ns.checker)]
+    out = CARDS / f"check_report_{ns.version}.md"
+    print(
+        f"check: {len(targets)} of {len(seeds)} seeds to check; this run: {len(batch)}; "
+        f"LLM checks for {len(llm)} (checker {ns.checker}, backend {ns.backend})"
+    )
+    if ns.dry_run:
+        print(
+            f"would update {seeds_path(ns.version)}, append to {calls_path(ns.version)} "
+            f"and write {out}"
+        )
+        return 0
+    try:
+        backends = make_backends(writers, ns.backend) if llm else {}
+        encoder = checks.make_encoder(cfg.index.embedder)
+    except (FamilyError, StopRun, RuntimeError) as e:
+        return _fail(str(e))
+    log = CallLog(calls_path(ns.version))
+    ctx = checks.Context(articles, passages, backends, writers, ns.checker, log, encoder)
+    try:
+        res = checks.run(
+            seeds, ctx, ns.changed_only, ns.limit, lambda ss: save_seeds(ns.version, ss)
+        )
+    except StopRun as e:
+        save_seeds(ns.version, seeds)
+        return _fail(f"stopped: {e}; finished seeds are saved, rerun to resume")
+    hits: dict[str, list[str]] = {}
+    bm25_dir = INDEX / f"bm25_{corpus_version_of(seeds)}"
+    if bm25_dir.exists():
+        idx = Bm25Index.load(bm25_dir)
+        for s in seeds:
+            if s.out_of_scope and s.questions.EN:
+                found = idx.search(
+                    s.questions.EN.text, cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b, 5
+                )
+                hits[s.seed_id] = [f"{h.unit_id} ({h.score:.2f})" for h in found] or ["no hits"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_text(
+        out, report.check_report(seeds, ns.version, writers, ns.checker, hits, ctx.llm_failures)
+    )
+    from collections import Counter
+
+    status = Counter(s.checks.status for s in seeds)
+    print(
+        f"checked {res.checked}; {res.left} left. Status: "
+        + ", ".join(f"{k} {status[k]}" for k in report.STATUSES)
+        + f", not checked {status[None]}"
+    )
+    for w in writers:
+        c = Counter(s.checks.status for s in seeds if s.spec.writer == w)
+        print(f"  {w}: " + ", ".join(f"{k} {c[k]}" for k in report.STATUSES))
+    print("calls and tokens this run:")
+    for line in log.usage_lines() or ["  none"]:
+        print(line)
+    print(f"wrote {out}")
+    for sid, why in ctx.llm_failures:
+        print(f"  LLM check failed: {sid}: {why}", file=sys.stderr)
+    return 1 if ctx.llm_failures else 0
+
+
+def _questions_report(ns: argparse.Namespace) -> int:
+    from lexroute.index import write_text
+    from lexroute.questions import CARDS, load_seeds
+    from lexroute.questions import report as qr
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    try:
+        seeds = load_seeds(ns.version)
+    except FileNotFoundError as e:
+        return _fail(str(e))
+    writers = sorted({s.spec.writer for s in seeds})
+    out = CARDS / f"writer_check_{ns.version}.md"
+    if ns.dry_run:
+        print(f"would read {len(seeds)} seeds and write {out}")
+        return 0
+    bars = [qr.writer_bars(seeds, w) for w in writers]
+    for b in bars:
+        print(f"{b.writer}:")
+        for name, value, cleared in b.results():
+            mark = {True: "clears", False: "MISSES", None: "not measured"}[cleared]
+            print(f"  {name}: {value} ({mark})")
+    print(qr.decision(bars, len(seeds)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_text(out, qr.writer_report(seeds, ns.version, writers))
+    print(f"wrote {out}")
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -951,6 +1087,8 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "questions_plan": _questions_plan,
     "questions_stage_a": _questions_stage_a,
     "questions_stage_b": _questions_stage_b,
+    "questions_check": _questions_check,
+    "questions_report": _questions_report,
 }
 
 

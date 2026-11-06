@@ -336,3 +336,21 @@ def test_no_provision_text_reaches_stage_b(planned, monkeypatch):
         assert not any(r in squashed for r in runs)
         assert not any(i in prompt for i in ids)
         assert not any(x.strip() and " ".join(x.split()) in squashed for x in secret)
+
+
+def test_stage_b_reply_checks():
+    from lexroute.questions.stage_b import reply_problem as b_problem
+
+    assert b_problem({"question": "Can he do that?"}) is None
+    assert b_problem([]) == "no question"
+    assert b_problem({"question": 3}) == "no question"
+    assert b_problem({"question": "  "}) == "an empty question"
+    assert "61 words" in b_problem({"question": " ".join(["word"] * 61)})
+
+
+def test_stage_b_failures_are_reported(planned, monkeypatch, capsys):
+    assert cli.main(STAGE_A) == 0
+    for prompt, lang in (("qgen_b_en", "English"), ("qgen_b_fil", "Filipino")):
+        _use(monkeypatch, lambda k, p=prompt: StubBackend(model=k, responses={p: "{}"}))
+        assert cli.main([*STAGE_B, "--limit", "1"]) == 1
+        assert f"({lang}: no question)" in capsys.readouterr().out
