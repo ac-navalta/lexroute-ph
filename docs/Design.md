@@ -14,12 +14,12 @@ LexRoute-PH tests one idea. A router reads each question's complexity and langua
 | **What we build** | A legal corpus, three retrieval routes, a router, a generator that must cite its sources, and an evaluation harness. |
 | **How we test** | Nine conditions answer the same bilingual question set (about 500 seeds; 200 in the test split). Retrieval, answers, citations and cost are scored separately. |
 | **What counts as success** | Hypotheses H1–H5 (see *What we test and how*), with thresholds fixed before the test run. |
-| **How we build it** | The Runbook tab: nine phases, P0–P8, run at full scale from the start (changed 2026-11-06). Every step lists its inputs, its outputs and a done-when check. |
+| **How we build it** | The Runbook tab: nine phases, P0–P8, run in two passes: a small M0-scale pass on the v0 corpus, then full scale on v1 (changed 2026-11-06). Every step lists its inputs, its outputs and a done-when check. |
 
 **How this doc is organized**
 
 - **Design** (this tab): what the system is and why each part is built that way.
-- Runbook: how to build and run it, step by step, at full scale. The M0 prototype view is retired (2026-11-06) and kept as the record of the v0 corpus.
+- Runbook: how to build and run it, step by step, in two passes (M0 scale, then full scale) through the same steps. The old M0 prototype view is kept as the record of the v0 corpus.
 - Build specs: exactly what to build: file shapes, settings, prompts, algorithms and commands.
 - Testing: software tests, validity checks, and how to reproduce any number.
 - Evidence: the decision log and the references behind it.
@@ -53,7 +53,7 @@ These terms are used with one meaning throughout every tab. They are listed roug
 | **Role-family rule** | The models that write the questions, answer them and judge them come from separate model families; no family plays two roles (defined in *How the models are chosen*). |
 | **Pilot** | A small experiment on the dev split that picks a component (embedder, generator, judge) by a rule written before it runs. |
 | **Generator** | The answering model. The architecture is tested with three: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B. Every condition runs with each. |
-| **First batch** | The first 50 seeds of P2. They qualify the question writers and test the checks and band cut-offs before the rest are generated. |
+| **M0 scale** | A small pass through the same steps on the v0 corpus: about 50 seeds, a C1–C5 run with the three generators, and dry runs of scoring and the judge check. It qualifies the writers, proves the code on real data and measures what sizes full scale. Its numbers are design evidence, never thesis results. |
 | **Freeze** | Lock a choice so later steps cannot change it, recorded with a git tag. |
 | **Gate** | The checklist that closes a phase. The next phase starts only after it passes. |
 | **Data card** | A one-page description of a dataset version: contents, counts, known gaps. |
@@ -220,7 +220,7 @@ The four specific objectives become five hypotheses, tested on nine conditions w
 - **H4, language features matter:** C7 beats C6 (the complexity-only router) on Filipino questions.
 - **H5, code-switching (exploratory):** for heavily code-switched Filipino questions, C7 picks R1 more often than for near-pure Tagalog ones, with no drop in correctness.
 
-**H3 is tested only if the test can see it.** At 200 test seeds, H3 can detect a change in the gap of about 9–12 points. If C1's own gap on dev (measured in the P4.3 dev answer round) is smaller than that, H3 is pre-registered as an estimate with its CI, with no pass/fail.
+**H3 is tested only if the test can see it.** At 150–200 test seeds, H3 can detect a change in the gap of about 9–14 points. If C1's own gap on dev (measured in the P4.3 dev answer round) is smaller than that, H3 is pre-registered as an estimate with its CI, with no pass/fail.
 
 **Three generators, one test per hypothesis.** Every condition runs with all three generators, and each generator has its own trained router. Each hypothesis is tested once, on the answers of all three together: a paired comparison bootstrapped over seeds, so all of a seed's answers move together, with Holm correction across hypotheses. Each generator's own estimate is reported beside it with its CI, as a consistency check, not a separate test. The headline claim is then about the architecture: "across three generators, language-aware routing…".
 
@@ -311,11 +311,11 @@ Word overlap with the source (ROUGE-L) is also recorded for every question. The 
 
 - **Naturalness:** would a real person ask this, this way? Pass, fix or reject.
 - **Pair equivalence:** do the English and Filipino versions ask the same thing?
-- **Coverage:** every test question is reviewed; train and dev get a 20% sample. The first batch of 50 seeds is reviewed in full, each seed by two raters blind to the writer.
+- **Coverage:** every test question is reviewed; train and dev get a 20% sample. The M0-scale seeds are reviewed in full, each by two raters blind to the writer.
 
 **Out-of-scope items.** About 5% of seeds per split are generated from topics outside the corpus, such as labour, tax or criminal penalties. The correct behaviour is to abstain. A reviewer confirms that nothing in the corpus governs them.
 
-**Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. The first batch tests these cut-offs; they are frozen before the rest of generation and pre-registered.
+**Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. The M0-scale pass tests these cut-offs; they are frozen before the rest of generation and pre-registered.
 
 **Gold labels and correctness**
 
@@ -340,14 +340,14 @@ Before annotating, both students and the lawyer label the same 10 items and sett
 | --- | --- | --- | --- |
 | Train | 240 | 480 | Silver labels and router training |
 | Dev | 60 | 120 | Pilots and threshold tuning |
-| Test | 200 | 400 | The final run, used once |
+| Test | 150–200 | 300–400 | The final run, used once; size set at the M0 gate |
 
 - **Group by primary source article:** every seed built on the same main article goes to the same split.
 - **Keep pairs together:** both language versions of a seed stay in one split.
 - **Stratify** by complexity level and code-switch band.
 - **Report overlap:** the share of test gold articles that also appear in train gold.
-- **Test size:** 200 seeds, fixed on 2026-11-06 because no measuring run comes before the split. At 15–25% discordant pairs, H1 can detect a gain of about 7–9 correctness points with one generator; tested across three, the detectable gain is smaller, by an amount that depends on how closely the generators' outcomes move together.
-- **The first batch** (50 seeds) is split with the rest; it is the writers' qualifying round, not a separate set.
+- **Test size:** set at the M0 gate from the M0 run's own numbers: the smallest size, in steps of 25 seeds, at which H1 can detect an 8-point gain (Holm α 0.025, 80% power), at least 150 and at most 200. If more than 200 would be needed, the test uses 200 and the smallest detectable gain is pre-registered as a limitation. Each 50 seeds costs about 33 human hours, about 3 of them the lawyer's.
+- **M0 seeds** (about 50) join train only if every gold unit is unchanged in v1 (same hash); otherwise they are dropped.
 
 **Limitation.** Results describe performance on synthetic questions. Two robustness checks back the conclusions (see *Statistics* above), and testing on real user questions is future work.
 
@@ -383,13 +383,13 @@ Each choice below names its basis: **L** = literature, **B** = benchmark data (t
 | --- | --- | --- |
 | Families left after the answering families are removed, and Meta, OpenAI and DeepSeek are kept for judging | The role-family rule | L |
 | GLM 5.2 | The highest Cultural sub-score of any model available to the role (77.0), and statistically tied with the top open model | B |
-| MiniMax M3 | The next-highest Cultural score (74.6), and cheap. Its weak point is instruction following (81.4, the lowest of the candidates), which the first-batch bars test | B, C |
-| The Cultural score as a guide to natural Filipino questions | Our inference: nobody has shown it predicts question naturalness. Human raters check every first-batch question and every test question, so a writer whose questions read wrong fails, whatever its score | J, checked by D |
+| MiniMax M3 | The next-highest Cultural score (74.6), and cheap. Its weak point is instruction following (81.4, the lowest of the candidates), which the M0-scale writer bars test | B, C |
+| The Cultural score as a guide to natural Filipino questions | Our inference: nobody has shown it predicts question naturalness. Human raters check every M0-scale question and every test question, so a writer whose questions read wrong fails, whatever its score | J, checked by D |
 | Two writers, not one | Synthetic test collections can be biased toward LLM-based systems (Rahmani et al., 2024). Two writers keep one model's style out of the whole set, and the results are checked on each writer's half (P8.5) | L, D |
 | Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
 | Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
 
-The writers must clear five bars on the first batch of 50 seeds (MS2, below) before the other 450 are made.
+The writers must clear five bars on the M0-scale seeds (MS2, below) before full-scale generation starts.
 
 **The judge: Muse Glimmer 30B, checked against human grades**
 
@@ -409,16 +409,17 @@ The writers must clear five bars on the first batch of 50 seeds (MS2, below) bef
 
 | ID | Check | Data | Rule | When |
 | --- | --- | --- | --- | --- |
-| MS2 | Writers | The first batch of 50 seeds, half per writer; LLM checks run by the other writer; two blind raters per seed | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes the rest and rewrites the other's batch seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a |
-| MS4 | Decoding | The P3.9 smoke run | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | P3.9 |
+| MS2 | Writers | The M0-scale seeds (about 50 on v0c), half per writer; LLM checks run by the other writer; two blind raters per seed | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes all full-scale seeds and rewrites the other's M0 seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a (M0 scale) |
+| MS4 | Decoding | The M0 run (C1–C5 × three generators) | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | M0.1 |
+| MS11 | Test size | The M0 run: how often conditions disagree, and how often a seed's two language versions flip together | The smallest size, in steps of 25 seeds, at which H1 can detect an 8-point gain (Holm α 0.025, 80% power); at least 150, at most 200 | M0.3 |
 | MS5 | Answer gates | The dev answer round, each generator | Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. A generator that fails a gate is not swapped out: the cause is found and fixed, the team decides, and it is reported | P4.3 |
 | MS6 | Judge | 120 dev answers (40 questions × 3 generators), graded blind by the law students, both on a shared 30 | The students must agree at κ ≥ 0.60, or the grading guide is fixed first. Muse Glimmer is the judge if its κ with the settled grade is ≥ 0.70 overall and ≥ 0.60 on Filipino, with Filipino no more than 0.10 below English. Otherwise try, in order: gpt-oss-120b; the pair (correct only if both say so); DeepSeek V4 Pro. If none passes, revise the judge prompt once; then the team decides and the thesis reports it | P4.4 |
 | MS7 | Model relevance labels | 200 dev (question, decision passage) pairs from the P4.2 pools, labelled by both students | The judge model labels the test pools if its κ with the settled label is at least the students' κ minus 0.05 and it finds ≥ 80% of the passages the students called relevant; the students then label a 20% sample. Otherwise P7.2 stays fully human. LLM relevance labels have matched human labellers elsewhere (Thomas et al., 2023; Upadhyay et al., 2024), but only a check on our data shows whether they do here | P4.4 |
-| MS12 | H3: test or estimate | C1's English − Filipino gap on dev, across the three generators | If the gap is smaller than the change the 200-seed test can detect (about 9–12 points), H3 is pre-registered as an estimate with its CI | P4.3, before P6.1 |
+| MS12 | H3: test or estimate | C1's English − Filipino gap on dev, across the three generators | If the gap is smaller than the change the test can detect at its M0-gate size (about 9–14 points), H3 is pre-registered as an estimate with its CI. The M0 run gives an early warning | P4.3, before P6.1 |
 
-**Settled without a check (2026-11-06):** hosted writers and local judges, with the hosted judge used only as the last fallback; no closed-model generator (the gap to closed frontier models is a stated limitation, backed by the leaderboard: the three closed models above Gemma are statistically tied with it at 15–100× the price); humans grade every answer for 10% of test seeds; no real user questions (a limitation); test size 200 seeds.
+**Settled without a check (2026-11-06):** hosted writers and local judges, with the hosted judge used only as the last fallback; no closed-model generator (the gap to closed frontier models is a stated limitation, backed by the leaderboard: the three closed models above Gemma are statistically tied with it at 15–100× the price); humans grade every answer for 10% of test seeds; no real user questions (a limitation).
 
-**What it costs.** API at ₱58 per US$ (rates read 2026-11-06): writers about ₱700–1,400 for all seeds; the hosted judge, only if needed, about ₱4,700–8,100 run off-peak. G4: about 3–5 hours for the dev answer round and judge checks, plus about 4–8 hours because each generator has its own train runs. Human time for the checks: the team about 4 hours (first-batch ratings), the law students about 19 hours (judge calibration and relevance check).
+**What it costs.** API at ₱58 per US$ (rates read 2026-11-06): writers about ₱700–1,400 for all seeds; the hosted judge, only if needed, about ₱4,700–8,100 run off-peak. G4: about 2–3 hours for the M0 run, about 3–5 hours for the dev answer round and judge checks, plus about 4–8 hours because each generator has its own train runs. Human time for the checks: the team about 8 hours at M0 scale (blind ratings and the judge dry run), the law students about 19 hours (judge calibration and relevance check).
 
 ## Software development model: Spiral
 
@@ -484,7 +485,7 @@ Three arguments. Each separates what the sources establish from what we argue fr
 
 | Loop | Runbook | Risks it retires | How | Ends at |
 | --- | --- | --- | --- | --- |
-| 1. Feasibility | P0, the v0 corpus (done 2026-11-05), the first P2 batch, the P3.9 smoke run | Parsing, scraping, generation quality, code-switch bands, compute budget | The corpus code proven on v0; then the first 50 full-scale seeds and a smoke run on v1 (changed 2026-11-06: no separate M0 run) | LCO-style review (the first-batch gate, G2a) |
+| 1. Feasibility | P0, then the M0-scale pass: P1 (v0 corpus, done 2026-11-05), P2 to gate G2a, P3, M0.1–M0.3 | Parsing, scraping, generation quality, code-switch bands, compute budget, test size | A small end-to-end pass on the v0 corpus with the three generators and dry runs of scoring and judging | LCO-style review (the M0 gate) |
 | 2. Full build | P1–P3 at full scale | Validity flags, question overlap and naturalness, annotator agreement | Data cards, check reports, κ | Commitment reviews G1–G3 |
 | 3. Choose and train | P4–P5 | Wrong embedder, generator or judge; noisy router; abstention threshold | Dev-split pilots, judge calibration, cross-validation | LCA-style gate: freeze and preregistration (G4, G5, P6.1) |
 | 4. Confirmatory run | P6.2–P8 | Execution only | The sealed test once, then scoring and analysis, in sequence | IOC-style gate: the defense |
@@ -501,7 +502,7 @@ Boehm defined these gates for building software, not for research, so this mappi
 
 | Model | What its own sources say | Why it is not our governing model | What we borrow |
 | --- | --- | --- | --- |
-| Waterfall | Royce (1970) himself called single-pass development risky and prescribed a pilot run first | Our components stay unknown until pilots run, so late discovery is likely | The sequential confirmatory run; "do it twice" as the basis for the v0 corpus and the first batch |
+| Waterfall | Royce (1970) himself called single-pass development risky and prescribed a pilot run first | Our components stay unknown until pilots run, so late discovery is likely | The sequential confirmatory run; "do it twice" as the basis for the M0-scale pass |
 | V-Model | Verification and validation at every level of design | Assumes a full specification up front; heavyweight | Traceability from research question to hypothesis, metric, sealed test and result |
 | Agile / Scrum | Welcomes late change; sprints of a month or less (Beck et al., 2001; Schwaber & Sutherland, 2020) | Cannot protect a frozen protocol; no risk-analysis step. Its evidence base is rated very low (Dybå & Dingsøyr, 2008), and Scrum scored lowest on quality among student data-science teams (Saltz et al., 2017) | Backlog, definition of done, retrospectives |
 | Prototyping | About 40% less code and 45% less effort, but less robust products (Boehm, Gray & Seewaldt, 1984) | A technique with no gates or risk ranking, not a full life cycle | Declaring the v0 corpus throwaway or evolutionary |
@@ -549,17 +550,17 @@ The design is locked except for a few small items, and none of them blocks the w
 | Area | Decision |
 | --- | --- |
 | Corpus | The Civil Code, the special laws the questions need, and every SC decision in a date window, civil or not |
-| v0 corpus | The whole Civil Code and one year of decisions (v0c). It proved the corpus code; the study uses v1, which adds RA 9653, Rule 70 and the full date window (changed 2026-11-06) |
+| v0 corpus | The whole Civil Code and one year of decisions (v0c): the corpus for the M0-scale pass. Thesis results use v1, which adds RA 9653, Rule 70 and the full date window (changed 2026-11-06) |
 | Languages | English, and natural Filipino with code-switching allowed, spread from near-pure Tagalog to heavy Taglish |
 | Questions | Fully synthetic: two-stage guided generation, six automatic checks and human review; no hand-written questions |
-| Code-switch bands | Fixed at 0.10 and 0.30; confirmed on the first batch, then frozen |
+| Code-switch bands | Fixed at 0.10 and 0.30; confirmed at M0 scale, then frozen |
 | Split | By primary source article, with an overlap report |
 | Generators | Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4, tested as a co-equal set, thinking off, one router each; chosen from the literature and benchmark data, no selection pilot (changed 2026-11-06) |
-| Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the first batch qualifies them (2026-11-06) |
+| Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the M0-scale pass qualifies them (2026-11-06) |
 | Judge | Muse Glimmer 30B on the G4, checked against human grades at P4.4; fallbacks in order: gpt-oss-120b, the pair, DeepSeek V4 Pro (changed 2026-11-06) |
 | Reviewers | A practicing lawyer adjudicates; UC College of Law students annotate, if they agree |
-| Delivery | Full scale from the start. The v0 corpus is done; M0's question and run checks moved into the first batch, the P3.9 smoke run and the P4 round (changed 2026-11-06) |
-| Test size | 200 seeds (changed 2026-11-06) |
+| Delivery | Two passes through one runbook: M0 scale on the v0 corpus (about 50 seeds, a C1–C5 run with the three generators, dry runs of scoring and judging), then full scale on v1 (changed 2026-11-06) |
+| Test size | 150–200 seeds, set at the M0 gate by the power rule (changed 2026-11-06) |
 | Development model | Spiral (Boehm): four risk-driven loops with LCO-, LCA- and IOC-style gates; the evaluation freezes at the LCA gate |
 
 **Still to decide**
@@ -577,8 +578,8 @@ The design is locked except for a few small items, and none of them blocks the w
 | Results may not transfer to real user questions | Stated as a limitation, backed by the robustness checks; testing on real questions named as future work |
 | Validity flagging across the whole Code takes longer than planned | A first pass on v0 (the Family Code block plus source notes), finished in v1 |
 | Colab falls back from the G4 to an A100, or compute units run out | Log the GPU per run, compare latency within one GPU type, checkpoint every question, budget from the P3.9 smoke run and the P4 round |
-| Code meets real data for the first time on thesis data (no M0 run) | A version is never overwritten: a bug means a new version (v1b) and a rerun from there. The first batch is checked before the rest is generated. The test split is sealed in P2 and untouched until P6 |
-| No measuring run comes before the split, so test size and H3's power rest on assumptions | Test size fixed at the affordable maximum (200); H3's status decided on dev before P6.1 |
+| M0 seeds built on v0 no longer match v1 | They join train only if every gold unit is unchanged in v1 (same hash); otherwise they are dropped |
+| H3 can't be detected at an affordable test size | The M0 run warns early; H3's status is decided on dev before P6.1, and it becomes an estimate if the gap is too small |
 | A hosted provider changes the model behind an ID | Official APIs, or a pinned OpenRouter provider with fallbacks off; the provider is logged on every call |
 | An API model is updated or retired mid-study | Pin the dated version, run all conditions in one short window, save every raw response |
 | The scraper is blocked or misses pages | Rate limits, a page cache, a failure log, and reported coverage |

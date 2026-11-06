@@ -19,8 +19,8 @@ The study compares nine conditions (C0-C8) on a synthetic, human-checked bilingu
 | File | What it is |
 | --- | --- |
 | `docs/Build-specs.md` | **The contract.** File layout, schemas, configs and defaults, prompt templates, algorithms, commands, code acceptance checklist |
-| `docs/Runbook-M0.md` | Retired 2026-11-06: the record of how the v0 corpus was built |
-| `docs/Runbook-Full-scale.md` | The steps (IDs like P1.2) for the whole study; the only live runbook |
+| `docs/Runbook-M0.md` | The record of how the v0 corpus was built (no longer the live view) |
+| `docs/Runbook-Full-scale.md` | The steps (IDs like P1.2) for the whole study, run first at M0 scale, then at full scale; the only live runbook |
 | `docs/Runbook.md` | How to read the runbook, phase map, roles, rules |
 | `docs/Testing.md` | Test levels, per-module tests, coverage targets, validity checks |
 | `docs/Design.md` | Why the system is built this way |

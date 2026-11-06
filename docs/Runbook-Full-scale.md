@@ -1,6 +1,27 @@
 # Runbook · Full scale
 
-The complete study, P0 to P8. Since 2026-11-06 this is the only runbook: the separate M0 run was dropped, and its checks moved into the first P2 batch (P2.4a), the P3.9 smoke run and the P4 round. The M0 view stays as the record of the v0 corpus. Outputs are version v1 onward.
+The complete study, P0 to P8, in **two passes through the same steps** (decided 2026-11-06):
+
+- **M0 scale:** a small pass on the v0 corpus (v0c). About 50 seeds, a C1–C5 run with the three generators, and dry runs of scoring and the judge check. It qualifies the writers, proves the code on real data, and measures the numbers that size full scale. Its results are design evidence, never thesis results. Steps that differ at this scale say so in an **At M0 scale** line.
+- **Full scale:** the study itself, on v1.
+
+This is the only live runbook. The old M0 view (`Runbook-M0.md`) is kept as the record of how the v0 corpus was built.
+
+**Order of work**
+
+| # | Step | Scale | Notes |
+| --- | --- | --- | --- |
+| 1 | P0 | both | Mostly done; P0.4 (reviewers) and P0.5 (v1 sources) open |
+| 2 | P1 | M0 | Done: v0c (2026-11-05) |
+| 3 | P2.1–P2.4a | M0 | About 50 seeds on v0c; ends at gate G2a (writers, band cut-offs) |
+| 4 | P3, then P3.9 | M0 | The smoke run on v0c |
+| 5 | M0.1–M0.3 | M0 | The M0 run, scoring and dry runs, the report; ends at the M0 gate (budget, test size, decoding) |
+| 6 | P1 | full | v1. Can run alongside 3–5 once the date window and the source terms are settled |
+| 7 | P2 | full | M0 seeds carry over to train where their gold is unchanged (P2.5) |
+| 8 | P3.9 | full | The smoke run again, on v1 |
+| 9 | P4–P8 | full | |
+
+Outputs are v0 at M0 scale and v1 onward at full scale, so the two never mix.
 
 ## P0 · Setup and conventions
 
@@ -24,7 +45,7 @@ P0 makes the study reproducible before any data exists: one codebase, one set of
   - **Seed and question IDs:** `S0001`, `S0001-EN`, `S0001-FIL`.
   - **Data versions:** `corpus_v1`, `questions_v1`, each with a SHA-256 hash recorded in its data card.
   - **Run IDs:** condition\_split\_date\_commit, e.g. `C7_test_20261215_a1b2c3d`. A second new run with the same ID gets `_2`, `_3`, …; resuming keeps the ID.
-  - **Gate tags:** `gate-P0`, `gate-P1`, `gate-G2a`, `gate-P2`, and so on (`gate-M0` is no longer used).
+  - **Gate tags:** `gate-P0`, `gate-P1`, `gate-G2a`, `gate-M0`, `gate-P2`, and so on.
   - **Random seed:** one fixed value, stored in the configs, used for sampling, cross-validation and bootstrapping.
 - **Output:** `CONVENTIONS.md`.
 - **Done when:** all three members have read it and agree.
@@ -71,7 +92,7 @@ P0 makes the study reproducible before any data exists: one codebase, one set of
 
 ## P1 · Build the corpus
 
-P1 turns raw statutes and decisions into versioned, searchable units with metadata, citation links and two indexes. The v0 corpus (v0c, 2026-11-05) proved the code on the Civil Code and one year of decisions. v1 adds RA 9653, Rule 70 and the full date window. If the Civil Code units come out with the same hash, promote them from v0 to v1 and finish the validity check. Every output is v1. Lead: Data lead. Design reference: *The data layer*.
+P1 turns raw statutes and decisions into versioned, searchable units with metadata, citation links and two indexes. **At M0 scale:** done. The v0 corpus (v0c, 2026-11-05) holds the Civil Code and one year of decisions, and is the corpus for the M0-scale pass. **At full scale,** v1 adds RA 9653, Rule 70 and the full date window. If the Civil Code units come out with the same hash, promote them from v0 to v1 and finish the validity check. Every output is v1. Lead: Data lead. Design reference: *The data layer*.
 
 ### P1.1 Collect the statutes
 
@@ -149,7 +170,7 @@ P1 turns raw statutes and decisions into versioned, searchable units with metada
 
 ## P2 · Build the question set
 
-P2 produces the bilingual question set, its splits and the test answer key. Every question is generated in two stages, checked automatically, then reviewed by people; none is hand-written. P2 runs in two batches: the first 50 seeds qualify the two question writers and test the prompts, checks and band cut-offs (P2.4a, gate G2a); the other 450 are generated only after that gate passes. Lead: Questions lead. Design reference: *Question set and gold labels*.
+P2 produces the bilingual question set, its splits and the test answer key. Every question is generated in two stages, checked automatically, then reviewed by people; none is hand-written. At M0 scale, about 50 seeds on v0c qualify the two question writers and test the prompts, checks and band cut-offs (P2.4a, gate G2a). Full-scale generation starts only after the M0 gate. Lead: Questions lead. Design reference: *Question set and gold labels*.
 
 In practice, P2 runs in one shared sheet: notebook cells fill columns, and people fill review columns with dropdowns.
 
@@ -160,11 +181,12 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
      - L1: single in-force articles
      - L2: article pairs linked by a cross-reference or an exception
      - L3: article + decision pairs from the citation graph
-  2. Draw about 500 seeds by quota (240 train, 60 dev, 200 test after P2.5): about a third per level; spread across Code books; a mix of personas and question types; a target code-switch band for each Filipino version, about a third per band.
-  3. Mark a stratified 50 as the first batch, and assign each seed a writer (GLM 5.2 or MiniMax M3), alternating within level × band × Code book.
+  2. Draw seeds by quota: about a third per level; spread across Code books; a mix of personas and question types; a target code-switch band for each Filipino version, about a third per band. Full scale: enough for 240 train, 60 dev and the test size set at the M0 gate (150–200), counting the M0 seeds that carry over to train.
+  3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book.
   4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus (labour, tax, criminal penalties), split across the writers.
   5. Use the fixed random seed, and write each seed as a row in the question sheet.
-- **Output:** `generation_plan_v1.csv`; the sheet's questions tab.
+- **At M0 scale:** about 50 seeds plus about 5 out-of-scope, from two or three Code books where v0c has citing decisions (`--version v0`). If L3 pairs are scarce, take what exists and note the shortfall.
+- **Output:** `generation_plan_v1.csv` (`_v0` at M0 scale); the sheet's questions tab.
 - **Done when:** every quota is met, or each shortfall is noted.
 
 ### P2.2 Stage A: provision to situation
@@ -194,24 +216,24 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
 - **Output:** check columns and a status column; `check_report_v1.md` (pass rates per check).
 - **Done when:** every remaining seed shows PASS.
 
-### P2.4a First-batch check (gate G2a)
+### P2.4a Writer and band check (gate G2a)
 
+- **At M0 scale only.** This step runs on the M0-scale seeds; full scale skips it.
 - **Do:**
-  1. Generate, then check, the first batch only (50 seeds, `spec.batch = 1`, half per writer), with P2.2–P2.4. LLM checks run with `--checker all`, so each writer also checks its own seeds for the record.
-  2. Rate every first-batch seed blind: two of the three members each, in their own `rate_<initials>` tab (writer hidden, rows shuffled), logging minutes per seed. The third member settles any disagreement on a reject.
-  3. Run `lexroute questions report --by writer` and apply the writer rule (Design, *How the models are chosen*, MS2): a writer is used if it clears all five bars.
-     - Both clear: they write the remaining seeds half each.
-     - One clears: it writes the rest, and it rewrites the other writer's first-batch seeds.
+  1. Generate and check the M0-scale seeds (about 50 plus about 5 out-of-scope, on v0c, half per writer) with P2.1–P2.4. LLM checks run with `--checker all`, so each writer also checks its own seeds for the record.
+  2. Rate every seed blind: two of the three members each, in their own `rate_<initials>` tab (writer hidden, rows shuffled), logging minutes per seed. The third member settles any disagreement on a reject.
+  3. Run `lexroute questions report --version v0 --by writer` and apply the writer rule (Design, *How the models are chosen*, MS2): a writer is used if it clears all five bars.
+     - Both clear: they write the full-scale seeds half each.
+     - One clears: it writes all full-scale seeds, and it rewrites the other writer's M0 seeds.
      - Neither: revise the Stage A and B prompts once (new `_v2` files), rerun on 20 new seeds, and the team decides.
   4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why.
-  5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new questions version (`v1b`); never edit a version in place.
-- **Output:** `docs/cards/writer_check_v1.md`; the first-batch section of `check_report_v1.md`; a run report.
+  5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new version (`v0b` of the questions); never edit a version in place.
+- **Output:** `docs/cards/writer_check_v0.md`; `check_report_v0.md`; `questions_v0.jsonl`; a run report.
 - **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked.
-- **Why:** this replaces the separate M0 question run (dropped 2026-11-06). The writers, prompts, checks and cut-offs are confirmed on 50 seeds before the other 450 are made.
 
-**Gate G2a (first batch)**
+**Gate G2a (M0-scale questions)**
 
-- [ ] 50 first-batch seeds generated, checked by both writers, and rated blind by two members each.
+- [ ] About 50 M0-scale seeds generated, checked by both writers, and rated blind by two members each.
 - [ ] Writer decision recorded by the MS2 rule.
 - [ ] Band cut-offs confirmed or adjusted once, with the reason.
 - [ ] Every bug found is fixed, with a new prompt or data version where needed.
@@ -221,14 +243,15 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
 - **Do:**
   1. Group seeds by primary source article, so every seed built on one article lands in the same split.
   2. Keep both language versions of a seed together.
-  3. Assign about 240 / 60 / 200 seeds to train / dev / test, stratified by level, code-switch band and writer. Spread out-of-scope seeds across all three. First-batch seeds are split like the rest.
+  3. Carry the M0 seeds over: an M0 seed joins train only if every one of its gold units exists in v1 with the same text (same hash); otherwise it is dropped (`lexroute questions carry --from v0 --to v1`). Any full-scale seed sharing a primary article with a carried seed also goes to train.
+  4. Assign about 240 / 60 seeds to train / dev and the M0-gate test size (150–200) to test, stratified by level, code-switch band and writer. Spread out-of-scope seeds across all three.
 - **Output:** a split column in the sheet.
 - **Done when:** the counts are met and no primary article appears in two splits.
 
 ### P2.6 Human review
 
 - **Do:**
-  1. Review every test seed, plus a random 20% of train and dev seeds. If the sample's rejection rate is high, review them all. First-batch seeds keep their P2.4a ratings; log minutes per seed as there.
+  1. Review every test seed, plus a random 20% of train and dev seeds. If the sample's rejection rate is high, review them all. Carried M0 seeds keep their P2.4a ratings; log minutes per seed as there. **At M0 scale:** every seed is reviewed, by two raters (P2.4a).
   2. For each pair, judge naturalness (pass, fix or reject) and pair equivalence (yes or no). Edit the Filipino directly when it is close.
   3. Look at every top-10% overlap item.
   4. Confirm out-of-scope seeds: nothing in the corpus governs them.
@@ -342,13 +365,12 @@ P3 builds every online stage plus the scoring code, each with its tests, so that
 ### P3.9 Smoke run
 
 - **Do:**
-  1. Run 10 dev questions through each config on the v1 corpus with Gemma 4 31B.
+  1. Run 10 questions through each config with Gemma 4 31B.
   2. Run the same 10 through every config with SEA-LION v4.5 and Qwen 3.6 27B (thinking off, like Gemma).
   3. Record tokens (thinking separately), G4-seconds per question, and any answer that loops or hits the cap.
-  4. **Decoding rule (MS4):** keep temperature 0 if no generator has more than 2% of answers looping or hitting the cap. Otherwise switch to each model card's sampling settings with a fixed seed per question, and rerun the smoke run.
-- **Output:** smoke logs, with their registry rows; a measurements section in `pilot_report.md` that sets the budget for P4–P6.
-- **Done when:** every log passes the schema check, every generator loads and follows the answer contract, and the decoding setting is recorded.
-- **Why:** this is the first real run of the pipeline code, replacing the dropped M0 run (2026-11-06).
+- **At M0 scale:** 10 M0 questions on v0c. **At full scale:** 10 dev questions on v1.
+- **Output:** smoke logs, with their registry rows.
+- **Done when:** every log passes the schema check, and every generator loads and follows the answer contract.
 
 **Gate G3**
 
@@ -356,7 +378,48 @@ P3 builds every online stage plus the scoring code, each with its tests, so that
 - [ ] Coverage targets met for `eval/` and `assemble.py`.
 - [ ] Configs C0–C5 run from one command.
 - [ ] Smoke run complete, with logs passing the schema check.
-- [ ] Tag `gate-P3`.
+- [ ] Tag `gate-P3` (at M0 scale; the full-scale smoke run is recorded in the pilot report).
+
+## M0 run, dry runs and gate (M0 scale only)
+
+These steps exist only in the M0-scale pass. They run the pipeline once on the M0 questions, try the scoring and judging machinery on real answers, and measure what full scale needs. Nothing here chooses a model, and no number here is a thesis result.
+
+### M0.1 Run C1–C5 on the M0 questions
+
+- **Do:**
+  1. Run C1–C5 on every M0 question (English, Filipino and out-of-scope) with each of the three generators, split `m0`, each run registered first.
+  2. Rerun C2 with each generator, to measure run-to-run flips.
+  3. **Decoding rule (MS4):** keep temperature 0 if no generator has more than 2% of answers looping or hitting the cap. Otherwise switch to each model card's sampling settings with a fixed seed per question, and rerun.
+- **Output:** one raw log per condition per generator, plus the reruns.
+- **Done when:** every condition has answered every M0 question with every generator, with no manual patching, and the decoding setting is recorded.
+
+### M0.2 Score and dry-run the checks
+
+- **Do:**
+  1. Compute retrieval metrics against each question's generation source (no pooling at M0 scale), and run the automatic citation checks.
+  2. **Judge dry run:** two members grade the same 40 answers (20 questions × C1 and C5, both languages) with the rubric, logging minutes per answer. Muse Glimmer 30B scores the same 40. Report the members' κ and Muse's κ with their settled grade. This tests the P4.4 machinery; the real check uses the law students on dev.
+  3. With Muse's grades on every M0 answer, measure: how often two conditions disagree on a question (C1 vs C2, C1 vs C5), how often a seed's English and Filipino versions flip together, the run-to-run flip rate, and C1's English − Filipino gap.
+  4. Measure tokens, G4-seconds and LLM calls per question for each condition and generator.
+- **Output:** `scores_m0/`; the measurements section of `m0_report.md`.
+- **Done when:** every measurement above is recorded.
+
+### M0.3 Report and size full scale
+
+- **Do:**
+  1. Redo the power table with the measured disagreement and flip-together rates (`docs/notes/model-selection/method_numbers.py` shows how).
+  2. **Test size (MS11):** the smallest number of seeds, in steps of 25, at which H1 can detect an 8-point gain (Holm α 0.025, 80% power); at least 150, at most 200. If more than 200 would be needed, use 200 and pre-register the smallest detectable gain as a limitation.
+  3. Note C1's language gap as an early warning for H3. The decision itself is made on dev at P4.3, with more data.
+  4. Write the budget for full scale (G4 hours, pesos, human hours from the logged minutes) and list what broke and what changed.
+- **Output:** `m0_report.md`.
+- **Done when:** the report is written, every fix it lists is done or logged as an issue, and the M0 gate is ticked.
+
+**M0 gate**
+
+- [ ] Gate G2a passed (writers and band cut-offs).
+- [ ] C1–C5 ran with all three generators on every M0 question, with no manual patching; every log passes the schema check.
+- [ ] Retrieval metrics, citation checks and the judge dry run computed from the raw logs.
+- [ ] Decoding setting, test size and the full-scale budget recorded in `m0_report.md`.
+- [ ] Tag `gate-M0`.
 
 ## P4 · Pilots and freeze
 
@@ -390,7 +453,7 @@ The generators are chosen from the literature (Design, *How the models are chose
 - **Do:**
   1. Run every dev question under C1 and C2 with each of the three generators (Gemma 4 31B, SEA-LION v4.5 27B, Qwen 3.6 27B), thinking off, with the P3.9 decoding setting. Every judge candidate scores every answer.
   2. Apply the answer gates to each generator: Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. A failed gate never swaps a generator out: find the cause (prompt, settings, a bug), fix it, rerun, and record it. If it can't be fixed, the team decides, and the thesis reports it.
-  3. Measure C1's English − Filipino gap across the three generators (P4.4's chosen judge). If it is smaller than the change the 200-seed test can detect (about 9–12 points), H3 will be pre-registered as an estimate (P6.1).
+  3. Measure C1's English − Filipino gap across the three generators (P4.4's chosen judge). If it is smaller than the change the test can detect at the M0-gate test size (about 9–12 points at 200 seeds, 10–14 at 150), H3 will be pre-registered as an estimate (P6.1). M0.3 gave an early warning; this is the decision.
   4. Pin each generator's weights revision in `configs/models.yaml`.
 - **Output:** a generator table in the pilot report: each generator's gates, correctness by language, tokens and G4-seconds per answer; the H3 decision.
 - **Done when:** every generator passes its gates (or the team's decision is recorded), and H3's status is recorded.
@@ -492,7 +555,7 @@ P6 locks the analysis plan in writing, proves the pipeline is sound on dev, then
   - every metric and how it is computed
   - the thresholds: cost margin, minimum correctness gain, judge-agreement bar, code-switch band cut-offs
   - the three generators; how each hypothesis is tested across them (one pooled test, per-generator estimates as a consistency check); the frozen judge; the human grading sample (10% of test seeds, every answer)
-  - the smallest difference each hypothesis can detect at 200 test seeds, and whether H3 is a test or an estimate (P4.3)
+  - the test size (M0 gate), the smallest difference each hypothesis can detect at it, and whether H3 is a test or an estimate (P4.3)
   - the secondary analysis: the regional-tuning gap (SEA-LION v4.5 vs Qwen 3.6 27B)
   - the statistical tests and the Holm correction
   - exclusion rules: a run that fails a validity check is fixed and rerun, never silently dropped

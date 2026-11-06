@@ -371,20 +371,20 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [ ] A writer per seed, each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
 - [ ] The hosted API backend for the writers, with the provider pinned and logged (moved up from Session 5).
 - [ ] `configs/models.yaml` and the family check (`llm/families.py`).
-- [ ] First-batch rating tabs and `questions report --by writer`; run sheet and review guide for the first batch (P2.4a).
+- [ ] M0-scale rating tabs and `questions report --by writer`; `questions carry`; run sheet and review guide for the M0-scale questions (P2.4a).
 - [ ] Open from the Session 4 brief, settle first: D4 (the code-switch counter's frequency rule), D1, D3, D5–D9.
 
-## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9)
+## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
 - [ ] The generator wrapper, with vLLM, API and stub backends, and the `thinking`, `decoding` and `aux_thinking` settings. *(The interface and stub are done.)*
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
 
-## First code gate (was the M0 code gate)
+## M0 code gate
 
 - [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
-- [ ] **On Colab**, the same commands run on the real v1 corpus and dev questions with the default generator (the P3.9 smoke run).
+- [ ] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale).
 
 ## Not in the checklist, still open from P0 (Gate G0)
 
@@ -406,10 +406,10 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 
 - Generators: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4, tested as a **co-equal set** ("we tested the architecture with three generators"), thinking off, one router per generator. Each hypothesis is tested once across all three; each generator's estimate is a consistency check.
 - **No selection pilots.** Every model is chosen from the literature and benchmark data under the role-family rule, with each choice labelled by its basis (literature, benchmark, model card, our data, engineering judgment), then checked against human judgment before use. This replaced, the same day, an earlier plan with a six-arm generator pilot and a Gemini reference (the user's reasons: the contribution is the architecture; pilots this small mostly measure noise).
-- Writers: GLM 5.2 and MiniMax M3, half each, cross-checking; qualified on the first batch. Muse Glimmer is not a writer.
+- Writers: GLM 5.2 and MiniMax M3, half each, cross-checking; qualified at M0 scale (P2.4a). Muse Glimmer is not a writer.
 - Judge: Muse Glimmer 30B on the G4, used if it clears κ ≥ 0.70 (≥ 0.60 on Filipino) against the law students' grades; fallbacks in order gpt-oss-120b, the pair, DeepSeek V4 Pro (hosted).
 - No closed-model generator (a limitation); humans grade every answer for 10% of test seeds; no real questions (a limitation).
-- **Full scale from the start.** No separate M0 question or run steps. The v0 corpus stays as built. M0's checks moved into the first P2 batch (P2.4a, gate G2a), the P3.9 smoke run and the P4.3–P4.4 round. Because no measuring run comes before the split, test size is fixed at 200 seeds, and decoding and H3's status are decided on dev at P4.3.
+- **Two passes through one runbook (final form, 2026-11-06).** M0 is a scale, not a separate document: every step runs first at M0 scale on v0c, then at full scale on v1. The M0 pass: about 50 seeds with both writers (P2.4a, gate G2a), the P3.9 smoke run, a C1–C5 run with the three generators plus a rerun (M0.1), scoring and a judge dry run on 40 team-graded answers (M0.2), and a report that sets decoding, the test size (150–200, power rule) and the budget (M0.3, M0 gate). M0 seeds join train only if their gold is byte-identical in v1 (`questions carry`). (Earlier the same day the plan briefly had no M0 pass and a fixed 200 test seeds; the user restored the M0 scale.)
 
 **Live checks (2026-11-06, approved by the user).**
 
@@ -446,7 +446,7 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-05 | Build specs, *Known-item index check*, item 2: an opening quoted unbroken in 5 or more units of other `cite_id`s is not eligible | v0c's first check: `GR-262376:ruling:2` opened with a statute's elements quoted in other decisions and ranked 12th (user decision) |
 | 2026-11-05 | Build specs, *Commands by runbook step*: `ingest decisions --pages-from <version>` re-parses another version's saved pages and copies its scrape log; CONVENTIONS: a parser fix is a re-parse, not a re-crawl | v0c: the parser fixes applied to v0b's pages with nothing else changed (user decision) |
 | 2026-11-06 | Design *How the models are chosen* (new); Evidence rows for models, decoding, writers, judge, relevance labels, test size, human sample, delivery; Build specs: `configs/models.yaml`, seed fields `spec.writer`, `spec.batch`, `review.ratings`, `checks.llm_votes`, `provenance.calls`, log fields `provider` and `tokens_thinking`, generator settings `thinking`, `decoding`, `aux_thinking`, the `relevance_v1.txt` prompt, *Pilot decision rules*, commands `questions report` and `pilot relevance`, new tunable numbers; Full-scale runbook P2.4a and gate G2a, P3.9, P4.3–P4.4 as one round, P6.1, P6.3, P7.2, P7.5, P8.4a; CONVENTIONS *Models* | The model-selection method (user decisions, 2026-11-06) |
-| 2026-11-06 | M0 retired: `Runbook-M0.md` kept as the record of the v0 corpus; test size 200 seeds; the M0 checklist renamed the code acceptance checklist; `gate-M0` and split `m0` unused | The user chose to run at full scale from the start |
+| 2026-11-06 | M0 becomes a scale inside the one runbook: *At M0 scale* lines, steps M0.1–M0.3 and the M0 gate in `Runbook-Full-scale.md`; `Runbook-M0.md` kept as the record of the v0 corpus; test size 150–200 by the power rule at the M0 gate; command `questions carry`; split `m0` and `gate-M0` kept | The user chose a small pass first (briefly replaced the same day by full scale from the start, then restored) |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
 ## Small choices made in code (veto any of them)

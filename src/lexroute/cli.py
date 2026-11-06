@@ -178,6 +178,15 @@ COMMANDS: tuple[Command, ...] = (
         "first-batch writer report and the decision its rule gives",
         (VERSION,),
     ),
+    Command(
+        ("questions", "carry"),
+        "P2.5",
+        "carry M0 seeds whose gold is unchanged into the full-scale set",
+        (
+            Arg(("--from",), {"dest": "from_version", "required": True, "help": "e.g. v0"}),
+            Arg(("--to",), {"dest": "to_version", "required": True, "help": "e.g. v1"}),
+        ),
+    ),
     Command(("questions", "split"), "P2.5", "assign train/dev/test splits", (VERSION,)),
     Command(("questions", "seal"), "P2.7", "seal the splits and hash the test file", (VERSION,)),
     # Runs, pilots and router

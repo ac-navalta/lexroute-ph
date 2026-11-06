@@ -23,6 +23,7 @@ SPEC_COMMANDS = [
     "questions stage-b",
     "questions check",
     "questions report",
+    "questions carry",
     "sheet push",
     "sheet pull",
     "questions split",

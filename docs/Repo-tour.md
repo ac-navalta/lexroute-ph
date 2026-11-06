@@ -102,7 +102,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | --- | --- | --- |
 | `Design.md` | ✅ | The **why**: problem, idea, hypotheses H1–H5, conditions C0–C8, metrics, the Spiral model. Closest to thesis chapters 1–3 |
 | `Build-specs.md` | ✅ | The **contract**: exact file shapes, settings, prompts, rules and commands. When code and spec disagree, the spec wins and changes first |
-| `Runbook.md`, `Runbook-M0.md`, `Runbook-Full-scale.md` | ✅ | The step list (P1.4, P2.3, …) with "done when" checks. Full scale is the study and the only live view since 2026-11-06; M0 is retired and kept as the record of how the v0 corpus was built. Read the gate checklists at the end of each phase |
+| `Runbook.md`, `Runbook-M0.md`, `Runbook-Full-scale.md` | ✅ | The step list (P1.4, P2.3, …) with "done when" checks. Full scale is the only live view: it runs every step first at M0 scale (small, on v0c), then at full scale. `Runbook-M0.md` is the record of how the v0 corpus was built. Read the gate checklists at the end of each phase |
 | `Testing.md` | ✅ | Kinds of tests and how much code they must cover |
 | `Evidence.md` | ✅ | Decision log and references: why each choice, which paper backs it |
 | `PROGRESS.md` | ✅ | The lab notebook: checklist, every number, fingerprint, decision and correction. Detailed on purpose; not meant to be read top to bottom |
@@ -176,7 +176,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 
 | File | | What it is |
 | --- | --- | --- |
-| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the first real run |
+| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the M0 run |
 
 ### Not built yet (station 4 and the questions)
 
@@ -189,9 +189,9 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `generate.py`, `prompts/`: the answer writer and its prompt files | P3.6 |
 | `llm/vllm_backend.py`, `llm/api_backend.py`: real model connections | P3.6 |
 | `eval/answers.py`, `judge.py`, `cost.py`: grading answers and cost | P3.7, P7 |
-| `notebooks/colab_generate`, `colab_run` | P3.9, P4 |
+| `notebooks/colab_generate`, `colab_run` | P3.9, M0.1, P4 |
 | `configs/models.yaml`, `llm/families.py`: every model's family and roles, and the check that no family plays two roles | P2 (Session 4) |
-| `eval/pilot.py`, `questions/report.py`: the pilot decision rules and the first-batch writer report | P2.4a, P4.3–P4.4 |
+| `eval/pilot.py`, `questions/report.py`: the pilot decision rules and the M0-scale writer report | P2.4a, M0.3, P4.3–P4.4 |
 
 ## 4. Three ideas that hold it together
 
