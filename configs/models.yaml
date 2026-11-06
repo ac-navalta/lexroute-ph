@@ -1,0 +1,81 @@
+# Every model the study may call (Build specs: configs/models.yaml; Design: How the models
+# are chosen). Every LLM call names a key from this file, and llm/families.py checks it:
+# a job refuses to start if a model is used outside its roles, or if two roles share a family.
+#
+# family: who trained it, read from the model card (dates in `family_read`). Two models are in
+# the same family if the same organization trained them, one is fine-tuned, distilled or merged
+# from the other (or both from the same base), or its card says a main part of its training data
+# came from the other's outputs (CONVENTIONS, Models).
+#
+# Hosted models: `base_url` (the provider's OpenAI-compatible chat endpoint) and `api_model` (the
+# provider's model ID) are copied from the provider's own documentation page by a person, and
+# stay null until then (run sheet RS-05, step 1). The API backend refuses a null. `key_env` names
+# the environment variable that holds the key, read from .env (never git).
+# `revision` is added when a model is pinned (P4.6 for answering and judging; before M0-scale
+# generation for the writers: the dated API version, if the provider gives one).
+
+gemma-4-31b:
+  hf_id: google/gemma-4-31B-it
+  family: Google
+  roles: [answering]
+  licence: apache-2.0
+  family_read: "2026-11-06"
+
+sea-lion-v4.5-27b:
+  hf_id: aisingapore/Qwen-SEA-LION-v4.5-27B-IT
+  family: Alibaba           # fine-tuned from Qwen3.6-27B, distilled from Qwen3.5-397B (its card)
+  roles: [answering]
+  licence: mit
+  family_read: "2026-11-06"
+
+qwen-3.6-27b:
+  hf_id: Qwen/Qwen3.6-27B
+  family: Alibaba
+  roles: [answering]
+  licence: apache-2.0
+  family_read: "2026-11-06"
+
+glm-5.2:
+  api: zai
+  family: Z.ai
+  roles: [writing]
+  api_model: null           # TO CONFIRM from Z.ai's API documentation (RS-05 step 1)
+  base_url: null            # TO CONFIRM: the OpenAI-compatible chat endpoint
+  key_env: ZAI_API_KEY
+  thinking: true            # on for every writer call (decided 2026-11-06)
+  max_output_tokens: 8192   # visible reply plus thinking
+  family_read: "2026-11-06"
+
+minimax-m3:
+  api: minimax
+  family: MiniMax
+  roles: [writing]
+  api_model: null           # TO CONFIRM from MiniMax's API documentation (RS-05 step 1)
+  base_url: null            # TO CONFIRM: the OpenAI-compatible chat endpoint
+  key_env: MINIMAX_API_KEY
+  thinking: true
+  max_output_tokens: 8192
+  family_read: "2026-11-06"
+
+muse-glimmer-30b:
+  hf_id: meta-models/Muse-Glimmer-30B
+  family: Meta              # distilled from Meta's Muse Spark (its card)
+  roles: [judging]
+  licence: apache-2.0
+  family_read: "2026-11-06"
+
+gpt-oss-120b:
+  hf_id: openai/gpt-oss-120b
+  family: OpenAI
+  roles: [judging]
+  licence: apache-2.0
+  family_read: "2026-11-06"
+
+deepseek-v4-pro:
+  api: deepseek
+  family: DeepSeek
+  roles: [judging]
+  api_model: null
+  base_url: null
+  key_env: DEEPSEEK_API_KEY
+  family_read: "2026-11-06"

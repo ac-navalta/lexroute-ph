@@ -82,12 +82,14 @@ SAMPLES: dict[type, dict] = {
         "split": "m0",
         "out_of_scope": False,
         "spec": {
+            "writer": "glm-5.2",
             "level": "L2",
             "source_units": ["CC-9001", "CC-9002"],
             "primary_article": "CC-9001",
             "persona": "tenant",
             "question_type": "permission",
             "book": "IV",
+            "topic": None,
             "fil_band_target": "mid",
         },
         "stage_a": {
@@ -104,6 +106,7 @@ SAMPLES: dict[type, dict] = {
             "FIL": {
                 "question_id": "S0142-FIL",
                 "text": "Pwede ba akong i-evict?",
+                "generated": "Pwede ba akong i-evict?",
                 "cs_ratio": 0.2,
                 "cs_band": "mid",
             },
@@ -119,6 +122,24 @@ SAMPLES: dict[type, dict] = {
             "overlap_fil": 0.02,
             "overlap_top10": False,
             "status": "PASS",
+            "llm_votes": [
+                {
+                    "checker": "minimax-m3",
+                    "try": 1,
+                    "answerable": True,
+                    "necessity": "pass",
+                    "sufficient_unit": None,
+                }
+            ],
+            "by_try": [
+                {
+                    "try": 1,
+                    "status": "PASS",
+                    "failed": [],
+                    "band_match": True,
+                    "fil_sha256": "0" * 64,
+                }
+            ],
         },
         "review": {
             "naturalness": "fix",
@@ -126,11 +147,55 @@ SAMPLES: dict[type, dict] = {
             "edited": True,
             "reviewer": "A",
             "notes": "FAKE",
+            "ratings": [
+                {
+                    "rater": "CN",
+                    "naturalness_en": "pass",
+                    "naturalness_fil": "fix",
+                    "equivalent": True,
+                    "minutes": 1.5,
+                    "notes": None,
+                }
+            ],
         },
         "gold": {"statutes": ["CC-9001", "CC-9002"], "decisions": []},
         "reference": {"answer": None, "rubric_points": [], "signed_off": False},
-        "provenance": {"stage_a": {"model": "stub", "prompt_version": "qgen_a_v1"}},
+        "provenance": {
+            "corpus_version": "v0c",
+            "segmentation": None,
+            "stage_a_units": ["CC-9001", "CC-9002"],
+            "try": 1,
+            "calls": [
+                {
+                    "at": "2026-11-01T00:00:00Z",
+                    "step": "stage_a",
+                    "model": "glm-5.2",
+                    "provider": "stub",
+                    "prompt_version": "qgen_a_v1",
+                    "try": 1,
+                    "tokens_in": 300,
+                    "tokens_out": 120,
+                    "tokens_thinking": 900,
+                }
+            ],
+        },
         "history": [{"at": "2026-11-01T00:00:00Z", "step": "P2.6", "change": "edited FIL"}],
+    },
+    s.CallLogLine: {
+        "at": "2026-11-01T00:00:00Z",
+        "seed_id": "S0142",
+        "step": "stage_b_fil",
+        "model": "minimax-m3",
+        "provider": "stub",
+        "prompt_version": "qgen_b_fil_v1",
+        "try": 1,
+        "prompt": "FAKE prompt",
+        "reply": '{"question": "FAKE?"}',
+        "tokens_in": 40,
+        "tokens_out": 8,
+        "tokens_thinking": 0,
+        "latency_ms": 0,
+        "error": None,
     },
     s.RunLogLine: {
         "run_id": "C7_test_20261215_a1b2c3d",
@@ -153,9 +218,11 @@ SAMPLES: dict[type, dict] = {
             {
                 "purpose": "decompose",
                 "model": "stub",
+                "provider": "stub",
                 "prompt_version": "decompose_v1",
                 "tokens_in": 50,
                 "tokens_out": 20,
+                "tokens_thinking": 0,
                 "latency_ms": 3,
             }
         ],

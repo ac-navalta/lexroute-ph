@@ -126,13 +126,20 @@ class ScrapeLogRow(Record):
 # Seed record (P2) -----------------------------------------------------------
 
 
+QuestionType = Literal["definition", "permission", "procedure", "consequence"]
+Naturalness = Literal["pass", "fix", "reject"]
+Status = Literal["PASS", "REGENERATE", "RELABEL", "DROP"]
+
+
 class SeedSpec(Record):
+    writer: str  # a key in configs/models.yaml with the `writing` role
     level: Level
     source_units: list[str] = Field(default_factory=list)
     primary_article: str | None = None
     persona: str
-    question_type: str
+    question_type: QuestionType
     book: str | None = None
+    topic: str | None = None  # out-of-scope seeds only
     fil_band_target: Band
 
 
@@ -156,6 +163,7 @@ class QuestionEN(Record):
 class QuestionFIL(Record):
     question_id: str
     text: str
+    generated: str | None = None  # what Stage B wrote; `text` may be edited at P2.6
     cs_ratio: float | None = Field(default=None, ge=0, le=1)
     cs_band: Band | None = None
 
@@ -163,6 +171,26 @@ class QuestionFIL(Record):
 class Questions(Record):
     EN: QuestionEN | None = None
     FIL: QuestionFIL | None = None
+
+
+class LlmVote(Record):
+    """One writer's answerability and necessity verdict on one try (P2.4)."""
+
+    checker: str
+    try_: int = Field(alias="try", ge=1)
+    answerable: bool | None = None
+    necessity: Literal["pass", "fail", "n/a"]
+    sufficient_unit: str | None = None  # the one unit that covered every point, if any
+
+
+class TryResult(Record):
+    """The checks' outcome for one generation try (the writer report reads these)."""
+
+    try_: int = Field(alias="try", ge=1)
+    status: Status
+    failed: list[str] = Field(default_factory=list)
+    band_match: bool | None = None
+    fil_sha256: str | None = None
 
 
 class Checks(Record):
@@ -175,15 +203,29 @@ class Checks(Record):
     overlap_en: float | None = None
     overlap_fil: float | None = None
     overlap_top10: bool | None = None
-    status: Literal["PASS", "REGENERATE", "RELABEL", "DROP"] | None = None
+    status: Status | None = None
+    llm_votes: list[LlmVote] = Field(default_factory=list)
+    by_try: list[TryResult] = Field(default_factory=list)
+
+
+class Rating(Record):
+    """One blind rater's judgment of one seed (M0-scale rating tabs, P2.4a)."""
+
+    rater: str
+    naturalness_en: Naturalness | None = None
+    naturalness_fil: Naturalness | None = None
+    equivalent: bool | None = None
+    minutes: float | None = Field(default=None, ge=0)
+    notes: str | None = None
 
 
 class Review(Record):
-    naturalness: Literal["pass", "fix", "reject"] | None = None
+    naturalness: Naturalness | None = None
     equivalent: bool | None = None
     edited: bool = False
     reviewer: str | None = None
     notes: str | None = None
+    ratings: list[Rating] = Field(default_factory=list)
 
 
 class Gold(Record):
@@ -195,6 +237,47 @@ class Reference(Record):
     answer: str | None = None
     rubric_points: list[str] = Field(default_factory=list)
     signed_off: bool = False
+
+
+class GenCall(Record):
+    """One LLM call's counts in `provenance.calls` (the full text is in the call log)."""
+
+    at: str
+    step: Literal["stage_a", "stage_b_en", "stage_b_fil", "check"]
+    model: str
+    provider: str
+    prompt_version: str
+    try_: int = Field(alias="try", ge=1)
+    tokens_in: int = Field(ge=0)
+    tokens_out: int = Field(ge=0)
+    tokens_thinking: int = Field(default=0, ge=0)
+
+
+class SeedProvenance(Record):
+    corpus_version: str | None = None
+    segmentation: Literal["cues", "fallback"] | None = None  # L3 seeds: the decision's
+    stage_a_units: list[str] = Field(default_factory=list)
+    try_: int = Field(default=1, alias="try", ge=1)
+    calls: list[GenCall] = Field(default_factory=list)
+
+
+class CallLogLine(Record):
+    """`data/qgen_calls_vN.jsonl`: one line per LLM call in P2.2-P2.4, appended."""
+
+    at: str
+    seed_id: str = Field(pattern=SEED_ID)
+    step: Literal["stage_a", "stage_b_en", "stage_b_fil", "check"]
+    model: str
+    provider: str
+    prompt_version: str
+    try_: int = Field(alias="try", ge=1)
+    prompt: str
+    reply: str | None = None
+    tokens_in: int = Field(default=0, ge=0)
+    tokens_out: int = Field(default=0, ge=0)
+    tokens_thinking: int = Field(default=0, ge=0)
+    latency_ms: int = Field(default=0, ge=0)
+    error: str | None = None
 
 
 class HistoryEntry(Record):
@@ -216,7 +299,7 @@ class Seed(Record):
     review: Review = Field(default_factory=Review)
     gold: Gold = Field(default_factory=Gold)
     reference: Reference = Field(default_factory=Reference)
-    provenance: dict = Field(default_factory=dict)
+    provenance: SeedProvenance = Field(default_factory=SeedProvenance)
     history: list[HistoryEntry] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -244,9 +327,11 @@ class RetrievedItem(Record):
 class LlmCall(Record):
     purpose: Literal["rewrite", "hyde", "decompose", "answer"]
     model: str
+    provider: str = "unknown"  # `vllm` or the API host
     prompt_version: str
     tokens_in: int = Field(ge=0)
     tokens_out: int = Field(ge=0)
+    tokens_thinking: int = Field(default=0, ge=0)
     latency_ms: int = Field(ge=0)
 
 
@@ -379,6 +464,7 @@ JSONL_RECORDS: tuple[type[Record], ...] = (
     DecisionMeta,
     DecisionPassage,
     Seed,
+    CallLogLine,
     RunLogLine,
 )
 JSON_RECORDS: tuple[type[Record], ...] = (CitationGraph,)
