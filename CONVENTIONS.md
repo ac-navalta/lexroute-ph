@@ -26,7 +26,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 ## Data versions
 
-- **v0** is M0 and **v1** onward is full scale, so the two never mix. Files are named `<name>_vN.<ext>`, e.g. `statutes_v0.jsonl`, `index/dense_v0/`.
+- **v0** is the corpus built at M0 scope (done 2026-11-05) and **v1** onward is the study, so the two never mix. Since 2026-11-06 there is no separate M0 run: questions and runs start at v1. Files are named `<name>_vN.<ext>`, e.g. `statutes_v0.jsonl`, `index/dense_v0/`.
 - **Never overwritten.** Every command that writes data takes `--version` and refuses an existing version. A fix is a new version.
 - **A parser fix is a re-parse, not a re-crawl.** A new version that only applies code fixes to an existing corpus is made from the same saved pages with `ingest decisions --pages-from <old>`, so the fixes are its only difference (v0c from v0b, 2026-11-05). A new crawl is for new data (v1).
 - **Promotion:** if a v0 output comes out byte-identical at full scale (same SHA-256), it is promoted to v1 instead of rebuilt.
@@ -35,7 +35,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 ## Splits and the test seal
 
-- **Split names:** `train`, `dev`, `test`, plus `m0` for prototype seeds. M0 seeds later join train, never test.
+- **Split names:** `train`, `dev`, `test`. (`m0` was for prototype seeds and is unused since 2026-11-06.) First-batch seeds are split like the rest.
 - **The seal:** any file whose name starts with `test_` is sealed. Code refuses to read it unless it passes `sealed_test_ok=True`, which only the P6 test run and P7 scoring may do.
 
 ## Runs and the registry
@@ -46,13 +46,21 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 
 ## Gates, tags and code
 
-- **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, `gate-P2`, `gate-P3`, … on the commit that passes the gate. Colab notebooks install the package at a tag, never at a branch.
+- **Gate tags:** `gate-P0`, `gate-P1`, `gate-G2a` (the first P2 batch), `gate-P2`, `gate-P3`, … on the commit that passes the gate. (`gate-M0` is no longer used.) Colab notebooks install the package at a tag, never at a branch.
 - **Step tags:** when a notebook needs code before the next gate, tag the merge commit on `main` with the scope and step, e.g. `m0-p1.6` (agreed 2026-11-04). Never move a tag; a fix gets a new one (`m0-p1.6b`).
 - **Commit messages** start with the runbook step ID: `P1.2: parse article headings`.
 - **Random seed:** `2026`, stored as `seed` in `configs/base.yaml`. Frozen at P0.2.
 - **Configs:** `configs/base.yaml` plus one `cN.yaml` per condition that sets `condition` and only what differs.
 - **Dates and times:** ISO 8601. Timestamps are UTC with a `Z`, e.g. `2026-11-03T16:10:42Z`.
 - **Prompts:** `prompts/<name>_vN.txt`. Once used in a registered run, a prompt is never edited; a change goes into `_v(N+1)`.
+
+## Models (P2, P3.6, P4.3, P4.4; agreed 2026-11-06)
+
+- **Names:** every model has one short key in `configs/models.yaml` (`gemma-4-31b`, `glm-5.2`, `muse-glimmer-30b`, …). Configs, logs and the registry use that key; the file maps it to the Hugging Face ID or API model ID.
+- **Pinning:** open models are pinned to a weights commit, hosted models to a dated API version, recorded as `revision`. A changed revision is a new model for the registry.
+- **Hosted providers:** call the official API. If a model is only reachable through OpenRouter, pin the provider (fallbacks off), because OpenRouter can otherwise serve the same ID from different hosts and precisions. Log the provider on every call. Run hosted batch jobs in off-peak hours where the provider charges less (DeepSeek: off-peak is half price; peak is 01:00–04:00 and 06:00–10:00 UTC, Monday to Friday).
+- **Model family:** two models are in the same family if (1) the same organization trained them, (2) one is fine-tuned, distilled or merged from the other, or both from the same base, or (3) its model card or paper says a main part of its training data came from the other's outputs. Writing, answering and judging never share a family (Design, *How the models are chosen*). Record each model's family in `models.yaml` from its model card, with the date read.
+- **Keys:** API keys live in `.env` under the names in `.env.example`, never in git.
 
 ## Code-switch counting (P2.4, P3.1)
 
@@ -65,7 +73,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
   3. A word in the English wordlist counts as **English**.
   4. Anything else gets language ID, or *unknown* if confidence is low.
 - ratio = English ÷ (English + Tagalog).
-- Bands: low below 0.10, mid 0.10–0.30, high above 0.30 (proposed; confirmed in M0, frozen at P6.1).
+- Bands: low below 0.10, mid 0.10–0.30, high above 0.30 (proposed; confirmed on the first P2 batch, frozen at P6.1).
 
 Still to record at P3.1:
 

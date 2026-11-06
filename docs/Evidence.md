@@ -37,10 +37,15 @@ Each design choice is listed with its evidence and the alternative it beat. Use 
 
 | Decision | Choice | Evidence | Alternative rejected, and why |
 | --- | --- | --- | --- |
-| Generator | Best quality per peso among open (Colab G4) and API models, then frozen | Miranda et al. (2025); Kwon et al. (2023) | Picking by brand or leaderboard alone: FilBench shows rankings don't transfer |
+| How models are chosen | Two stages: the SEA-HELM Filipino leaderboard gives a shortlist and a default; our own pilot keeps the default unless a challenger beats it by a margin fixed in advance (Design, *How the models are chosen*; decided 2026-11-06) | Miranda et al. (2025); Montalan et al. (2025); SEA-HELM (Susanto et al., 2025); engineering judgment on pilot noise (±7–9 points at 114 dev questions) | The leaderboard alone: FilBench shows rankings don't transfer to every task. The pilot alone, highest score wins: at our sizes noise would often choose |
+| Answering models | Gemma 4 31B (default main), SEA-LION v4.5 27B and its base Qwen 3.6 27B, all on the G4; P4.3 picks the main pipeline and thinking mode | SEA-HELM TL snapshot 2026-09-18: Gemma 4 31B is tied with #1 in all 16 views where it appears and is on the price frontier. SEA-LION v4.5's card names Qwen3.6-27B as base (MIT), so the pair isolates regional tuning; with thinking off it leads its base 73.28 vs 67.43, CIs apart | One model only: no replication in a second family. Closed frontier models: tied with Gemma on the leaderboard at 15–100× the price; Gemini 3.8 Flash is measured on dev instead, as a reference |
+| Thinking mode | Off for every pipeline unless on beats off by more than 5 points for the main model on dev | SEA-HELM: Gemma 4 31B loses 1.3 points without thinking (inside the CI). Engineering judgment: thinking off costs 2–3× less G4 time, repeats more reliably, and keeps route costs (H2) about retrieval rather than reasoning length | On by default: costlier and noisier for a difference the leaderboard can't see |
+| Decoding | Temperature 0 unless ≥ 2% of P4.3 answers loop or hit the cap; otherwise the model card's sampling with a fixed seed | Gemma 4 and Qwen 3.6 model cards (read 2026-11-06) recommend sampling at temperature 1.0 in thinking mode and warn of repetition | Temperature 0 unconditionally: may loop with thinking models |
 | Output contract | Unit-ID citations, the question's language, abstention | Gao et al. (2023); Chirkova et al. (2024); Liu et al. (2025); Chen et al. (2024b) | Free-form answers: cannot be verified |
-| Judge | Best agreement per peso, validated and PPI-corrected | Hada et al. (2024); Saad-Falcon et al. (2024) | An unvalidated judge: leans high in Filipino |
-| Model families | Question writer, generator and judge each from a different family | Panickssery et al. (2024) | One family throughout: self-preference and circular questions |
+| Judge | The cheapest of seven setups (Muse Glimmer 30B, gpt-oss-120b, DeepSeek V4 Pro, alone or as a panel) that reaches κ ≥ 0.70 with human grades, ≥ 0.60 on Filipino; PPI-corrected | Hada et al. (2024); Saad-Falcon et al. (2024); Verga et al. (2024) on judge panels | An unvalidated judge: leans high in Filipino. A hosted judge by default: about ₱4,700–16,200 more, needed only if local judges fail the bar |
+| Question writers | GLM 5.2 and MiniMax M3, half the seeds each, each checking the other's seeds; qualified by five bars on the first batch of 50 | Hosted open-weight models from families used nowhere else; SEA-HELM Cultural scores 77.0 and 74.6. Cross-checking avoids self-preference (Panickssery et al., 2024) | Muse Glimmer as a writer: lowest Cultural score (67.2) of the three, and Meta is needed as a judge family. One writer: its style would run through the whole set |
+| Relevance labels for pooling | A judge model labels test pools if it matches the law students on 200 dev pairs; students label a 20% sample | Thomas et al. (2024); Upadhyay et al. (2024) | Fully human pooling: about 120 student hours at 200 test seeds |
+| Model families | Writing, answering and judging use separate families. Same family = same organization, a fine-tune/distillation/merge of the other or a shared base, or documented training on the other's outputs (Design) | Panickssery et al. (2024); model cards read 2026-11-06 (SEA-LION v4.5: Qwen base and teacher; Muse Glimmer: distilled from Meta's Muse Spark) | One family throughout: self-preference and circular questions. Counting only the developer: a fine-tune would hide its base's family |
 
 **Evaluation**
 
@@ -49,7 +54,10 @@ Each design choice is listed with its evidence and the alternative it beat. Use 
 | Question set | Fully synthetic: two-stage blind generation, six automatic checks, human review | Rahmani et al. (2024); Zheng et al. (2025); Montalan et al. (2025) | Hand-written questions: too slow for the timeline; unguided generation: inflated retrieval; translated Filipino: translationese |
 | Split | By primary source article, with an overlap report | Engineering judgment: keeps test articles out of tuning and router training | Seed-only split: articles in test would also have shaped tuning |
 | Code-switch bands | Fixed at 0.10 and 0.30, confirmed in M0, then frozen | Montalan et al. (2025); engineering judgment | Data-driven thirds: balanced, but hard to interpret or pre-register |
-| Robustness | Main comparisons rerun on the low-overlap half and on unedited questions | Zheng et al. (2025) | A human-written replication set: dropped for time |
+| Robustness | Main comparisons rerun on the low-overlap half, on unedited questions, and on each writer's half | Zheng et al. (2025) | A human-written replication set: dropped for time |
+| Test size | 200 test seeds (400 questions) | Paired-proportion power (Connor, 1987): at 15–25% discordant pairs and Holm α 0.025, H1 can detect about 7–9 points; H3's gap change about 9–12 | 100 seeds: H1 could only detect 10–12 points. Sizing from an M0 measuring run: no such run comes before the split (2026-11-06) |
+| Human grading sample | Every answer for a stratified 10% of test seeds, all conditions and pipelines, blind | Saad-Falcon et al. (2024): PPI; engineering judgment: a paired sample corrects the differences the hypotheses test, and grading many answers per question halves the minutes per answer | 15% of answers by condition: unpaired, and it covered one pipeline for the same hours |
+| Delivery | Full scale from the start; M0's question and run checks moved into a first batch of 50 seeds, the P3.9 smoke run and the P4 round | User decision, 2026-11-06. The v0 corpus had already proven the corpus code | A separate M0 run: slower; its measurements would have set test size and H3's status earlier |
 | Gold labels | Generation source + pooled judgments, lawyer-adjudicated | Voorhees and Harman (2005); Cho et al. (2026) | Exhaustive judging: infeasible |
 | Pre-registration | Plan and thresholds locked before the test run | Magesh et al. (2025) | Deciding the analysis after seeing results |
 | Statistics | Paired tests, bootstrap CIs, Holm correction, difference-in-differences, mixed model | Dror et al. (2018); Koehn (2004); Barr et al. (2013); Holm (1979) | Unpaired tests: they ignore the paired design |
@@ -119,6 +127,12 @@ These sources back decisions your review did not cover yet. Everything else cite
 - Rahmani, H. A., Craswell, N., Yilmaz, E., Mitra, B., & Campos, D. (2024). Synthetic test collections for retrieval evaluation. In *Proceedings of SIGIR '24*. [https://doi.org/10.1145/3626772.3657942](https://arxiv.org/abs/2405.07767)
 
 **Standard references cited from memory: confirm page numbers and DOIs before submission**
+
+- Connor, R. J. (1987). Sample size for testing differences in proportions for the paired-sample design. *Biometrics, 43*(1), 207–211.
+- Susanto, Y., et al. (2025). SEA-HELM: Southeast Asian holistic evaluation of language models. arXiv:2502.14301. (Leaderboard: https://leaderboard.sea-lion.ai; confirm the author list.)
+- Thomas, P., Spielman, S., Craswell, N., & Mitra, B. (2024). Large language models can accurately predict searcher preferences. *SIGIR '24*.
+- Upadhyay, S., Pradeep, R., Thakur, N., Craswell, N., & Lin, J. (2024). UMBRELA: UMbrela is the (open-source reproduction of the) Bing RELevance Assessor. arXiv:2406.06519.
+- Verga, P., et al. (2024). Replacing judges with juries: Evaluating LLM generations with a panel of diverse models. arXiv:2404.18796.
 
 - Lewis, P., et al. (2020). Retrieval-augmented generation for knowledge-intensive NLP tasks. *NeurIPS 33*.
 - Kwon, W., et al. (2023). Efficient memory management for large language model serving with PagedAttention. *SOSP '23*. (This is the vLLM paper.)

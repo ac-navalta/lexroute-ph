@@ -1,6 +1,6 @@
-# Progress against the M0 acceptance checklist
+# Progress against the code acceptance checklist
 
-This mirrors *M0 acceptance checklist for the code* in [`Build-specs.md`](Build-specs.md). Tick an item only when it's done and CI is green. Notes give the commit or the file that proves it.
+This mirrors *Code acceptance checklist* (until 2026-11-06, the *M0 acceptance checklist*) in [`Build-specs.md`](Build-specs.md). Tick an item only when it's done and CI is green. Notes give the commit or the file that proves it.
 
 ## Session 1: skeleton (P0.1–P0.3)
 
@@ -368,18 +368,23 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 - [ ] The code-switch counter, with the Filipino fixtures (*i-evict*, *magfile*, *nang/ng*, enclitics).
 - [ ] A test proving no provision text ever reaches a Stage B prompt.
 - [ ] `sheet push` and `sheet pull`, tested against a fake sheet client.
+- [ ] A writer per seed, each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
+- [ ] The hosted API backend for the writers, with the provider pinned and logged (moved up from Session 5).
+- [ ] `configs/models.yaml` and the family check (`llm/families.py`).
+- [ ] First-batch rating tabs and `questions report --by writer`; run sheet and review guide for the first batch (P2.4a).
+- [ ] Open from the Session 4 brief, settle first: D4 (the code-switch counter's frequency rule), D1, D3, D5–D9.
 
-## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
+## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9)
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
-- [ ] The generator wrapper, with vLLM, API and stub backends. *(The interface and stub are done.)*
+- [ ] The generator wrapper, with vLLM, API and stub backends, and the `thinking`, `decoding` and `aux_thinking` settings. *(The interface and stub are done.)*
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
 
-## Final M0 code gate
+## First code gate (was the M0 code gate)
 
 - [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
-- [ ] **On Colab**, the same commands run on the real v0 corpus and M0 seeds with one real generator.
+- [ ] **On Colab**, the same commands run on the real v1 corpus and dev questions with the default generator (the P3.9 smoke run).
 
 ## Not in the checklist, still open from P0 (Gate G0)
 
@@ -394,6 +399,25 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
   - [ ] A person fills in the **TO CHECK** cells (robots.txt and terms for each M0 source) and agrees the Filipino disclaimer.
 - [ ] Reviewer requests sent (P0.4).
 - [ ] Tag `gate-P0`.
+
+## Model selection and the full-scale recalibration (2026-11-06)
+
+**Decisions (user, 2026-11-06).** All the recommendations from the planning session were accepted (Design, *How the models are chosen*):
+
+- Answering: Gemma 4 31B (default main), SEA-LION v4.5 27B and Qwen 3.6 27B, all on the G4. Reference: Gemini 3.8 Flash on dev only.
+- Writers: GLM 5.2 and MiniMax M3, half each, cross-checking; qualified on the first batch. Muse Glimmer is not a writer.
+- Judges: Muse Glimmer 30B, gpt-oss-120b (local), DeepSeek V4 Pro (hosted, used only if needed); P4.4 picks the setup.
+- Setup O1 with the hosted judge only if needed; no closed replication unless the P4.3 trigger fires; no thinking-off test arm; humans grade every answer for 10% of test seeds; no real questions (a limitation).
+- **Full scale from the start.** No separate M0 question or run steps. The v0 corpus stays as built. M0's checks moved into the first P2 batch (P2.4a, gate G2a), the P3.9 smoke run and the P4.3–P4.4 round. Because no measuring run comes before the split, test size is fixed at 200 seeds, and decoding and H3's status are decided on dev at P4.3.
+
+**Live checks (2026-11-06, approved by the user).**
+
+- SEA-LION v4.5 (`aisingapore/Qwen-SEA-LION-v4.5-27B-IT`): base Qwen3.6-27B, distilled from Qwen3.5-397B-A17B on SEA-Instruct-2602, MIT. No other company's model named: family Alibaba, no clash.
+- Muse Glimmer 30B (`meta-models/Muse-Glimmer-30B`): Apache 2.0 plus Meta's usage policy; distilled from Meta's Muse Spark; lists LLM-as-a-judge as an intended use. Reasoning is set by level (low to xhigh) and can't be switched off. About 60 GB in BF16, so it fits the G4. Whether the download is gated was not visible.
+- Gemma 4 31B-it and Qwen3.6-27B: Apache 2.0. Both recommend sampling at temperature 1.0 in thinking mode; neither states a thinking-token budget. Qwen3.6 thinks by default (`enable_thinking: False` switches it off; vLLM ≥ 0.19, `--reasoning-parser qwen3`). Gemma switches with `enable_thinking` or a `<|think|>` system token.
+- Prices (official pages): DeepSeek V4 Pro $1.32 / $3.96 per 1M tokens at peak, half off-peak; MiniMax M3 $0.30 / $1.20 ("permanent 50% off"); GLM 5.2 $1.40 / $4.40. The hosted-judge reserve is about ₱4,700–8,100 off-peak.
+
+**Still open:** Colab's compute units per hour for the G4 (read in Colab's Resources panel); the decision date window for v1; reviewer commitments (about 12 lawyer hours on test items; two law students from P4); ETHICS.md TO CHECK cells for the v1 sources.
 
 ## Spec changes made along the way
 
@@ -418,6 +442,8 @@ No network requests, model downloads or LLM calls. The archive `corpus_v0b_2026-
 | 2026-11-04 | Known-item check, dense index: the pass bar is whole-text self-retrieval at rank 1, and the first-12-words results are a diagnostic. A rerun of `index sanity` adds only missing sections and never recomputes written ones (Build specs, both runbooks, Design, Evidence) | v0b dense: 33 of 40 on first words, with every miss an opening that says little about its unit; the user chose self-retrieval |
 | 2026-11-05 | Build specs, *Known-item index check*, item 2: an opening quoted unbroken in 5 or more units of other `cite_id`s is not eligible | v0c's first check: `GR-262376:ruling:2` opened with a statute's elements quoted in other decisions and ranked 12th (user decision) |
 | 2026-11-05 | Build specs, *Commands by runbook step*: `ingest decisions --pages-from <version>` re-parses another version's saved pages and copies its scrape log; CONVENTIONS: a parser fix is a re-parse, not a re-crawl | v0c: the parser fixes applied to v0b's pages with nothing else changed (user decision) |
+| 2026-11-06 | Design *How the models are chosen* (new); Evidence rows for models, decoding, writers, judge, relevance labels, test size, human sample, delivery; Build specs: `configs/models.yaml`, seed fields `spec.writer`, `spec.batch`, `review.ratings`, `checks.llm_votes`, `provenance.calls`, log fields `provider` and `tokens_thinking`, generator settings `thinking`, `decoding`, `aux_thinking`, the `relevance_v1.txt` prompt, *Pilot decision rules*, commands `questions report` and `pilot relevance`, new tunable numbers; Full-scale runbook P2.4a and gate G2a, P3.9, P4.3–P4.4 as one round, P6.1, P6.3, P7.2, P7.5, P8.4a; CONVENTIONS *Models* | The model-selection method (user decisions, 2026-11-06) |
+| 2026-11-06 | M0 retired: `Runbook-M0.md` kept as the record of the v0 corpus; test size 200 seeds; the M0 checklist renamed the code acceptance checklist; `gate-M0` and split `m0` unused | The user chose to run at full scale from the start |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
 
 ## Small choices made in code (veto any of them)

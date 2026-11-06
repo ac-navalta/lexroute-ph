@@ -31,8 +31,10 @@ The fixture corpus holds about 30 articles and 10 decision passages, stored in `
 | `generate.py` | Unit + integration, stub LLM | Every log line has route, unit IDs, tokens, latency, and GPU or API model; a killed run resumes with nothing missing or duplicated | 85% |
 | `routes/` | Integration, stub LLM | R3 issues at most three sub-queries and one link hop; R2's generated text never reaches the generator | 80% |
 | `scrape/` | Smoke only | Site reachable; rate limit respected; second fetch hits the cache | None |
+| `eval/pilot.py` | Unit, hand-computed cases | Writer bars: 15 of 25 first-try passes = 60% passes, 14 of 25 fails; main pipeline: a challenger 5.0 points ahead keeps Gemma, 5.1 switches; judge: κ 0.70 overall with Filipino 0.58 fails; ties within ₱500 go to higher κ | 95% |
+| `llm/families.py` | Unit | A writer and a judge from the same family stop the job before any call; a model used outside its roles is refused; Gemma (answering) with Gemini (reference) is allowed | 95% |
 
-**Write first.** The four 95% modules come first, in M0. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
+**Write first.** The 95% modules come first, before any real run. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
 
 ## Validity and data checks
 
@@ -56,7 +58,8 @@ These checks protect the *results*, not just the code. Each one catches a failur
 | Determinism | Rerun 20 questions | Different outputs mean the variance must be measured and reported |
 | Hardware consistency | Read the GPU or API model in every log line | A mixed setup means latency cannot be compared; rerun or split the analysis |
 | Completeness | Count question × condition pairs | Gaps or duplicates mean those runs are redone before scoring |
-| Judge agreement | Compare judge and human grades on the calibration set and the P7.5 sample | Below the bar means human grades replace the judge for that metric |
+| Judge agreement | Compare judge and human grades on the calibration set and the P7.5 sample, against the bar (κ ≥ 0.70 overall, ≥ 0.60 on Filipino) | Below the bar means human grades replace the judge for that metric |
+| Role families | `llm/families.py` checks every job against `configs/models.yaml` | A shared family between writing, answering and judging means the job never starts |
 | Overlap audit | Report the overlap distribution, and have humans review the top 10% | High-overlap items are fixed or dropped, and the main results are rerun on the low-overlap half (P8.5) |
 
 ## Reproducing any reported number

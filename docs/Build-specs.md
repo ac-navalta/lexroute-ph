@@ -8,7 +8,7 @@ The Runbook says *what to do next*. This tab says *exactly what to build*: file 
 
 - **default:** a starting value. Change it only in the pilot step named beside it (usually P4), and record the change in the pilot report.
 - **frozen:** locked at a gate. Changing it reopens that gate.
-- **proposed:** our best guess; confirm it in M0.
+- **proposed:** our best guess; confirm it on the first batch or in the P4 pilots.
 
 **Rules for anyone writing code**
 
@@ -39,6 +39,7 @@ lexroute-ph/
     review-guides/        RG-NN-<name>.md: checklists for human review jobs
   configs/
     base.yaml             shared defaults (see Configs and defaults)
+    models.yaml           every model the study may call: family, roles, pinned revision
     c0.yaml … c8.yaml     one per condition; only what differs from base
     frozen_v1.yaml        written at P4.6
   prompts/                one versioned text file per prompt (see Prompt templates)
@@ -56,9 +57,9 @@ lexroute-ph/
     router.py             rule router, silver labels, training, threshold
     routes/               r1.py  r2.py  r3.py
     assemble.py           fuse, deduplicate, budget, abstain
-    llm/                  base.py  vllm_backend.py  api_backend.py  stub.py
+    llm/                  base.py  vllm_backend.py  api_backend.py  stub.py  families.py
     generate.py           prompt contract, checkpointing, logging
-    questions/            plan.py  stage_a.py  stage_b.py  checks.py
+    questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
                           judge.py  stats.py  cost.py
@@ -176,7 +177,9 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | Field | Type | Values or example | Filled at |
 | --- | --- | --- | --- |
 | `seed_id` | string | `S0142` | P2.1 |
-| `split` | string | `train`, `dev`, `test`, or `m0` | P2.5 |
+| `split` | string | `train`, `dev` or `test` (`m0` is unused since 2026-11-06) | P2.5 |
+| `spec.writer` | string | `glm-5.2`, a key in `configs/models.yaml` | P2.1; changes only when a seed is rewritten by the other writer |
+| `spec.batch` | integer | `1` for the first batch of 50, `2` for the rest | P2.1 |
 | `out_of_scope` | bool | `false` | P2.1 |
 | `spec.level` | string | `L1`, `L2`, `L3` | P2.1; may change at P2.4 |
 | `spec.source_units` | list of `cite_id` | `["CC-1670", "CC-1687"]` | P2.1 |
@@ -193,15 +196,16 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `review.naturalness` | string | `pass`, `fix`, `reject` | P2.6 |
 | `review.equivalent` | bool |  | P2.6 |
 | `review.edited`, `review.reviewer`, `review.notes` |  |  | P2.6 |
+| `review.ratings` | list of `{rater, naturalness_en, naturalness_fil, equivalent, minutes}` | one entry per rater; two raters on the first batch, one elsewhere | P2.6; `review.naturalness` and `review.equivalent` hold the settled values |
 | `gold.statutes` | list of `cite_id` |  | P2.1; validated at P2.8 on test |
 | `gold.decisions` | list of `cite_id` |  | P7.2 (test only) |
 | `reference.answer`, `reference.rubric_points`, `reference.signed_off` |  |  | P2.9 (test only) |
-| `provenance` | object | model names, prompt versions, timestamps | every step |
+| `provenance` | object | model names, prompt versions, timestamps; `calls`: a list of `{step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
 | `history` | list | `{at, step, change}` | every change |
 
-The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`).
+The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`). `llm_votes` is a list of `{checker, answerable, necessity}`: the verdict comes from the other writer; the seed's own writer is also run on the first batch and recorded, to show how lenient each writer is with its own work.
 
-**Run log line**: `runs/<run_id>.jsonl`, one line per question per run *(P3.6, M0.1, P5.1, P6.3)*
+**Run log line**: `runs/<run_id>.jsonl`, one line per question per run *(P3.6, P3.9, P4.3, P5.1, P6.3)*
 
 | Field | Example | Notes |
 | --- | --- | --- |
@@ -212,7 +216,7 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `context_units` | list of `unit_id` | What the generator saw, in order |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
-| `llm_calls` | list of `{purpose, model, prompt_version, tokens_in, tokens_out, latency_ms}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer` |
+| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host |
 | `retrieval_ops`, `router_ms`, `total_ms` | integers |  |
 | `hardware` | `NVIDIA RTX PRO 6000` or an API model ID | Read at run start |
 | `error` | null | Filled if the question failed; failed lines are retried, never dropped |
@@ -245,7 +249,8 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 | `review` | The three group members, each in their own filter view | P2.6 |
 | `legal_test` | The law students and the lawyer (test rows only) | P2.8–P2.9 |
 | `pooling` | The law students | P7.2 |
-| `grading` | The law students, blind to condition | P7.5 |
+| `grading` | The law students, blind to condition | P4.4 (calibration), P7.5 |
+| `rate_<initials>` | One group member each, first batch only | P2.6 |
 
 **Columns of `questions` and `review`**
 
@@ -257,6 +262,8 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 | Checks | banned\_terms\_ok, necessity, answerable, near\_duplicate\_of, language\_ok, cs\_ratio, cs\_band, band\_match, overlap\_en, overlap\_fil, overlap\_top10, status | `lexroute questions check` |
 | Split | split | `lexroute questions split` |
 | Review | naturalness (dropdown: pass / fix / reject), equivalent (dropdown: yes / no), reviewer, notes | People |
+
+**First-batch rating tabs** (P2.6). Each of the 50 first-batch seeds is rated by two of the three members, each in their own `rate_<initials>` tab, so no rater sees another's answers. The tabs hide `writer` and list the rows in a shuffled order (seed 2026). Columns: seed\_id, en\_text, fil\_text, naturalness\_en, naturalness\_fil (pass / fix / reject), equivalent (yes / no), minutes, notes. `sheet pull` collects them into `review.ratings`; where the two disagree on a reject, the third member settles it in the `review` tab.
 
 **Colour rules**
 
@@ -329,7 +336,7 @@ r3:
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:
-  threshold: null               # provisional in M0; tuned at P4.5
+  threshold: null               # provisional until P4.5
 
 router:
   type: none                    # none | fixed | rules | learned
@@ -340,10 +347,12 @@ router:
 
 generator:
   backend: vllm                 # vllm | api | stub
-  model: null                   # pinned at P4.3
-  revision: null                # weights hash or dated API version
-  temperature: 0
-  max_output_tokens: 700
+  model: gemma-4-31b            # a key in configs/models.yaml; the main pipeline is set at P4.3
+  revision: null                # weights hash or dated API version, pinned at P4.6
+  thinking: off                 # off | on; P4.3
+  decoding: greedy              # greedy (temperature 0) | model_card (the card's sampling, seed per question); P4.3
+  max_output_tokens: 700        # the visible answer; with thinking on, P4.3 raises the cap to cover thinking
+  aux_thinking: off             # rewrite, decompose, HyDE calls; frozen
 
 prompts:
   answer: prompts/answer_v1.txt
@@ -351,6 +360,24 @@ prompts:
   hyde: prompts/hyde_v1.txt
   decompose: prompts/decompose_v1.txt
 ```
+
+**`configs/models.yaml`**: every model the study may call, with its family and the roles it may play. Every LLM call names a key from this file, and `llm/families.py` checks it. *(P2, P3.6, P4.3, P4.4, P7)*
+
+```
+gemma-4-31b:        {hf_id: google/gemma-4-31B-it, family: Google, roles: [answering], licence: apache-2.0}
+sea-lion-v4.5-27b:  {hf_id: aisingapore/Qwen-SEA-LION-v4.5-27B-IT, family: Alibaba, roles: [answering], licence: mit}
+qwen-3.6-27b:       {hf_id: Qwen/Qwen3.6-27B, family: Alibaba, roles: [answering], licence: apache-2.0}
+gemini-3.8-flash:   {api: google, family: Google, roles: [reference]}
+glm-5.2:            {api: zai, family: Z.ai, roles: [writing]}
+minimax-m3:         {api: minimax, family: MiniMax, roles: [writing]}
+muse-glimmer-30b:   {hf_id: meta-models/Muse-Glimmer-30B, family: Meta, roles: [judging], licence: apache-2.0}
+gpt-oss-120b:       {hf_id: openai/gpt-oss-120b, family: OpenAI, roles: [judging], licence: apache-2.0}
+deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
+```
+
+- `revision` (a weights commit or a dated API version) is added when a model is pinned (P4.6 for answering and judging; before the first batch for writers).
+- Hosted models use the official API. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider.
+- **Family check:** a job refuses to start if a model is used outside its `roles`, or if two roles in the study share a family (`reference` counts as answering). The check reads the whole file, so adding a model with a clashing family fails before anything runs.
 
 **What each condition overrides**
 
@@ -371,17 +398,18 @@ prompts:
 | Parameter | Value | Status | Where it is set |
 | --- | --- | --- | --- |
 | Random seed | 2026 | frozen | P0.2 |
-| Seeds per split | 240 / 60 / 100; out-of-scope about 5% | frozen | P2.1 |
-| M0 seeds | about 50 + about 5 out-of-scope | default | M0 P2.1 |
-| Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed at M0 P2.4; frozen at P6.1 |
-| Near-duplicate similarity | 0.90 (bge-m3 cosine) | proposed | confirmed in M0 |
+| Seeds per split | 240 / 60 / 200; out-of-scope about 5% | frozen (test 200 since 2026-11-06) | P2.1 |
+| First batch | 50 seeds, about 3 of them out-of-scope, half per writer | frozen | P2.1 |
+| Writer bars | first-try pass ≥ 60%; tries ≤ 2.0; band hit ≥ 80%; rejected ≤ 15% per language; equivalent ≥ 85% | frozen | P2, first batch |
+| Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed on the first batch; frozen at P6.1 |
+| Near-duplicate similarity | 0.90 (bge-m3 cosine) | proposed | confirmed on the first batch |
 | Overlap flag | top 10% by ROUGE-L | frozen | P2.4 |
 | Train/dev review sample | 20% | frozen | P2.6 |
 | Annotator calibration | 10 items | frozen | P2.8 |
 | Double annotation | 20% | frozen | P2.8, P7.2 |
 | Lawyer spot-check | 10% of single-annotated items | frozen | P2.8 |
 | BM25 k1 / b | 1.2 / 0.75 | default | P4.2; applied at query time, so no rebuild |
-| Known-item index check | 4 units per stratum (M0), 8 (full scale); 12-word queries; units of 36+ words; pass at top 5 | default | P1.6 |
+| Known-item index check | 4 units per stratum (v0), 8 (v1); 12-word queries; units of 36+ words; pass at top 5 | default | P1.6 |
 | Candidates per ranked list | 20 | default | P4.2 |
 | RRF constant | 60 | fixed | Cormack et al. (2009) |
 | Context budget | 5 articles + 3 passages | default | P4.2 |
@@ -390,17 +418,22 @@ prompts:
 | Decisions added per article | 2 | default | P4.2 |
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none | tuned | P5.4 |
-| Temperature / max output | 0 / 700 tokens | frozen | P4.6 |
-| Judge calibration set | about 120 answers | frozen | P4.4 |
+| Decoding / max output | greedy unless > 2% of P4.3 answers loop; 700 answer tokens, raised to cover thinking if on | default | P4.3; frozen at P4.6 |
+| Main pipeline margin | another model replaces Gemma 4 31B only if > 5 points better; thinking on only if > 5 points better than off | frozen | P4.3 |
+| Reference trigger | Gemini 3.8 Flash > 10 points above the chosen arm reopens the closed replication | frozen | P4.3 |
+| Judge calibration set | 120 answers (40 dev questions × 3 arms); shared 30 for the students' κ | frozen | P4.4 |
+| Judge bar | students κ ≥ 0.60; setup κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10 | frozen | P4.4 |
+| Relevance-label check | 200 dev pairs; model κ ≥ students' κ − 0.05 and recall ≥ 0.80 | frozen | P4.4 |
+| Test rerun | a stratified 25% of test seeds, main pipeline, C0–C7 | frozen | P6.3 |
 | Cross-validation | 5 folds, grouped by primary article | frozen | P5.3 |
 | Pool depth | top 10 per condition | frozen | P7.1 |
-| Human grading sample | 15% of test answers, stratified | frozen | P7.5 |
+| Human grading sample | every answer for 10% of test seeds (stratified by level, band and writer), all conditions and pipelines | frozen | P7.5 |
 | Bootstrap resamples | 10,000 | frozen | P6.1 |
 | Significance | α = 0.05, Holm-corrected | frozen | P6.1 |
 
 ## Prompt templates
 
-Each prompt is a versioned text file in `prompts/`. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them in M0.
+Each prompt is a versioned text file in `prompts/`. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them on the first batch (writer prompts) and in the P3.9 smoke run (pipeline prompts).
 
 ### Stage A: `qgen_a_v1.txt` (P2.2)
 
@@ -592,6 +625,22 @@ SOURCE [{cite_id}]: {source_text}
 Does the source support the claim? Return only JSON: {"supported": true}
 ```
 
+### Relevance label: `relevance_v1.txt` (P4.4, P7.2)
+
+```
+You judge whether a passage from a Philippine Supreme Court decision helps answer
+a question about Philippine civil law.
+
+QUESTION: {question}
+PASSAGE [{unit_id}]: {passage}
+
+Relevant means the passage states a rule, an interpretation or a holding that a
+lawyer would use to answer this question. A passage that only mentions the same
+topic is not relevant. The question may be in English, Filipino or Taglish.
+
+Return only JSON: {"relevant": true, "reason": "one sentence"}
+```
+
 ## Algorithms, step by step
 
 Plain-language recipes for every non-obvious computation. Each names the module that implements it and the step that uses it.
@@ -648,7 +697,7 @@ Record both wordlists' sources in `CONVENTIONS.md`.
      - a heading that is only a roman numeral, a letter or a number ("I", "II", "A", "1") numbers items and keeps the current segment.
 4. **"WHEREFORE" alone is not a cue,** because decisions quote lower-court dispositions that also start with it.
 5. **Fallback.** A decision with no facts, issues or ruling heading has segmentation `fallback`. All of its text is `other`, except the Court's own disposition, which is `ruling`. The disposition runs from the last paragraph starting "WHEREFORE" or "ACCORDINGLY" before "SO ORDERED".
-6. **Passages.** Each segment is cut into passages of about 250 words (default; confirm in M0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.
+6. **Passages.** Each segment is cut into passages of about 250 words (default; confirmed on v0), breaking only between paragraphs and never splitting one. Parts are numbered from 1 within each segment.
 
 ### BM25 index (`index/bm25.py`; P1.6)
 
@@ -684,7 +733,7 @@ The index check uses no hand-written questions (the question set is fully synthe
    - at least 36 words (three times the query length; words split on whitespace);
    - an opening (the first 12 words, casefolded) that no unit with a different `cite_id` shares;
    - an opening that is not **quoted text**: its BM25 tokens (*BM25 index*, item 2), as one unbroken run, occur in fewer than 5 units' tokens of other `cite_id`s, and there are at least 2 of them. Five is the BM25 pass bar: an opening that five other sources contain word for word can't be a fair top-5 item. A statute quoted by one to four decisions stays eligible. (Added 2026-11-05: on v0c, `GR-262376:ruling:2` opened with the elements of trafficking in persons, quoted in other decisions too, and ranked 12th. The index was right; the item was unfair.)
-3. **Sample.** `--per-stratum` units from each stratum (4 in M0, 8 at full scale), drawn with one `random.Random(seed)`, `seed` from base.yaml (2026). Strata are taken in name order, and candidates sorted by `unit_id`. A stratum with fewer eligible units gives all of them.
+3. **Sample.** `--per-stratum` units from each stratum (4 for v0, 8 for v1), drawn with one `random.Random(seed)`, `seed` from base.yaml (2026). Strata are taken in name order, and candidates sorted by `unit_id`. A stratum with fewer eligible units gives all of them.
 4. **Queries.**
    - Both indexes are searched with the unit's first 12 words, as printed.
    - The dense index is also searched with the unit's whole indexed text (*self-retrieval*).
@@ -760,7 +809,7 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 
 ### Split assignment (`questions/split.py`; P2.5)
 
-1. Group seeds by `primary_article`. Each out-of-scope seed is its own group. M0 seeds go to train.
+1. Group seeds by `primary_article`. Each out-of-scope seed is its own group. First-batch seeds are split like every other seed.
 2. Shuffle the groups with the fixed seed.
 3. Assign each group to the split that is furthest below its target within the group's stratum (level × band).
 4. Check that each split is within ±5% of its target. If not, reshuffle with the next seed and record the seed used.
@@ -782,6 +831,18 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
    - *supported*: the `support_v1` prompt passes on the sentence that cites it
 3. **Precision** = supported ÷ cited. **Recall** = gold statutes cited ÷ gold statutes.
 
+### Pilot decision rules (`eval/pilot.py`; P2 first batch, P4.3, P4.4)
+
+Each rule is fixed here before its pilot runs (Design, *How the models are chosen*). The code computes the numbers and prints the decision the rule gives; people confirm it in the pilot report.
+
+1. **Writers (first batch, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%).
+2. **Decoding (P4.3).** Share of answers that hit the token cap or repeat a 20-token span three times. Temperature 0 is kept if the share is ≤ 2%.
+3. **Main pipeline and thinking mode (P4.3).** Gates per arm: Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. Score = the judge's correct rate on in-scope questions (EN and FIL together). Each model's best arm is compared with Gemma 4 31B's best arm; another model becomes main only if it is more than 5 points higher. Then, for the main model, thinking is on only if the on arm is more than 5 points above the off arm. The reference model is compared with the chosen arm: more than 10 points higher prints a warning that reopens the closed-replication question.
+4. **Judge (P4.4).** Cohen's κ on correct/incorrect between the two students on their shared answers; κ between each of the seven setups and the settled human grade, overall, on English and on Filipino. A setup passes at κ ≥ 0.70 overall, ≥ 0.60 on Filipino, and Filipino κ ≥ English κ − 0.10, provided the students reached κ ≥ 0.60. Among passing setups, the cheapest wins (API pesos + G4 hours × the Colab rate); costs within ₱500 are tied, then higher overall κ.
+5. **Relevance labels (P4.4).** κ between the students; κ between the model and the settled label; the model's recall of human-relevant passages. The model labels test pools if its κ ≥ the students' κ − 0.05 and its recall ≥ 0.80.
+
+Every κ is reported with a bootstrap 95% CI (resampling questions), so the margin of error is visible.
+
 ### Pooling and judge correction (`eval/`; P7.1, P7.6)
 
 - **Pool** = for each test question, the union of the top 10 fused units from every condition C1–C7 (C0 retrieves nothing).
@@ -802,7 +863,7 @@ Every runbook step that touches data has one command. They all follow the same r
 - Long commands resume from their checkpoint.
 - Every command that writes data takes `--version`.
 
-Versions below show M0 (`v0`); full scale uses `v1`.
+Versions below show `v0`, the corpus built before 2026-11-06; the study's data is `v1`.
 
 **Setup and corpus**
 
@@ -826,10 +887,11 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P2.1 | `lexroute questions plan --version v0 --n 50 --books <list>` | `generation_plan_v0.csv`, spec fields |
+| P2.1 | `lexroute questions plan --version v1 --n 500 --batch1 50 --writers glm-5.2,minimax-m3` | `generation_plan_v1.csv`, spec fields (writers alternate within level × band × Code book, seed 2026) |
 | P2.2 | `lexroute questions stage-a --version v0` | `stage_a` fields |
 | P2.3 | `lexroute questions stage-b --version v0` | `questions` fields |
-| P2.4 | `lexroute questions check --version v0` | `checks` fields, `check_report_v0.md` |
+| P2.4 | `lexroute questions check --version v1 [--checker other\|all] [--batch 1]` | `checks` fields, `check_report_v1.md` |
+| P2 first batch | `lexroute questions report --version v1 --by writer` | `docs/cards/writer_check_v1.md`: each bar, each writer's value, the decision the rule gives |
 | P2.4–P2.9 | `lexroute sheet push` / `lexroute sheet pull --tab <tab>` | The sheet ↔ the JSONL |
 | P2.5 | `lexroute questions split --version v1` | `split` field |
 | P2.6 | People review in the sheet, then `lexroute sheet pull` and `lexroute questions check --changed-only` | `review` fields |
@@ -839,8 +901,8 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split m0` | `runs/<run_id>.jsonl`, a registry row |
-| P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `abstain --split dev` | Sections of `pilot_report.md` |
+| P3.9, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split dev [--model <key>] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row. `--model` swaps the answering model (the other pipelines); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun) |
+| P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `relevance` / `abstain --split dev` | Sections of `pilot_report.md`, each ending with the decision its rule gives |
 | P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
 | P5.2 | `lexroute router labels --runs <run_ids>` | `silver_labels_v1.csv` |
 | P5.3 | `lexroute router train --features complexity` (C6), then `--features complexity,language` (C7) | `router_c6_v1`, `router_c7_v1`, the CV table |
@@ -862,9 +924,9 @@ Versions below show M0 (`v0`); full scale uses `v1`.
 | P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
 | Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
 
-## M0 acceptance checklist for the code
+## Code acceptance checklist
 
-The code is ready for M0 when every box below is ticked. Build in this order. Each block is a sensible size for one coding session, and each ends with CI green.
+This was the *M0 acceptance checklist* until 2026-11-06, when the separate M0 run was dropped. The code is ready for the first full-scale real runs (the first batch, then the P3.9 smoke run) when every box below is ticked. Build in this order. Each block is a sensible size for one coding session, and each ends with CI green.
 
 **Session 1: skeleton** (P0.1–P0.3)
 
@@ -894,19 +956,23 @@ The code is ready for M0 when every box below is ticked. Build in this order. Ea
 - [ ] The code-switch counter, with the Filipino fixtures (*i-evict*, *magfile*, *nang/ng*, enclitics).
 - [ ] A test proving no provision text ever reaches a Stage B prompt.
 - [ ] `sheet push` and `sheet pull`, tested against a fake sheet client.
+- [ ] A writer per seed (`questions plan --writers`), each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
+- [ ] The hosted API backend for the writers, with the provider pinned and logged on every call (moved up from Session 5).
+- [ ] `configs/models.yaml` and the family check, with a test that a clashing family stops a job before any call.
+- [ ] First-batch rating tabs (`rate_<initials>`, writer hidden, shuffled) and `questions report --by writer`.
 
-**Session 5: runs** (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
+**Session 5: runs** (P3.1–P3.4, P3.6, P3.8–P3.9)
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`.
-- [ ] The generator wrapper, with vLLM, API and stub backends.
+- [ ] The generator wrapper, with vLLM, API and stub backends, the `thinking`, `decoding` and `aux_thinking` settings, and `tokens_thinking` in every log line.
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
 
-**Final M0 code gate**
+**First code gate**
 
 - [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
-- [ ] **On Colab**, the same commands run on the real v0 corpus and M0 seeds with one real generator.
+- [ ] **On Colab**, the same commands run on the real v1 corpus and dev questions with the default generator (the P3.9 smoke run).
 
-**Not yet:** pilots (P4), learned routers (P5), judge scoring and PPI (P7.6) and analysis (P8). Their commands may stay as stubs until after the M0 gate.
+**Not yet:** pilots (P4), learned routers (P5), judge scoring and PPI (P7.6) and analysis (P8). Their commands may stay as stubs until after the first code gate.
 
 **Always left to people:** starting live scraping, choosing models, contacting reviewers, and anything that sends data outside the project.

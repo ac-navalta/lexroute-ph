@@ -1,10 +1,10 @@
 # Runbook · Full scale
 
-The complete study, P0 to P8. Building the prototype? Use the M0 prototype view first; its step IDs match this one. Full-scale outputs are version v1 onward.
+The complete study, P0 to P8. Since 2026-11-06 this is the only runbook: the separate M0 run was dropped, and its checks moved into the first P2 batch (P2.4a), the P3.9 smoke run and the P4 round. The M0 view stays as the record of the v0 corpus. Outputs are version v1 onward.
 
 ## P0 · Setup and conventions
 
-P0 makes the study reproducible before any data exists: one codebase, one set of naming rules, one place to log runs, and reviewers lined up. After M0, only P0.4 (reviewers) and P0.5 (terms for the full-scale sources) may still be open.
+P0 makes the study reproducible before any data exists: one codebase, one set of naming rules, one place to log runs, and reviewers lined up. Most of P0 is done. Still open: P0.4 (reviewers) and P0.5 (terms for the v1 sources).
 
 ### P0.1 Create the repository and environment
 
@@ -24,7 +24,7 @@ P0 makes the study reproducible before any data exists: one codebase, one set of
   - **Seed and question IDs:** `S0001`, `S0001-EN`, `S0001-FIL`.
   - **Data versions:** `corpus_v1`, `questions_v1`, each with a SHA-256 hash recorded in its data card.
   - **Run IDs:** condition\_split\_date\_commit, e.g. `C7_test_20261215_a1b2c3d`. A second new run with the same ID gets `_2`, `_3`, …; resuming keeps the ID.
-  - **Gate tags:** `gate-P0`, `gate-M0`, `gate-P1`, and so on.
+  - **Gate tags:** `gate-P0`, `gate-P1`, `gate-G2a`, `gate-P2`, and so on (`gate-M0` is no longer used).
   - **Random seed:** one fixed value, stored in the configs, used for sampling, cross-validation and bootstrapping.
 - **Output:** `CONVENTIONS.md`.
 - **Done when:** all three members have read it and agree.
@@ -71,7 +71,7 @@ P0 makes the study reproducible before any data exists: one codebase, one set of
 
 ## P1 · Build the corpus
 
-P1 turns raw statutes and decisions into versioned, searchable units with metadata, citation links and two indexes. After M0 the statutes may already be final: if a rerun gives the same hash, promote them from v0 to v1 and finish the validity check. Decisions are rerun on the full date window. Every output is v1. Lead: Data lead. Design reference: *The data layer*.
+P1 turns raw statutes and decisions into versioned, searchable units with metadata, citation links and two indexes. The v0 corpus (v0c, 2026-11-05) proved the code on the Civil Code and one year of decisions. v1 adds RA 9653, Rule 70 and the full date window. If the Civil Code units come out with the same hash, promote them from v0 to v1 and finish the validity check. Every output is v1. Lead: Data lead. Design reference: *The data layer*.
 
 ### P1.1 Collect the statutes
 
@@ -149,7 +149,7 @@ P1 turns raw statutes and decisions into versioned, searchable units with metada
 
 ## P2 · Build the question set
 
-P2 produces the bilingual question set, its splits and the test answer key. Every question is generated in two stages, checked automatically, then reviewed by people; none is hand-written. After M0, keep the question-writer family, the prompts and the band cut-offs M0 settled. Lead: Questions lead. Design reference: *Question set and gold labels*.
+P2 produces the bilingual question set, its splits and the test answer key. Every question is generated in two stages, checked automatically, then reviewed by people; none is hand-written. P2 runs in two batches: the first 50 seeds qualify the two question writers and test the prompts, checks and band cut-offs (P2.4a, gate G2a); the other 450 are generated only after that gate passes. Lead: Questions lead. Design reference: *Question set and gold labels*.
 
 In practice, P2 runs in one shared sheet: notebook cells fill columns, and people fill review columns with dropdowns.
 
@@ -160,16 +160,17 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
      - L1: single in-force articles
      - L2: article pairs linked by a cross-reference or an exception
      - L3: article + decision pairs from the citation graph
-  2. Draw about 400 seeds by quota: about a third per level; spread across Code books; a mix of personas and question types; a target code-switch band for each Filipino version, about a third per band.
-  3. Plan about 5% out-of-scope seeds, each with a topic outside the corpus (labour, tax, criminal penalties).
-  4. Use the fixed random seed, and write each seed as a row in the question sheet.
+  2. Draw about 500 seeds by quota (240 train, 60 dev, 200 test after P2.5): about a third per level; spread across Code books; a mix of personas and question types; a target code-switch band for each Filipino version, about a third per band.
+  3. Mark a stratified 50 as the first batch, and assign each seed a writer (GLM 5.2 or MiniMax M3), alternating within level × band × Code book.
+  4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus (labour, tax, criminal penalties), split across the writers.
+  5. Use the fixed random seed, and write each seed as a row in the question sheet.
 - **Output:** `generation_plan_v1.csv`; the sheet's questions tab.
 - **Done when:** every quota is met, or each shortfall is noted.
 
 ### P2.2 Stage A: provision to situation
 
 - **Do:**
-  1. For each seed, the question writer reads the source units and writes a lay situation, the legal issue, and draft answer points. Its model family must differ from every generator and judge candidate.
+  1. For each seed, its assigned writer reads the source units and writes a lay situation, the legal issue, and draft answer points. The writers' families (Z.ai, MiniMax) play no other role in the study.
   2. Give it the article's banned-terms list (its most distinctive words, extracted automatically) and forbid them.
   3. For out-of-scope seeds, it gets the outside topic instead of a provision.
   4. Log every prompt and output.
@@ -186,27 +187,48 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
 ### P2.4 Run the automatic checks
 
 - **Do:**
-  1. Run the six checks: banned terms, necessity (L2/L3), answerability, near-duplicate, language ID, band match. LLM-based checks use the question-writer model.
+  1. Run the six checks: banned terms, necessity (L2/L3), answerability, near-duplicate, language ID, band match. LLM-based checks are run by the other writer, so no writer passes its own seeds.
   2. Record ROUGE-L overlap for every question and flag the top 10%.
   3. For out-of-scope seeds, retrieve with R1 and flag the top results for a reviewer.
   4. Regenerate, relabel (an L2/L3 seed failing necessity becomes L1) or drop each failure. Rerun the checks on changed rows.
 - **Output:** check columns and a status column; `check_report_v1.md` (pass rates per check).
 - **Done when:** every remaining seed shows PASS.
 
+### P2.4a First-batch check (gate G2a)
+
+- **Do:**
+  1. Generate, then check, the first batch only (50 seeds, `spec.batch = 1`, half per writer), with P2.2–P2.4. LLM checks run with `--checker all`, so each writer also checks its own seeds for the record.
+  2. Rate every first-batch seed blind: two of the three members each, in their own `rate_<initials>` tab (writer hidden, rows shuffled), logging minutes per seed. The third member settles any disagreement on a reject.
+  3. Run `lexroute questions report --by writer` and apply the writer rule (Design, *How the models are chosen*, MS2): a writer is used if it clears all five bars.
+     - Both clear: they write the remaining seeds half each.
+     - One clears: it writes the rest, and it rewrites the other writer's first-batch seeds.
+     - Neither: revise the Stage A and B prompts once (new `_v2` files), rerun on 20 new seeds, and the team decides.
+  4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why.
+  5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new questions version (`v1b`); never edit a version in place.
+- **Output:** `docs/cards/writer_check_v1.md`; the first-batch section of `check_report_v1.md`; a run report.
+- **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked.
+- **Why:** this replaces the separate M0 question run (dropped 2026-11-06). The writers, prompts, checks and cut-offs are confirmed on 50 seeds before the other 450 are made.
+
+**Gate G2a (first batch)**
+
+- [ ] 50 first-batch seeds generated, checked by both writers, and rated blind by two members each.
+- [ ] Writer decision recorded by the MS2 rule.
+- [ ] Band cut-offs confirmed or adjusted once, with the reason.
+- [ ] Every bug found is fixed, with a new prompt or data version where needed.
+
 ### P2.5 Assign the splits
 
 - **Do:**
   1. Group seeds by primary source article, so every seed built on one article lands in the same split.
   2. Keep both language versions of a seed together.
-  3. Assign about 240 / 60 / 100 seeds to train / dev / test, stratified by level and code-switch band. Spread out-of-scope seeds across all three.
-  4. Put the M0 seeds in train.
+  3. Assign about 240 / 60 / 200 seeds to train / dev / test, stratified by level, code-switch band and writer. Spread out-of-scope seeds across all three. First-batch seeds are split like the rest.
 - **Output:** a split column in the sheet.
 - **Done when:** the counts are met and no primary article appears in two splits.
 
 ### P2.6 Human review
 
 - **Do:**
-  1. Review every test seed, plus a random 20% of train and dev seeds. If the sample's rejection rate is high, review them all.
+  1. Review every test seed, plus a random 20% of train and dev seeds. If the sample's rejection rate is high, review them all. First-batch seeds keep their P2.4a ratings; log minutes per seed as there.
   2. For each pair, judge naturalness (pass, fix or reject) and pair equivalence (yes or no). Edit the Filipino directly when it is close.
   3. Look at every top-10% overlap item.
   4. Confirm out-of-scope seeds: nothing in the corpus governs them.
@@ -221,7 +243,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   1. Export `train_v1.jsonl`, `dev_v1.jsonl` and `test_v1.jsonl`, and hash the test file.
   2. Write `questions_card_v1.md`:
      - counts per split × level × band × Code book
-     - check pass rates and review rejection rates
+     - check pass rates and review rejection rates, per writer
      - the overlap distribution
      - model and prompt versions
      - the share of test gold articles that also appear in train gold
@@ -254,7 +276,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
 
 ## P3 · Build the pipeline
 
-P3 builds every online stage plus the scoring code, each with its tests, so that any condition runs from one command and one config. After M0, P3.1–P3.8 already exist: check them against the full data, then rerun P3.9. Lead: Pipeline lead. Design reference: *The online path*. Test cases and coverage targets are in the Testing tab.
+P3 builds every online stage plus the scoring code, each with its tests, so that any condition runs from one command and one config. P3 is built against the fixture corpus with a stub LLM; P3.9 is its first real run, on v1. Lead: Pipeline lead. Design reference: *The online path*. Test cases and coverage targets are in the Testing tab.
 
 ### P3.1 Query features
 
@@ -291,9 +313,9 @@ P3 builds every online stage plus the scoring code, each with its tests, so that
 - **Do:**
   1. Put one interface over two backends: vLLM for open models, provider SDKs for API models.
   2. Write the prompt contract (v1).
-  3. Set temperature 0 and a fixed maximum output length.
+  3. Support the `thinking`, `decoding`, `max_output_tokens` and `aux_thinking` settings (Build specs, *Configs and defaults*), and refuse a model whose family breaks the role-family rule.
   4. Checkpoint and resume after every question.
-  5. Log one line per call: route, unit IDs, tokens, latency, and the GPU name or API model ID.
+  5. Log one line per call: route, unit IDs, tokens (thinking separately), latency, the GPU name or API model ID, and the provider.
 - **Output:** `generate.py`, `prompts/answer_v1.txt`, tests with a stub LLM.
 - **Done when:** a killed run resumes with no missing or duplicated questions.
 
@@ -319,9 +341,13 @@ P3 builds every online stage plus the scoring code, each with its tests, so that
 
 ### P3.9 Smoke run
 
-- **Do:** run 10 questions through each config, using M0 seeds or dev.
-- **Output:** smoke logs, with their registry rows.
-- **Done when:** every log passes the schema check.
+- **Do:**
+  1. Run 10 dev questions through each config on the v1 corpus with Gemma 4 31B.
+  2. Run the same 10 through C2 with SEA-LION v4.5 and Qwen 3.6 27B, each with thinking on and off.
+  3. Record tokens (thinking separately), G4-seconds per question, and any answer that loops or hits the cap.
+- **Output:** smoke logs, with their registry rows; a measurements section in `pilot_report.md` that sets the budget for P4–P6.
+- **Done when:** every log passes the schema check, and every answering model loads and follows the answer contract.
+- **Why:** this is the first real run of the pipeline code, replacing the dropped M0 run (2026-11-06).
 
 **Gate G3**
 
@@ -333,7 +359,7 @@ P3 builds every online stage plus the scoring code, each with its tests, so that
 
 ## P4 · Pilots and freeze
 
-P4 picks every open component on the dev split, then freezes them all in one config. Order matters: retrieval choices first, then the generator, then the judge, because each depends on the one before. Lead: Pipeline lead.
+P4 picks every open component on the dev split, then freezes them all in one config. Order matters: retrieval choices first, then the generator and the judge, which share one round of answers (P4.3–P4.4). Every rule is fixed in Design (*How the models are chosen*) before the pilot runs. Lead: Pipeline lead.
 
 ### P4.1 Embedder pilot
 
@@ -352,32 +378,39 @@ P4 picks every open component on the dev split, then freezes them all in one con
   - two or three context budgets
   - R3 hop and iteration caps
 
-  Choose by retrieval metrics and cost.
+  Choose by retrieval metrics and cost. R2 and R3 use Gemma 4 31B, the default main model, for rewriting and decomposing. If P4.3 picks another main model, rerun the R2 and R3 rows with it (retrieval metrics only, no human work).
 - **Output:** a settings table in the pilot report.
 - **Done when:** each setting has one chosen value.
 
 ### P4.3 Generator pilot
 
-- **Do:**
-  1. Shortlist two or three open models (they must fit the G4's 96 GB, and should include a Southeast Asian regional model) and two or three low-cost API models, from different families. Use current FilBench rankings and API prices.
-  2. Run each under R1 on about 50 dev seeds per language.
-  3. Measure citation precision and answer-language fidelity automatically on every answer. Have the group grade 30 answers per model with the rubric. Compute pesos per 100 questions.
-  4. Pick the best quality per peso, then pin the exact version (weights revision or dated API version).
-- **Output:** a generator table in the pilot report.
-- **Done when:** one generator is chosen and pinned.
-- **Why:** regional models underperformed on FilBench (Miranda et al., 2025).
-
-### P4.4 Judge pilot
+P4.3 and P4.4 run as one round on the same answers. The answering models and the judge models come from different families, so one set of answers and one set of human grades can choose both. Order: generate (P4.3 step 1), choose the judge (P4.4), then rank the answering models with that judge (P4.3 steps 2–4).
 
 - **Do:**
-  1. Write the agreement bar down before running anything.
-  2. Have the law students grade about 120 pilot answers, stratified by language, code-switch band and complexity. This is the calibration set.
-  3. Score the same answers with two or three open and two or three API judge candidates. None may share a family with the generator or the question writer.
-  4. Compute agreement with the human grades (κ for correct/incorrect, Spearman ρ for scores).
-  5. Pick the cheapest judge that clears the bar.
-- **Output:** the calibration set, and a judge table in the pilot report.
-- **Done when:** one judge clears the bar and is pinned.
-- **Why:** LLM judges lean high in lower-resource languages (Hada et al., 2024) and favor their own family (Panickssery et al., 2024).
+  1. Run every dev question under R1 (C2) with six arms: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B, each with thinking on and off, at temperature 0. Also run Gemini 3.8 Flash as a reference (hosted; measured, never chosen). Every judge candidate scores every answer.
+  2. Apply the gates to each arm: Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%.
+  3. Apply the rule (Build specs, *Pilot decision rules*):
+     - **Decoding:** keep temperature 0 if ≤ 2% of answers loop or hit the cap; otherwise rerun with the model card's sampling and a fixed seed per question, and apply the rule to those answers.
+     - **Main pipeline:** Gemma 4 31B, unless another model's best arm beats Gemma's best arm by more than 5 points of in-scope correctness.
+     - **Thinking:** off for every pipeline, unless on beats off by more than 5 points for the main model. If on, set the token cap from the measured thinking lengths.
+     - **Reference:** if Gemini 3.8 Flash beats the chosen arm by more than 10 points, stop: the team reconsiders a closed-model replication. Otherwise record the gap for the limitations.
+  4. Measure C1's English − Filipino gap on dev with the main model (one extra C1 run). If it is smaller than the change the 200-seed test can detect (about 9–12 points), H3 will be pre-registered as an estimate (P6.1).
+  5. Pin each answering model's weights revision in `configs/models.yaml`.
+- **Output:** a generator table in the pilot report: every arm's gates, correctness by language, tokens and G4-seconds per answer, and the decision each rule gives.
+- **Done when:** the main pipeline, the thinking mode, the decoding and H3's status are recorded, each by its rule.
+- **Why:** leaderboard rankings don't transfer to every task (Miranda et al., 2025), and pilots this small are noisy, so the leaderboard's default holds unless it is clearly beaten.
+
+### P4.4 Judge pilot (correctness and relevance labels)
+
+- **Do:**
+  1. **Calibration set:** draw 120 P4.3 answers, 40 dev questions × 3 of the six arms, stratified by language, code-switch band, level and arm (no Gemini answers). The law students grade them with the rubric in the `grading` tab, blind to the arm. Both grade a shared 30; the rest are split. Before grading, both grade the same 10 and settle their differences.
+  2. If the students agree at κ < 0.60, fix the grading guide and regrade before choosing any judge.
+  3. Score the calibration set with seven setups: Muse Glimmer 30B, gpt-oss-120b and DeepSeek V4 Pro, each alone; each pair (correct only if both say so); all three by majority. Judges run with thinking on.
+  4. A setup passes at κ ≥ 0.70 with the settled human grade overall, ≥ 0.60 on Filipino answers, and Filipino κ no more than 0.10 below English κ. Pick the cheapest passing setup (ties within ₱500 go to the higher κ). If none passes, revise the judge prompt once (`judge_v2`); if still none, the team decides and the thesis reports it.
+  5. **Relevance labels:** draw 200 (question, decision passage) pairs from the P4.2 dev pools, stratified by language. Both students label all 200; the local judge models label them with `relevance_v1.txt`. A model labels the test pools at P7.2 if its κ with the settled label is at least the students' κ minus 0.05 and it finds ≥ 80% of the passages the students called relevant.
+- **Output:** the calibration set, a judge table and a relevance-label table in the pilot report.
+- **Done when:** one judge setup clears the bar and is pinned, and the relevance-label decision is recorded.
+- **Why:** LLM judges lean high in lower-resource languages (Hada et al., 2024) and favor their own family (Panickssery et al., 2024). Panels of judges from different families can match a single strong judge (Verga et al., 2024). LLM relevance labels can match human ones (Thomas et al., 2024; Upadhyay et al., 2024), but only a check on our data shows whether they do here.
 
 ### P4.5 Abstention threshold
 
@@ -387,15 +420,16 @@ P4 picks every open component on the dev split, then freezes them all in one con
 
 ### P4.6 Freeze config v1
 
-- **Do:** write every chosen value into `configs/frozen_v1.yaml`, finish the pilot report, and tag the commit.
+- **Do:** write every chosen value into `configs/frozen_v1.yaml`, pin every model revision in `configs/models.yaml`, finish the pilot report, and tag the commit.
 - **Output:** `frozen_v1.yaml`, `pilot_report.md`.
 - **Done when:** all three members sign off.
 
 **Gate G4**
 
 - [ ] Embedder, retrieval settings, generator, judge and abstention threshold are all chosen on dev only.
-- [ ] The generator and judge are from different families, and both are pinned.
-- [ ] The judge clears the pre-set agreement bar.
+- [ ] The role-family check passes, and every model is pinned.
+- [ ] The judge setup clears the pre-set agreement bar, and the relevance-label decision is recorded.
+- [ ] The main pipeline, thinking mode, decoding and H3's status are recorded by their rules.
 - [ ] The pilot report is complete.
 - [ ] Tag `gate-P4`.
 
@@ -405,7 +439,7 @@ P5 teaches the router which route each kind of question needs, using only the tr
 
 ### P5.1 Run every route on the train split
 
-- **Do:** with `frozen_v1.yaml`, run R1, R2 and R3 on every train question, and log each one in the registry.
+- **Do:** with `frozen_v1.yaml` (the main pipeline), run R1, R2 and R3 on every train question, and log each one in the registry. The other two pipelines reuse the router trained here.
 - **Output:** three train logs, one per route.
 - **Done when:** every train question has an answer from all three routes.
 
@@ -463,6 +497,9 @@ P6 locks the analysis plan in writing, proves the pipeline is sound on dev, then
   - conditions C0–C8 and the frozen config versions
   - every metric and how it is computed
   - the thresholds: cost margin, minimum correctness gain, judge-agreement bar, code-switch band cut-offs
+  - the three pipelines and which one is main; the frozen judge setup; the human grading sample (10% of test seeds, every answer)
+  - the smallest difference each hypothesis can detect at 200 test seeds, and whether H3 is a test or an estimate (P4.3)
+  - the secondary analyses: H1–H4 on the other two pipelines, and the regional-tuning gap (SEA-LION v4.5 vs Qwen 3.6 27B)
   - the statistical tests and the Holm correction
   - exclusion rules: a run that fails a validity check is fixed and rerun, never silently dropped
 - **Output:** `prereg.md`, tagged `prereg-v1`.
@@ -482,9 +519,10 @@ P6 locks the analysis plan in writing, proves the pipeline is sound on dev, then
 ### P6.3 Run the test
 
 - **Do:**
-  1. Run C0–C7 on `test_v1`, on one serving setup, within one short window.
-  2. Give every run a registry row before it starts, and keep checkpointing on.
-  3. Save every raw response.
+  1. Run C0–C7 on `test_v1` for each of the three pipelines, on one serving setup, within one short window.
+  2. Rerun a stratified 25% of test seeds through C0–C7 with the main pipeline (`--sample-seeds 0.25`), to measure run-to-run variation. The first run is the one analysed.
+  3. Give every run a registry row before it starts, and keep checkpointing on.
+  4. Save every raw response.
 - **Output:** one raw log per condition per question set.
 - **Done when:** every condition has answered every test question.
 
@@ -516,9 +554,9 @@ P7 turns the raw test logs into every number the analysis needs. Retrieval is sc
 ### P7.2 Judge the relevance of pooled decisions
 
 - **Do:**
-  1. Both annotators judge a shared 20% of the pools, giving κ.
-  2. They split the rest between them.
-  3. The lawyer resolves the disagreements.
+  1. If the P4.4 relevance check passed, the chosen model labels every pooled unit with `relevance_v1.txt`. The annotators then judge a stratified 20% sample, with a shared part for κ, and the model–human agreement is reported. Otherwise:
+  2. Both annotators judge a shared 20% of the pools, giving κ, and split the rest between them.
+  3. Either way, the lawyer resolves the human disagreements.
 
   Unjudged units count as not relevant.
 - **Output:** `qrels_v1.jsonl` (statute gold plus decision judgments), and an updated `agreement_report.md`.
@@ -542,15 +580,15 @@ P7 turns the raw test logs into every number the analysis needs. Retrieval is sc
 ### P7.5 Human grading sample
 
 - **Do:**
-  1. Draw a stratified sample of about 15% of test answers, across condition, language, code-switch band and complexity.
-  2. Annotators grade them with the rubric, **blind to the condition**.
+  1. Draw a stratified 10% of test seeds, by level, code-switch band and writer.
+  2. Annotators grade every answer for those seeds (all conditions, both languages, all three pipelines) with the rubric, in a shuffled order, **blind to condition and pipeline**.
 - **Output:** `human_grades_v1.csv`.
 - **Done when:** the whole sample is graded.
 
 ### P7.6 Judge scoring and correction
 
 - **Do:**
-  1. The frozen judge scores every answer for correctness, faithfulness and relevance (RAGAs metrics for the last two).
+  1. The frozen judge setup scores every answer for correctness; its best single local judge scores faithfulness and relevance (RAGAs metrics).
   2. Report judge–human agreement on the P7.5 sample.
   3. Apply prediction-powered inference with that sample to correct the estimates.
 - **Output:** `scores/answers_v1.csv`, `judge_agreement_v1.md`.
@@ -603,7 +641,7 @@ P8 runs exactly the analyses the pre-registration promised, in the same order, a
 
 - **Do:** compute the English − Filipino gap for each condition. Test whether C7's gap is smaller than C1's and C3's, by difference-in-differences bootstrapped over seeds.
 - **Output:** results table 4, and a gap figure.
-- **Done when:** H3 has a result with its CI.
+- **Done when:** H3 has a result with its CI. If P6.1 pre-registered H3 as an estimate, it is reported as an estimate, with no pass/fail.
 
 ### P8.4 Code-switching (SO4: H5, exploratory)
 
@@ -613,11 +651,20 @@ P8 runs exactly the analyses the pre-registration promised, in the same order, a
 - **Output:** results table 5.
 - **Done when:** the model and the route table are reported, and the analysis is labelled exploratory.
 
+### P8.4a Secondary analyses: replication and regional tuning
+
+- **Do:**
+  1. Repeat the H1–H4 comparisons on the two other pipelines (they reuse the main pipeline's frozen router).
+  2. Estimate the English − Filipino gap under SEA-LION v4.5 and under Qwen 3.6 27B in each condition, and their difference, with bootstrap CIs.
+- **Output:** results table 5a.
+- **Done when:** both are reported and labelled secondary; the regional gap is an estimate, not a test.
+
 ### P8.5 Robustness checks
 
 - **Do:** repeat the P8.1 and P8.3 tables on two subsets of the test split:
   - the half of test seeds with the lowest word overlap with their source
   - the seeds that passed human review without edits
+  - each question writer's half
 - **Output:** results table 6.
 - **Done when:** the paper states whether the main conclusions hold on both subsets.
 - **Why:** with synthetic questions only, this shows that lexical echo and awkward phrasing did not produce the results.

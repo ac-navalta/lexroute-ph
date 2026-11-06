@@ -1,11 +1,19 @@
 # Model selection: working notes (2026-11-06)
 
-**Status: working notes, not decisions.** Nothing here changes the spec. The method and the decision
-rules go into `docs/Design.md`, `docs/Evidence.md` and the runbooks only after the user approves them.
+**Status: decided 2026-11-06.** The method and the decision rules are now in `docs/Design.md`
+(*How the models are chosen*), `docs/Evidence.md` and the runbooks. These files are the evidence
+behind them; `method_numbers.py` reproduces every number in that Design section.
+
+Model cards and prices checked live on 2026-11-06: SEA-LION v4.5 (base Qwen3.6-27B, distilled from
+Qwen3.5-397B, MIT); Muse Glimmer 30B (`meta-models/Muse-Glimmer-30B`, Apache 2.0, distilled from
+Meta's Muse Spark, LLM-as-a-judge listed as an intended use; reasoning set by level, not switched
+off); Gemma 4 31B and Qwen 3.6 27B (both Apache 2.0, recommend sampling at temperature 1.0 in
+thinking mode, no thinking-token budget); DeepSeek V4 Pro $1.32 / $3.96 per 1M tokens at peak,
+half off-peak; MiniMax M3 $0.30 / $1.20 ("permanent 50% off"); GLM 5.2 $1.40 / $4.40.
 
 These notes back the planning of *which models play which role* (generator, regional pair,
-question writer, judges) and *how the final choice is proven with our own pilots*. The next session
-starts from `NEXT-SESSION-PROMPT.md`.
+question writer, judges) and *how the final choice is proven with our own pilots*. `NEXT-SESSION-PROMPT.md` started the
+2026-11-06 planning session and is kept as its record.
 
 ## Files
 
@@ -20,6 +28,7 @@ starts from `NEXT-SESSION-PROMPT.md`.
 | `cost_model.py` | The whole-study API cost model: every assumption (tokens per call, workload counts, prices) is a named number at the top |
 | `redesign_cost.py` | Cost of the "findings-first" mixed design (200 test seeds, closed replication, judge panel) |
 | `open_designs.py` | API dollars and G4-hours for the open designs O1, O2 and O1 plus a closed replication |
+| `method_numbers.py` | The numbers in Design's *How the models are chosen*: power (with within-seed correlation), pilot margins of error, and the cost of each pilot. DeepSeek at its official peak price |
 
 Run any script from this folder: `python tally.py` (the cost scripts need `PYTHONPATH=.` on some
 shells, because they import `cost_model`).

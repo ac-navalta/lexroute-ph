@@ -16,7 +16,7 @@ LexRoute-PH is a query router for retrieval-augmented generation (RAG) over Phil
 | Run a real step yourself | [`docs/runsheets/`](docs/runsheets/): start with RS-01 |
 | Do a human check (card sign-off, label spot check, question review) | [`docs/review-guides/`](docs/review-guides/) |
 | Know why the system is built this way | [`docs/Design.md`](docs/Design.md) |
-| See what's done and what's next | [`docs/PROGRESS.md`](docs/PROGRESS.md) and the gate checklists in [`docs/Runbook-M0.md`](docs/Runbook-M0.md) |
+| See what's done and what's next | [`docs/PROGRESS.md`](docs/PROGRESS.md) and the gate checklists in [`docs/Runbook-Full-scale.md`](docs/Runbook-Full-scale.md) |
 
 ## How the team works
 

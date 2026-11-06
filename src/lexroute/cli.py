@@ -172,6 +172,12 @@ COMMANDS: tuple[Command, ...] = (
             ),
         ),
     ),
+    Command(
+        ("questions", "report"),
+        "P2.4a",
+        "first-batch writer report and the decision its rule gives",
+        (VERSION,),
+    ),
     Command(("questions", "split"), "P2.5", "assign train/dev/test splits", (VERSION,)),
     Command(("questions", "seal"), "P2.7", "seal the splits and hash the test file", (VERSION,)),
     # Runs, pilots and router
@@ -188,6 +194,7 @@ COMMANDS: tuple[Command, ...] = (
             ("retrieval", "P4.2"),
             ("generator", "P4.3"),
             ("judge", "P4.4"),
+            ("relevance", "P4.4"),
             ("abstain", "P4.5"),
         )
     ),

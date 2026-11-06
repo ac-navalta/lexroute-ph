@@ -102,7 +102,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | --- | --- | --- |
 | `Design.md` | ✅ | The **why**: problem, idea, hypotheses H1–H5, conditions C0–C8, metrics, the Spiral model. Closest to thesis chapters 1–3 |
 | `Build-specs.md` | ✅ | The **contract**: exact file shapes, settings, prompts, rules and commands. When code and spec disagree, the spec wins and changes first |
-| `Runbook.md`, `Runbook-M0.md`, `Runbook-Full-scale.md` | ✅ | The step list (P1.4, P2.3, …) with "done when" checks. M0 is the small rehearsal; Full scale is the real study. Read the gate checklists at the end of each phase |
+| `Runbook.md`, `Runbook-M0.md`, `Runbook-Full-scale.md` | ✅ | The step list (P1.4, P2.3, …) with "done when" checks. Full scale is the study and the only live view since 2026-11-06; M0 is retired and kept as the record of how the v0 corpus was built. Read the gate checklists at the end of each phase |
 | `Testing.md` | ✅ | Kinds of tests and how much code they must cover |
 | `Evidence.md` | ✅ | Decision log and references: why each choice, which paper backs it |
 | `PROGRESS.md` | ✅ | The lab notebook: checklist, every number, fingerprint, decision and correction. Detailed on purpose; not meant to be read top to bottom |
@@ -115,7 +115,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `cards/corpus_notes_v0b.md`, `corpus_notes_v0c.md` | ✅ | The team's notes on each version, copied word for word into its card. v0c's says what v0c is and what changed |
 | `cards/sanity_queries_v0b.md` | ✅ | The indexes' self-test report for v0b: keyword 40 of 40, meaning 40 of 40. v0c's is written by RS-02 and RS-03 |
 | `img/` | ✅ | Diagrams: phase map, spiral model, system architecture |
-| `notes/model-selection/` | 👥 | Working notes for choosing the models (generator, regional pair, question writers, judges): a SEA-HELM Filipino leaderboard snapshot, the tally of its 24 filter views, price and power scripts, and the prompt for the next planning session. Not decisions yet: waiting on Cedric's choices. Start with its `README.md` |
+| `notes/model-selection/` | ✅ | The evidence behind Design's *How the models are chosen* (decided 2026-11-06): a SEA-HELM Filipino leaderboard snapshot, the tally of its 24 filter views, and the price, power and cost scripts (`method_numbers.py` reproduces every number in that section). Start with its `README.md` |
 
 ### `configs/`: one settings file per experiment condition
 
@@ -176,7 +176,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 
 | File | | What it is |
 | --- | --- | --- |
-| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the M0 run |
+| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the first real run |
 
 ### Not built yet (station 4 and the questions)
 
@@ -189,7 +189,9 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `generate.py`, `prompts/`: the answer writer and its prompt files | P3.6 |
 | `llm/vllm_backend.py`, `llm/api_backend.py`: real model connections | P3.6 |
 | `eval/answers.py`, `judge.py`, `cost.py`: grading answers and cost | P3.7, P7 |
-| `notebooks/colab_generate`, `colab_run` | P2, M0.1 |
+| `notebooks/colab_generate`, `colab_run` | P3.9, P4 |
+| `configs/models.yaml`, `llm/families.py`: every model's family and roles, and the check that no family plays two roles | P2 (Session 4) |
+| `eval/pilot.py`, `questions/report.py`: the pilot decision rules and the first-batch writer report | P2.4a, P4.3–P4.4 |
 
 ## 4. Three ideas that hold it together
 
@@ -226,7 +228,7 @@ Together they let anyone trace a number in the thesis back to the exact data and
    reinstall every time and print the tag they installed. Whoever runs a notebook checks that
    line.
 
-M0 and the full study use the same loop: tag the code on GitHub; Colab reads data and indexes
+Every real run uses the same loop: tag the code on GitHub; Colab reads data and indexes
 from Drive, runs the models, writes answer logs to `runs/` on Drive; the registry row and
 fingerprints come back to GitHub.
 
@@ -243,7 +245,8 @@ fingerprints come back to GitHub.
 | Question set | `questions/`, the shared sheet | 🔲 |
 | Evaluation metrics and statistics | `eval/`, Design *What we test and how* | ✅ half done |
 | Reproducibility and validity | tags, fingerprints, `registry.csv`, CI, tests, run and review reports | ✅ in place |
-| Results and discussion | full-scale P6–P8 only, never M0 | 🔲 later |
+| Model choices (methodology) | Design *How the models are chosen*, `docs/notes/model-selection/`, then the pilot report | ✅ rules written; pilots 🔲 |
+| Results and discussion | P6–P8 only, never the pilots | 🔲 later |
 | Limitations | corpus card gaps: missing 2026 months, letter-prefixed G.R. rows, 17% fallback, validity mostly unverified | ✅ recorded |
 
 ## 7. Checks anyone can do without reading code

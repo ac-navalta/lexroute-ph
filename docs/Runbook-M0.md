@@ -1,5 +1,7 @@
 # Runbook · M0 prototype
 
+> **Retired on 2026-11-06.** The team decided to run the study at full scale from the start. P0 and P1 were done at M0 scope (the v0 corpus, v0c), and this page stays as their record. The rest of M0 moved into the full-scale runbook: the question checks into the first P2 batch (P2.4a, gate G2a), the measuring run into the P3.9 smoke run and the P4.3–P4.4 round, and the band and decoding decisions with them. Use `Runbook-Full-scale.md` for all new work.
+
 ## What M0 covers
 
 M0 makes every box in the architecture work once, end to end, on a small slice. You do P0 in full, thin versions of P1–P3, then one small run and a review. Step IDs match the Full scale view, so you can flip to it at any step to see what changes later.
