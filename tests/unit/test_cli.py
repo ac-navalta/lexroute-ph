@@ -127,6 +127,8 @@ def test_built_commands_listed():
         "registry init",
         "scrape decisions",
         "scrape statutes",
+        "sheet pull",
+        "sheet push",
     ]
 
 

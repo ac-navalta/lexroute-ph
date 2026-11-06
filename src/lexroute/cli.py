@@ -36,6 +36,10 @@ BACKEND = Arg(
     },
 )
 LIMIT = Arg(("--limit",), {"type": int, "help": "do at most N seeds; a rerun resumes"})
+RATERS = Arg(
+    ("--raters",),
+    {"help": "with --tab rate: the three members' initials, e.g. CN,LC,EE"},
+)
 CONFIG = Arg(
     ("--config",),
     {"default": "configs/base.yaml", "help": "config to read (default configs/base.yaml)"},
@@ -198,20 +202,33 @@ COMMANDS: tuple[Command, ...] = (
         ),
         handler="questions_check",
     ),
-    Command(("sheet", "push"), "P2.4-P2.9", "write the JSONL into the sheet"),
+    Command(
+        ("sheet", "push"),
+        "P2.4-P2.9",
+        "write the JSONL into the sheet",
+        (
+            VERSION,
+            Arg(("--tab",), {"default": "questions", "choices": ("questions", "review", "rate")}),
+            RATERS,
+        ),
+        handler="sheet_push",
+    ),
     Command(
         ("sheet", "pull"),
         "P2.4-P2.9",
         "read the sheet back into the JSONL",
         (
+            VERSION,
             Arg(
                 ("--tab",),
                 {
                     "default": "review",
-                    "choices": ("questions", "review", "legal_test", "pooling", "grading"),
+                    "choices": ("review", "rate", "legal_test", "pooling", "grading"),
                 },
             ),
+            RATERS,
         ),
+        handler="sheet_pull",
     ),
     Command(
         ("questions", "report"),
@@ -1074,6 +1091,97 @@ def _questions_report(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _sheet_args(ns: argparse.Namespace):
+    from lexroute.questions import load_seeds
+
+    if err := _version_error(ns.version):
+        raise ValueError(err)
+    raters = [r.strip() for r in (ns.raters or "").split(",") if r.strip()]
+    if ns.tab == "rate" and not raters:
+        raise ValueError("--tab rate needs --raters, e.g. --raters CN,LC,EE")
+    return load_seeds(ns.version), raters
+
+
+def _sheet_push(ns: argparse.Namespace) -> int:
+    from lexroute.questions import sheet as sh
+
+    try:
+        seeds, raters = _sheet_args(ns)
+    except (ValueError, FileNotFoundError) as e:
+        return _fail(str(e))
+    if ns.dry_run:
+        print(
+            f"would push {len(seeds)} seeds to the {ns.tab} tab"
+            + (f"s of {', '.join(raters)}" if ns.tab == "rate" else "")
+        )
+        return 0
+    try:
+        client = sh.make_client()
+        if ns.tab == "questions":
+            changed = ["questions"] if sh.push_questions(client, seeds) else []
+        elif ns.tab == "review":
+            changed = ["review"] if sh.push_review(client, seeds) else []
+        else:
+            changed = sh.push_rate(client, seeds, raters)
+    except sh.SheetError as e:
+        return _fail(str(e))
+    if ns.tab == "rate":
+        members = sh.rate_members(seeds, raters)
+        n_pass = sum(s.checks.status == "PASS" for s in seeds)
+        print(f"{n_pass} of {len(seeds)} seeds are PASS and go to raters; the others wait")
+        for r in raters:
+            print(f"  {sh.rate_tab(r)}: {len(members[r])} seeds")
+    print("changed: " + (", ".join(changed) if changed else "nothing (the sheet was up to date)"))
+    return 0
+
+
+def _sheet_pull(ns: argparse.Namespace) -> int:
+    from lexroute.questions import save_seeds
+    from lexroute.questions import sheet as sh
+
+    if ns.tab not in ("review", "rate"):
+        print(f"lexroute sheet pull --tab {ns.tab}: {NOT_IMPLEMENTED}", file=sys.stderr)
+        return 1
+    try:
+        seeds, raters = _sheet_args(ns)
+    except (ValueError, FileNotFoundError) as e:
+        return _fail(str(e))
+    if ns.dry_run:
+        print(f"would read the {ns.tab} tab(s) into data/questions_{ns.version}.jsonl")
+        return 0
+    try:
+        client = sh.make_client()
+        res = (
+            sh.pull_rate(client, seeds, raters)
+            if ns.tab == "rate"
+            else sh.pull_review(client, seeds)
+        )
+    except sh.SheetError as e:
+        return _fail(f"{e}; nothing written")
+    if res.changed:
+        save_seeds(ns.version, seeds)
+    print(f"{len(res.changed)} seeds changed")
+    if ns.tab == "rate":
+        print(
+            f"waiting for ratings: {len(res.waiting)}"
+            + (f" ({', '.join(res.waiting)})" if res.waiting else "")
+        )
+        print(
+            f"need a settling vote: {len(res.need_third)}"
+            + (
+                f" ({', '.join(res.need_third)}): run `sheet push --tab rate` to add them"
+                if res.need_third
+                else ""
+            )
+        )
+    if res.edited_fil:
+        print(
+            f"Filipino edited in {len(res.edited_fil)} rows ({', '.join(res.edited_fil)}): "
+            "run `lexroute questions check --changed-only` (on Colab)"
+        )
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -1089,6 +1197,8 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "questions_stage_b": _questions_stage_b,
     "questions_check": _questions_check,
     "questions_report": _questions_report,
+    "sheet_push": _sheet_push,
+    "sheet_pull": _sheet_pull,
 }
 
 

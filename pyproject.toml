@@ -23,6 +23,9 @@ dense = [
     "sentence-transformers>=3.0",
     "faiss-cpu>=1.8",
 ]
+sheets = [
+    "gspread>=6.1",
+]
 
 [project.scripts]
 lexroute = "lexroute.cli:main"
