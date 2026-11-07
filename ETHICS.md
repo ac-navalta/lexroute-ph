@@ -60,7 +60,7 @@ The abstention reply (when the sources don't cover the question) carries the sam
 
 - [x] The two LawPhil rows are complete (terms read by Anthony Cedric Navalta, confirmed 2026-11-03).
 - [ ] The RA 9653 and Rule 70 rows are complete.
-- [ ] The rate limit is confirmed against each site's robots.txt.
-- [ ] The Filipino disclaimer is agreed.
+- [x] The rate limit is confirmed against each site's robots.txt.
+- [x] The Filipino disclaimer is agreed.
 - [x] MiniMax's use of inputs to improve its services is accepted (Anthony Cedric Navalta, 2026-11-07).
-- [ ] A person confirms the Z.ai and MiniMax rows (read by Claude Code, 2026-11-06 and 2026-11-07) before RS-05.
+- [x] A person confirms the Z.ai and MiniMax rows (read by Claude Code, 2026-11-06 and 2026-11-07) before RS-05.
