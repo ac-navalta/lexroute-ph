@@ -305,8 +305,9 @@ def test_progress_lines_show_each_seed_start_and_end(planned, capsys):
     seed_lines = [line for line in out if line.startswith("[")]
     assert len(seed_lines) == 4
     assert seed_lines[0].startswith("[1/2] S") and seed_lines[0].endswith(") working ...")
-    assert " done in " in seed_lines[1] and seed_lines[1].endswith("s; saved")
-    assert seed_lines[2].startswith("[2/2] S") and " done in " in seed_lines[3]
+    # The first seed's line carries the estimate for the one left; the last has none.
+    assert " done in " in seed_lines[1] and seed_lines[1].endswith("s; saved; under a minute left")
+    assert seed_lines[2].startswith("[2/2] S") and seed_lines[3].endswith("s; saved")
     assert all(line.isascii() for line in out)
 
 

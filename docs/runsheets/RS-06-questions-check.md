@@ -7,7 +7,7 @@
 | **Who** | Cedric, or any member with Colab and the two API keys |
 | **Time** | About 30–45 minutes per round: install 3 min, bge-m3 load 2 min, then about 230 check calls. Usually 2–3 rounds |
 | **Cost** | Part of RS-05's ₱210–400 estimate |
-| **Written for** | Tag `m0-p2.4b` (see *Before you start*) |
+| **Written for** | Tag `m0-p2.4c` (see *Before you start*) |
 | **You need** | RS-05 done and its files on Drive; Colab with a GPU; the two API keys |
 
 ## What this run does
@@ -34,7 +34,7 @@ Each seed gets a status:
 
 ## Before you start
 
-The notebook installs the code at a tag. It must be `m0-p2.4b`, which includes the OpenRouter route to MiniMax (2026-11-07). If you already created `m0-p2.4`, leave it as it is: a tag is never moved or reused. On your laptop, after that change is merged:
+The notebook installs the code at a tag. It must be `m0-p2.4c`, which adds the progress lines to the check (2026-11-07) on top of `m0-p2.4b` (the OpenRouter route to MiniMax). Leave `m0-p2.4` and `m0-p2.4b` as they are: a tag is never moved or reused. On your laptop, after that change is merged:
 
 ```powershell
 git checkout main
@@ -45,11 +45,11 @@ git pull
 ```
 
 ```powershell
-git tag m0-p2.4b
+git tag m0-p2.4c
 ```
 
 ```powershell
-git push origin m0-p2.4b
+git push origin m0-p2.4c
 ```
 
 On Drive, the folder `lexroute-ph/` must hold, at the same paths as the repository:
@@ -65,13 +65,13 @@ In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and `OPENROUTER
 
 ### 1. Open the notebook
 
-In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4b"`.
+In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4c"`.
 
 ### 2. Run cells 1–5
 
 **Expect:**
 
-- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4b <commit>`. **Check the tag before going on.**
+- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4c <commit>`. **Check the tag before going on.**
 - cell 5 prints `ZAI_API_KEY is set` and `OPENROUTER_API_KEY is set`, never the keys themselves.
 
 ### 3. Run cell 6, the check
@@ -84,7 +84,15 @@ In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`,
 check: 55 of 55 seeds to check; this run: 55; LLM checks for 50 (checker all, backend api)
 ```
 
-There are 50 seeds with LLM checks, because out-of-scope seeds have none. A few minutes later:
+There are 50 seeds with LLM checks, because out-of-scope seeds have none. Then two lines per seed, so you can see it working (Colab shows plain lines, not a bar; your times will differ):
+
+```
+[1/55] S0001 (glm-5.2) checking ...
+[1/55] S0001 (glm-5.2) done in 34 s; band mid (hit); votes in; about 30 min left
+[2/55] S0002 (minimax-m3) checking ...
+```
+
+A seed whose vote call failed shows `FAILED in … : band … ; a vote call failed (rerun to retry it)`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
 
 ```
 checked 55; 0 left. Status: PASS N, REGENERATE N, RELABEL N, DROP N, not checked 0

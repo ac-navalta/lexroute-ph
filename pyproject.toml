@@ -13,6 +13,7 @@ dependencies = [
     "numpy>=1.26",
     "pydantic>=2.6",
     "pyyaml>=6.0",
+    "rich>=13.7",
     "wordfreq>=3.1,<3.2",
 ]
 

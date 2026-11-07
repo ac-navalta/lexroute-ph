@@ -105,6 +105,13 @@ def test_check_all_writers_every_seed_passes(generated, capsys):
     out = capsys.readouterr().out
     assert "check: 55 of 55 seeds to check; this run: 55; LLM checks for 50" in out
     assert "Status: PASS 55, REGENERATE 0, RELABEL 0, DROP 0, not checked 0" in out
+    # Progress: two lines per seed, then the near-duplicate step.
+    lines = out.splitlines()
+    assert sum(line.startswith("[") and line.endswith(" checking ...") for line in lines) == 55
+    assert any(line.startswith("[55/55] S") and " done in " in line for line in lines)
+    assert any("; votes in" in line for line in lines)
+    assert any("; out of scope" in line for line in lines)
+    assert "near-duplicates: comparing every pair of questions ..." in lines
     seeds = load_seeds("v0")
     for s in seeds:
         ch = s.checks

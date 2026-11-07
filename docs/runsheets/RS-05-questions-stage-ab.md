@@ -23,14 +23,15 @@ That way the questions can't copy the law's wording. A test in the code proves n
 
 Open PowerShell in your folder (`cd "C:\Users\My PC\Thesis\lexroute-ph"`), then `git checkout main`, `git pull`, `uv sync`.
 
-**While it runs,** each seed prints two lines, so the screen is never silent. Your numbers and times will differ (a real call takes 10–60 seconds, because the writer thinks first):
+**While it runs,** the screen is never silent. In PowerShell or VS Code you see a green ✓ for each seed saved, a red ✗ with the reason for each that failed, and a moving bottom line with the seed being written, the count, the time so far and the time left. Something like (your seeds, times and estimate will differ; a real call takes 10–60 seconds, because the writer thinks first):
 
 ```
-[1/2] S0001 (glm-5.2) working ...
-[1/2] S0001 (glm-5.2) done in 23 s; saved
+ ✓ S0003 (glm-5.2)  21 s  saved
+ ✗ S0007 (glm-5.2)  58 s  the situation uses banned terms: lessee
+ ⠋ S0014 (glm-5.2)  working… ━━━━━━╺━━━━━━━━━━━━━━━━━━━━━  6/26  23% • 0:03:12 • about 11 min left
 ```
 
-A seed that fails prints `FAILED in 31 s: <why>` instead and the run carries on. The *Expect* blocks below show only the summary lines.
+The bottom line disappears when the run ends, and the summary follows. A failed seed doesn't stop the run. If the bar looks broken in your terminal, type `$env:LEXROUTE_PLAIN = "1"` once in that window, and every seed prints two plain lines instead (`[6/26] S0012 (glm-5.2) working ...`, then `... done in 26 s; saved; about 11 min left`). The *Expect* blocks below show only the summary lines.
 
 ### 1. Check the writers' model IDs (once, before anything else)
 

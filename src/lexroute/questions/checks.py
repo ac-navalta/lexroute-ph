@@ -17,12 +17,13 @@ from typing import Protocol
 import numpy as np
 
 from lexroute.llm.base import LLMBackend
+from lexroute.progress import Progress
 from lexroute.questions import fill, load_prompt, note
 from lexroute.questions.codeswitch import count, language_of
 from lexroute.questions.overlap import rouge_l, top_share
 from lexroute.questions.plan import Article
 from lexroute.questions.stage_a import contains_banned
-from lexroute.questions.writers import CallLog, json_call, other_writer
+from lexroute.questions.writers import CallLog, StopRun, json_call, other_writer
 from lexroute.schemas import AnswerPoint, DecisionPassage, LlmVote, Seed, TryResult
 
 PROMPT = "check_v1"
@@ -331,11 +332,25 @@ def run(seeds: list[Seed], ctx: Context, changed_only: bool, limit: int | None, 
     batch = targets if limit is None else targets[:limit]
     res = CheckRun(targets=len(targets), left=len(targets) - len(batch))
     ready = []
-    for seed in batch:
-        cheap_checks(seed, ctx)
-        if run_llm_checks(seed, ctx) and (seed.out_of_scope or verdict(seed, ctx.writers)):
-            ready.append(seed)
-        save(seeds)
+    with Progress(len(batch)) as bar:
+        for seed in batch:
+            bar.start(f"{seed.seed_id} ({seed.spec.writer})", "checking")
+            try:
+                cheap_checks(seed, ctx)
+                voted = run_llm_checks(seed, ctx)
+            except StopRun:
+                bar.stopped()  # the command prints why, once
+                raise
+            if voted and (seed.out_of_scope or verdict(seed, ctx.writers)):
+                ready.append(seed)
+            save(seeds)
+            band = seed.questions.FIL.cs_band
+            note = f"band {band} ({'hit' if seed.checks.band_match else 'miss'})"
+            if voted:
+                bar.done(note + ("; out of scope" if seed.out_of_scope else "; votes in"))
+            else:
+                bar.failed(note + "; a vote call failed (rerun to retry it)")
+    print("near-duplicates: comparing every pair of questions ...", flush=True)
     dup = near_duplicates(seeds, ctx.encoder)
     for seed in ready:
         decide(seed, ctx, dup.get(seed.seed_id))

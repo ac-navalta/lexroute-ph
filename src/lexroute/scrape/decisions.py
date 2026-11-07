@@ -32,6 +32,7 @@ from pathlib import Path
 from lexroute import io
 from lexroute.ingest.pages import ENCODING
 from lexroute.ingest.segments import gr_numbers, parse_long_date
+from lexroute.progress import Progress
 from lexroute.schemas import ScrapeLogRow, csv_columns
 from lexroute.scrape.cache import Fetcher
 
@@ -194,21 +195,39 @@ def scrape_decisions(
         with open(p, "w", encoding="utf-8", newline="") as f:
             csv.writer(f, lineterminator="\n").writerow(csv_columns(ScrapeLogRow))
     rows = []
+    # The listing pages first (cached per version), so the count of decisions to fetch is
+    # known before the first one and the screen can show how far along the crawl is.
+    print("reading the listing pages ...", flush=True)
+    todo = []
     for item in crawl(fetcher, start, end, notes, listing_root):
-        if item.url in done:
-            continue
-        r = fetcher.fetch(item.url)
-        row = ScrapeLogRow(
-            gr_number=item.gr_number,
-            url=item.url,
-            status=r.status,
-            http_code=r.http_code,
-            attempts=r.attempts,
-            fetched_at=r.fetched_at,
-            raw_path=r.raw_path,
-        )
-        with open(p, "a", encoding="utf-8", newline="") as f:
-            csv.writer(f, lineterminator="\n").writerow(io.csv_row(row, ScrapeLogRow))
-        rows.append(row)
-        done.add(item.url)
+        if item.url not in done:  # done: logged ok earlier, or listed twice in this crawl
+            todo.append(item)
+            done.add(item.url)
+    print(f"{len(todo)} decisions to fetch", flush=True)
+    with Progress(len(todo)) as bar:
+        for item in todo:
+            bar.start(item.gr_number, "fetching")
+            row = _fetch_and_log(fetcher, item, p)
+            rows.append(row)
+            if row.status == "ok":
+                bar.done()
+            else:
+                bar.failed(f"{row.status} (HTTP {row.http_code})")
     return rows
+
+
+def _fetch_and_log(fetcher: Fetcher, item: Listing, p: Path) -> ScrapeLogRow:
+    """Fetch one decision page and append its scrape-log row."""
+    r = fetcher.fetch(item.url)
+    row = ScrapeLogRow(
+        gr_number=item.gr_number,
+        url=item.url,
+        status=r.status,
+        http_code=r.http_code,
+        attempts=r.attempts,
+        fetched_at=r.fetched_at,
+        raw_path=r.raw_path,
+    )
+    with open(p, "a", encoding="utf-8", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerow(io.csv_row(row, ScrapeLogRow))
+    return row

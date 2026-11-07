@@ -53,6 +53,7 @@ lexroute-ph/
     ingest/               articles.py  segments.py  citations.py  validity.py
     index/                bm25.py  dense.py  graph.py  sanity.py
     cards.py              the corpus data card (P1.7)
+    progress.py           progress on screen for long loops (see Tooling)
     features.py           language, code-switch ratio, complexity, probe
     router.py             rule router, silver labels, training, threshold
     routes/               r1.py  r2.py  r3.py
@@ -83,6 +84,7 @@ lexroute-ph/
 | Configs | YAML, validated on load; a bad key stops the run |
 | Dense index (Colab only) | The optional extra `dense` (sentence-transformers, faiss-cpu): `pip install "lexroute[dense] @ git+…"`. CI never installs it, so torch stays out of CI |
 | Command line | one `lexroute` command with subcommands (see Commands by step) |
+| Screen output | `rich` (MIT): long loops (`questions stage-a`, `stage-b`, `check`, `scrape decisions`, and later `run`, `score`, `judge`) use `progress.py`. On a live terminal, a tick or cross per finished item and a moving line with the count, the time so far and an estimate of the time left (the mean time of the finished items × the items left). Anywhere else (Colab's `!lexroute`, a log, the tests), or with `LEXROUTE_PLAIN=1`, two plain lines per item: `[7/26] S0008 (glm-5.2) working ...`, then `… done in 21 s; saved; about 9 min left` or `… FAILED in 21 s: <why>`. Screen only: no data file depends on it |
 
 **Conventions**
 
@@ -975,7 +977,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | Step | Command | Writes |
 | --- | --- | --- |
 | P2.1 | `lexroute questions plan --version v0 --corpus v0c --n 50 --books IV,III,II --writers glm-5.2,minimax-m3` | `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` with the spec fields (writers alternate within level × band × Code book, seed 2026). Prints the counts per level, band, book, writer, type and persona, the pool sizes and any shortfall, the L3 seeds' segmentation, each out-of-scope topic's top 5 BM25 hits, and both files' SHA-256 |
-| P2.2 | `lexroute questions stage-a --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `stage_a` fields; `data/qgen_calls_v0.jsonl`. `--backend stub` rehearses with the stub writers (no network); `--limit N` does at most N seeds, and a rerun resumes. `--writer KEY` does only that writer's seeds (`spec.writer`), counts `--limit` within them, and builds only that writer's backend, so the other writer's key is not needed; it prints how many seeds were left for the other writer (`not run: minimax-m3 27 (another --writer)`). A key that is not one of the seeds' writers is refused. Without it, both writers (decided 2026-11-07, so GLM's seeds can run while MiniMax's route is not paid). Each seed prints a line when it starts and one after it is saved (`[3/26] S0012 (glm-5.2) working ...`, then `... done in 14 s; saved` or `FAILED in 14 s: <why>`), so a long run never looks idle |
+| P2.2 | `lexroute questions stage-a --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `stage_a` fields; `data/qgen_calls_v0.jsonl`. `--backend stub` rehearses with the stub writers (no network); `--limit N` does at most N seeds, and a rerun resumes. `--writer KEY` does only that writer's seeds (`spec.writer`), counts `--limit` within them, and builds only that writer's backend, so the other writer's key is not needed; it prints how many seeds were left for the other writer (`not run: minimax-m3 27 (another --writer)`). A key that is not one of the seeds' writers is refused. Without it, both writers (decided 2026-11-07, so GLM's seeds can run while MiniMax's route is not paid). Progress per seed as in *Tooling*, Screen output; a seed's line says `saved` only after it is saved |
 | P2.3 | `lexroute questions stage-b --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `questions` fields. `--writer` and the progress lines as in `stage-a` |
 | P2.4 | `lexroute questions check --version v0 [--checker other\|all] [--changed-only] [--backend api\|stub] [--limit N]` | `checks` fields, `docs/cards/check_report_v0.md`. Needs bge-m3 for the near-duplicate check, so it runs on Colab |
 | P2.4a | `lexroute questions report --version v0 --by writer` | `docs/cards/writer_check_v0.md`: each bar, each writer's value, the decision the rule gives |
