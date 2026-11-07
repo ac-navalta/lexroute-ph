@@ -36,6 +36,13 @@ BACKEND = Arg(
     },
 )
 LIMIT = Arg(("--limit",), {"type": int, "help": "do at most N seeds; a rerun resumes"})
+WRITER = Arg(
+    ("--writer",),
+    {
+        "help": "only this writer's seeds (a key in configs/models.yaml); the other writer's "
+        "key is not needed"
+    },
+)
 RATERS = Arg(
     ("--raters",),
     {"help": "with --tab rate: the three members' initials, e.g. CN,LC,EE"},
@@ -170,14 +177,14 @@ COMMANDS: tuple[Command, ...] = (
         ("questions", "stage-a"),
         "P2.2",
         "Stage A: provision to situation",
-        (VERSION, BACKEND, LIMIT),
+        (VERSION, BACKEND, LIMIT, WRITER),
         handler="questions_stage_a",
     ),
     Command(
         ("questions", "stage-b"),
         "P2.3",
         "Stage B: situation to questions",
-        (VERSION, BACKEND, LIMIT),
+        (VERSION, BACKEND, LIMIT, WRITER),
         handler="questions_stage_b",
     ),
     Command(
@@ -919,22 +926,36 @@ def _questions_stage(ns: argparse.Namespace, stage: str) -> int:
     needs = stage_a.needs_stage_a if stage == "a" else stage_b.needs_stage_b
     todo = [s for s in seeds if needs(s)]
     writers = sorted({s.spec.writer for s in seeds})
+    if ns.writer is not None and ns.writer not in writers:
+        return _fail(f"--writer {ns.writer}: the seeds' writers are {', '.join(writers)}")
     name = "Stage A" if stage == "a" else "Stage B"
     per_writer = {w: sum(s.spec.writer == w for s in todo) for w in writers}
     shown = ", ".join(f"{w} {n}" for w, n in per_writer.items())
+    run_writers = writers if ns.writer is None else [ns.writer]
+    total = len(todo)
+    todo = [s for s in todo if s.spec.writer in run_writers]
     batch = len(todo) if ns.limit is None else min(ns.limit, len(todo))
     print(
-        f"{name}: {len(todo)} of {len(seeds)} seeds to do ({shown}); this run: {batch}; "
-        f"backend {ns.backend}"
+        f"{name}: {total} of {len(seeds)} seeds to do ({shown}); this run: {batch}"
+        + (f" (--writer {ns.writer})" if ns.writer else "")
+        + f"; backend {ns.backend}"
     )
+    not_run = ", ".join(f"{w} {n}" for w, n in per_writer.items() if w not in run_writers and n)
+
+    def print_not_run() -> None:
+        if not_run:
+            print(f"not run: {not_run} (another --writer)")
+
     if ns.dry_run:
         print(f"would update {seeds_path(ns.version)} and append to {calls_path(ns.version)}")
+        print_not_run()
         return 0
     if not todo:
         print("nothing to do")
+        print_not_run()
         return 0
     try:
-        backends = make_backends(writers, ns.backend)
+        backends = make_backends(run_writers, ns.backend)
     except (FamilyError, StopRun) as e:
         return _fail(str(e))
     log = CallLog(calls_path(ns.version))
@@ -954,6 +975,7 @@ def _questions_stage(ns: argparse.Namespace, stage: str) -> int:
         f"{name}: {res.done} done, {len(res.failed)} failed, {res.left} left; "
         f"saved {seeds_path(ns.version)}"
     )
+    print_not_run()
     for sid, why in res.failed:
         print(f"  {sid}: no usable reply after 3 tries ({why})")
     print("calls and tokens this run:")
