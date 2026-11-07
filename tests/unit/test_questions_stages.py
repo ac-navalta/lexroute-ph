@@ -317,6 +317,18 @@ def test_progress_line_reports_a_failed_seed(planned, monkeypatch, capsys):
     assert "[1/1] S" in out and " FAILED in " in out and "invalid JSON" in out
 
 
+def test_progress_line_says_saved_only_after_the_save(planned, capsys):
+    seeds = load_seeds("v0")
+
+    def save(version, seeds):
+        raise OSError("FAKE disk full")
+
+    with pytest.raises(OSError):
+        writers.drive("v0", seeds, seeds[:1], lambda seed: None, None, save)
+    out = capsys.readouterr().out
+    assert "working ..." in out and "saved" not in out
+
+
 def test_writer_option_counts_limit_within_the_writer(planned, capsys):
     assert cli.main([*STAGE_A, "--writer", "minimax-m3", "--limit", "2", "--dry-run"]) == 0
     out = capsys.readouterr().out

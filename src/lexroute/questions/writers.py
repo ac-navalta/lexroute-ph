@@ -197,8 +197,8 @@ def drive(
     batch = todo if limit is None else todo[:limit]
     res.left = len(todo) - len(batch)
     for n, seed in enumerate(batch, 1):
-        # One line when a seed starts and one when it ends, so a long run never looks idle.
-        # Plain ASCII, flushed at once (a Windows console may not print other characters).
+        # One line when a seed starts and one after it is saved, so a long run never looks idle.
+        # Flushed at once, so the line shows even when output goes to a pipe or a log.
         tag = f"[{n}/{len(batch)}] {seed.seed_id} ({seed.spec.writer})"
         print(f"{tag} working ...", flush=True)
         start = time.monotonic()
@@ -213,11 +213,13 @@ def drive(
         took = f"{time.monotonic() - start:.0f} s"
         if problem is None:
             res.done += 1
-            print(f"{tag} done in {took}; saved", flush=True)
         else:
             res.failed.append((seed.seed_id, problem))
-            print(f"{tag} FAILED in {took}: {problem}", flush=True)
         save(version, seeds)
+        if problem is None:
+            print(f"{tag} done in {took}; saved", flush=True)
+        else:
+            print(f"{tag} FAILED in {took}: {problem}", flush=True)
     return res
 
 

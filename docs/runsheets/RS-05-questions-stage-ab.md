@@ -23,6 +23,15 @@ That way the questions can't copy the law's wording. A test in the code proves n
 
 Open PowerShell in your folder (`cd "C:\Users\My PC\Thesis\lexroute-ph"`), then `git checkout main`, `git pull`, `uv sync`.
 
+**While it runs,** each seed prints two lines, so the screen is never silent. Your numbers and times will differ (a real call takes 10–60 seconds, because the writer thinks first):
+
+```
+[1/2] S0001 (glm-5.2) working ...
+[1/2] S0001 (glm-5.2) done in 23 s; saved
+```
+
+A seed that fails prints `FAILED in 31 s: <why>` instead and the run carries on. The *Expect* blocks below show only the summary lines.
+
 ### 1. Check the writers' model IDs (once, before anything else)
 
 The model IDs and endpoints in `configs/models.yaml` were copied from the providers' own pages on 2026-11-06 (the URLs are at the top of the writers' block):
@@ -94,15 +103,6 @@ not run: minimax-m3 27 (another --writer)
 
 Every run then ends with that `not run:` line, and the tokens lines show only `glm-5.2`. A `minimax-m3` tokens line means something is wrong: stop and report. Stage B prints no `not run:` line, because MiniMax's seeds have no Stage A yet. When MiniMax is set up, do steps 1 and 4–6 again with `--writer minimax-m3` (or with no `--writer`: only MiniMax's 27 are left). RS-06 (the checks) waits until both writers are done, because each writer's seeds are checked by the other.
 
-**While it runs,** each seed prints two lines, so the screen is never silent. Your numbers and times will differ (a real call takes 10–60 seconds, because the writer thinks first):
-
-```
-[1/2] S0001 (glm-5.2) working ...
-[1/2] S0001 (glm-5.2) done in 23 s; saved
-```
-
-A seed that fails prints `FAILED in 31 s: <why>` instead and the run carries on. The "Expect" blocks below show only the summary lines.
-
 ### 4. The first 2 seeds, and the cost check
 
 > **Predict first (Q1):** the reply's thinking tokens are billed as output. If a writer thinks for 2,000 tokens to write a 300-token reply, what share of that call's output cost is thinking?
@@ -120,7 +120,7 @@ calls and tokens this run:
   glm-5.2: 2 calls; tokens in 1,612, out 410, thinking 2,034
 ```
 
-Both seeds can belong to the same writer, as here. If `thinking` shows 0, the provider didn't report its thinking tokens separately. Z.ai's documentation doesn't list that field, so expect 0 for GLM. OpenRouter does report it, so MiniMax should show a number. The thinking is then already inside `out`, which is still the billed output: use `out + thinking` either way.
+Both seeds can belong to the same writer, as here. Both writers report their thinking tokens: GLM's first two calls on 2026-11-07 showed 2,381, although Z.ai's documentation doesn't list the field. If `thinking` ever shows 0, the provider didn't report it separately, and the thinking is then already inside `out`. Either way `out + thinking` is the billed output.
 
 **Work out the cost of those calls:**
 
