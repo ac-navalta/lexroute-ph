@@ -67,7 +67,8 @@ class Progress:
         self.total = total
         self.console = console or Console(highlight=False)
         if fancy is None:
-            fancy = self.console.is_terminal and os.environ.get(PLAIN_ENV) != "1"
+            isatty = getattr(self.console.file, "isatty", lambda: False)
+            fancy = self.console.is_terminal and isatty() and os.environ.get(PLAIN_ENV) != "1"
         self.fancy = fancy
         self.clock = clock
         self.n = 0
@@ -92,7 +93,7 @@ class Progress:
         if self.fancy:
             self._bar = RichProgress(
                 SpinnerColumn(style="cyan"),
-                TextColumn("{task.fields[current]}"),
+                TextColumn("{task.fields[current]}", markup=False),
                 BarColumn(bar_width=28, complete_style="green", finished_style="green"),
                 MofNCompleteColumn(),
                 TaskProgressColumn(),
@@ -120,8 +121,7 @@ class Progress:
         self._label = label
         self._start = self.clock()
         if self._bar is not None:
-            current = Text.assemble((label, "bold"), f"  {doing}…")
-            self._bar.update(self._task, current=current, eta=self.eta())
+            self._bar.update(self._task, current=f"{label}  {doing}…", eta=self.eta())
         else:
             print(f"{self._tag()} {doing} ...", flush=True)
 

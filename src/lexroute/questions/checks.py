@@ -345,11 +345,11 @@ def run(seeds: list[Seed], ctx: Context, changed_only: bool, limit: int | None, 
                 ready.append(seed)
             save(seeds)
             band = seed.questions.FIL.cs_band
-            note = f"band {band} ({'hit' if seed.checks.band_match else 'miss'})"
+            summary = f"band {band} ({'hit' if seed.checks.band_match else 'miss'})"
             if voted:
-                bar.done(note + ("; out of scope" if seed.out_of_scope else "; votes in"))
+                bar.done(summary + ("; out of scope" if seed.out_of_scope else "; votes in"))
             else:
-                bar.failed(note + "; a vote call failed (rerun to retry it)")
+                bar.failed(summary + "; a vote call failed (rerun to retry it)")
     print("near-duplicates: comparing every pair of questions ...", flush=True)
     dup = near_duplicates(seeds, ctx.encoder)
     for seed in ready:

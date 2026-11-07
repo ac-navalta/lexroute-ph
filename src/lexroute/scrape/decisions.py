@@ -212,7 +212,7 @@ def scrape_decisions(
             if row.status == "ok":
                 bar.done()
             else:
-                bar.failed(f"{row.status} (HTTP {row.http_code})")
+                bar.failed(row.status + (f" (HTTP {row.http_code})" if row.http_code else ""))
     return rows
 
 

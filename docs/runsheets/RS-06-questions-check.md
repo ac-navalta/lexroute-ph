@@ -92,7 +92,7 @@ There are 50 seeds with LLM checks, because out-of-scope seeds have none. Then t
 [2/55] S0002 (minimax-m3) checking ...
 ```
 
-A seed whose vote call failed shows `FAILED in … : band … ; a vote call failed (rerun to retry it)`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
+A seed whose vote call failed shows a line like `[2/55] S0002 (minimax-m3) FAILED in 41 s: band low (hit); a vote call failed (rerun to retry it); about 33 min left`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
 
 ```
 checked 55; 0 left. Status: PASS N, REGENERATE N, RELABEL N, DROP N, not checked 0

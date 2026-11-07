@@ -86,9 +86,17 @@ def test_a_stopped_item_has_no_estimate_and_does_not_count(capsys):
     assert capsys.readouterr().out.splitlines()[-1] == "[1/5] S0001 (glm-5.2) stopped after 7 s"
 
 
+class Tty(io.StringIO):
+    def isatty(self):
+        return True
+
+
 def test_plain_when_not_a_terminal_or_when_asked(monkeypatch):
-    assert Progress(1).fancy is False  # pytest's output is not a terminal
-    term = Console(file=io.StringIO(), force_terminal=True)
+    monkeypatch.delenv(PLAIN_ENV)  # set for every test by conftest
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    # FORCE_COLOR alone (as a Colab pipe may carry) is not a terminal.
+    assert Progress(1, console=Console(file=io.StringIO())).fancy is False
+    term = Console(file=Tty(), force_terminal=True)
     assert Progress(1, console=term).fancy is True
     monkeypatch.setenv(PLAIN_ENV, "1")
     assert Progress(1, console=term).fancy is False
@@ -97,7 +105,7 @@ def test_plain_when_not_a_terminal_or_when_asked(monkeypatch):
 def test_fancy_lines_keep_a_tick_or_cross_per_item():
     out = io.StringIO()
     term = Console(file=out, force_terminal=True, width=110, color_system=None)
-    with Progress(2, console=term, clock=Clock(0, 21, 21, 79)) as bar:
+    with Progress(2, console=term, fancy=True, clock=Clock(0, 21, 21, 79)) as bar:
         bar.start("S0003 (glm-5.2)")
         bar.done("saved")
         bar.start("S0007 (glm-5.2)")
