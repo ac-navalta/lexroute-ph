@@ -7,6 +7,7 @@ sources it replies INSUFFICIENT.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -52,6 +53,48 @@ FIXED_JSON: dict[str, dict] = {
 }
 
 _SOURCE_ID = re.compile(r"^\[([A-Z][A-Z0-9]*-[0-9A-Za-z-]+)\]", re.MULTILINE)
+_ANY_ID = re.compile(r"\[([A-Z][A-Z0-9]*-[0-9A-Za-z-]+)\]")
+_BAND = re.compile(r"^CODE-SWITCHING LEVEL: (low|mid|high)$", re.MULTILINE)
+
+# Stage B, Filipino, by target band (each lands in its band; FAKE-0 has a digit, so the
+# code-switch counter skips it).
+FIL_BY_BAND = {
+    "low": "Pwede ba akong paalisin agad ng may-ari ng bahay na inuupahan ko? FAKE-0",
+    "mid": "Pwede ba akong paalisin agad ng landlord kahit bayad na ang deposit ko? FAKE-0",
+    "high": "Pwede ba akong i-evict ng landlord kahit fully paid na yung deposit ko? FAKE-0",
+}
+
+
+def _block(prompt: str, head: str, stop: str) -> str:
+    start = prompt.find(head)
+    if start < 0:
+        return ""
+    end = prompt.find(stop, start + len(head))
+    return prompt[start + len(head) : end if end >= 0 else None]
+
+
+def stub_stage_a(prompt: str) -> str | None:
+    """Answer points that cite the prompt's own source IDs, so they pass Stage A's check."""
+    ids = list(dict.fromkeys(_SOURCE_ID.findall(_block(prompt, "SOURCES:", "BANNED TERMS"))))
+    if not ids:
+        return None
+    ids = (ids * 2)[: max(2, min(len(ids), 4))]
+    reply = dict(FIXED_JSON["qgen_a"])
+    reply["answer_points"] = [
+        {"point": f"FAKE STUB point {i}", "source": c} for i, c in enumerate(ids, 1)
+    ]
+    return json.dumps(reply, ensure_ascii=False)
+
+
+def stub_check(prompt: str) -> str | None:
+    """Supported only if every required point's source is among the prompt's sources."""
+    given = set(_SOURCE_ID.findall(_block(prompt, "SOURCES:", "REQUIRED POINTS:")))
+    points = _block(prompt, "REQUIRED POINTS:", "\n\nFor each")
+    needed = _ANY_ID.findall(points)
+    if not needed:
+        return None
+    ok = all(n in given for n in needed)
+    return json.dumps({"points": [{"point": "FAKE STUB", "supported": ok}], "all_supported": ok})
 
 
 def _tokens(text: str) -> int:
@@ -84,6 +127,20 @@ class StubBackend(LLMBackend):
             return r[min(i, len(r) - 1)]
         if key in ("answer", "answer_closed"):
             return stub_answer(prompt)
+        if key == "qgen_a" and (reply := stub_stage_a(prompt)):
+            return reply
+        if key == "check" and (reply := stub_check(prompt)):
+            return reply
+        if key in ("qgen_b_en", "qgen_b_fil"):
+            m = _BAND.search(prompt)
+            base = FIL_BY_BAND[m.group(1)] if key == "qgen_b_fil" and m else None
+            base = (base or FIXED_JSON[key]["question"]).removesuffix(" FAKE-0")
+            # A number from the writer, the call count and the prompt, so no two questions
+            # are the same text (the near-duplicate check would flag them all).
+            k = self._seen.get(key, 0)
+            self._seen[key] = k + 1
+            n = int(hashlib.sha256(f"{self.model}:{k}:{prompt}".encode()).hexdigest(), 16)
+            return json.dumps({"question": f"{base} FAKE-{n % 10**6}"}, ensure_ascii=False)
         return json.dumps(FIXED_JSON[key], ensure_ascii=False)
 
     def _generate(self, prompt_name: str, prompt: str) -> LLMResponse:

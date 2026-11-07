@@ -1,0 +1,358 @@
+"""P2.2-P2.3: Stage A and Stage B with stub writers (no network)."""
+
+import json
+import math
+import re
+from pathlib import Path
+
+import pytest
+from conftest import write_plan_corpus
+
+from lexroute import cli, io
+from lexroute.llm.base import LLMError
+from lexroute.llm.stub import StubBackend
+from lexroute.questions import load_seeds, writers
+from lexroute.questions.plan import Article
+from lexroute.questions.stage_a import BannedTerms, contains_banned, reply_problem
+from lexroute.schemas import CallLogLine, Seed, SeedSpec
+
+PLAN = [
+    "questions",
+    "plan",
+    "--version",
+    "v0",
+    "--corpus",
+    "vt",
+    "--n",
+    "50",
+    "--books",
+    "IV,III,II",
+    "--writers",
+    "glm-5.2,minimax-m3",
+]
+STAGE_A = ["questions", "stage-a", "--version", "v0", "--backend", "stub"]
+STAGE_B = ["questions", "stage-b", "--version", "v0", "--backend", "stub"]
+
+
+@pytest.fixture
+def planned(tmp_path, repo_configs):
+    write_plan_corpus(Path("data"), "vt")
+    assert cli.main(PLAN) == 0
+    return tmp_path
+
+
+# Banned terms (hand-computed) -------------------------------------------------------------
+
+
+def art(cid, text, heading=None):
+    return Article(cid, "IV", "VIII", text, False, (), heading)
+
+
+def test_tfidf_ranking_is_hand_computed():
+    bt = BannedTerms(
+        {
+            "CC-9001": art("CC-9001", "kupa lomi kupa"),
+            "CC-9002": art("CC-9002", "lomi sari"),
+            "CC-9003": art("CC-9003", "tavo"),
+        }
+    )
+    # n = 3; idf = ln((1 + n) / (1 + df)) + 1
+    idf1, idf2 = math.log(4 / 2) + 1, math.log(4 / 3) + 1
+    assert bt.idf["kupa"] == pytest.approx(idf1) and bt.idf["lomi"] == pytest.approx(idf2)
+    # scores: kupa 2 x 1.693 = 3.386; "kupa lomi" and "lomi kupa" 1.693; lomi 1.288
+    assert bt.for_article("CC-9001") == ["kupa", "kupa lomi", "lomi kupa", "lomi"]
+
+
+def test_stopwords_digits_heading_and_role_words():
+    bt = BannedTerms(
+        {
+            "CC-9001": art(
+                "CC-9001",
+                "The lessee shall pay 30 fake rupos to the lessors.",
+                heading="Fake tenancy",
+            ),
+            "CC-9002": art("CC-9002", "fake"),
+        }
+    )
+    terms = bt.for_article("CC-9001")
+    assert (
+        "the" not in terms
+        and "shall" not in terms
+        and not any(c.isdigit() for t in terms for c in t)
+    )
+    assert "fake tenancy" in terms and "tenancy" in terms
+    assert "lessee" in terms and "lessor" in terms  # role words (lessors -> lessor)
+
+
+def test_persona_words_are_never_banned():
+    bt = BannedTerms(
+        {"CC-9001": art("CC-9001", "tenant landlord rupo tenant"), "CC-9002": art("CC-9002", "x")}
+    )
+    seed = Seed(
+        seed_id="S0001",
+        spec=SeedSpec(
+            writer="glm-5.2",
+            level="L1",
+            source_units=["CC-9001"],
+            persona="tenant",
+            question_type="permission",
+            fil_band_target="low",
+        ),
+    )
+    terms = bt.for_seed(seed)
+    assert "tenant" not in terms and "landlord" in terms and "tenant landlord" in terms
+
+
+def test_banned_match_whole_words_and_plurals():
+    banned = ["lessee", "implied new lease", "box"]
+    assert contains_banned("Are the LESSEES liable?", banned) == ["lessee"]
+    assert contains_banned("an implied new lease, maybe", banned) == ["implied new lease"]
+    assert contains_banned("two boxes", banned) == ["box"]
+    assert contains_banned("the lesseeship and boxing", banned) == []
+
+
+def test_stage_a_reply_checks():
+    seed = Seed(
+        seed_id="S0001",
+        spec=SeedSpec(
+            writer="glm-5.2",
+            level="L2",
+            source_units=["CC-9001", "CC-9002"],
+            persona="tenant",
+            question_type="permission",
+            fil_band_target="low",
+        ),
+    )
+    good = {
+        "situation": "I rent a room.",
+        "legal_issue": "FAKE",
+        "answer_points": [{"point": "a", "source": "CC-9001"}, {"point": "b", "source": "CC-9002"}],
+    }
+    assert reply_problem(seed, good, ["lessee"]) is None
+    cases = [
+        ([], "not a JSON object"),
+        ({**good, "situation": " "}, "no situation"),
+        ({**good, "legal_issue": None}, "no legal_issue"),
+        ({**good, "situation": "Under Article 1670 I rent."}, "names an article"),
+        ({**good, "situation": "As the lessee I rent."}, "banned terms: lessee"),
+        ({**good, "answer_points": good["answer_points"][:1]}, "2-4 points"),
+        ({**good, "answer_points": [{"point": "", "source": "CC-9001"}] * 2}, "no text"),
+        ({**good, "answer_points": [{"point": "a", "source": "CC-1"}] * 2}, "not one of"),
+    ]
+    for data, msg in cases:
+        assert msg in reply_problem(seed, data, ["lessee"])
+
+
+# Stage A and B through the command --------------------------------------------------------
+
+
+def test_stage_a_then_b_with_stub_writers(planned, capsys):
+    assert cli.main(STAGE_A) == 0
+    out = capsys.readouterr().out
+    assert "Stage A: 55 of 55 seeds to do (glm-5.2 28, minimax-m3 27)" in out
+    assert "Stage A: 55 done, 0 failed, 0 left" in out
+    seeds = load_seeds("v0")
+    for s in seeds:
+        assert s.stage_a and s.provenance.try_ == 1
+        assert [c.step for c in s.provenance.calls] == ["stage_a"]
+        assert s.provenance.calls[0].model == s.spec.writer
+        if s.out_of_scope:
+            assert [p.source for p in s.stage_a.answer_points] == [None]
+            assert s.stage_a.banned_terms == []
+        else:
+            assert {p.source for p in s.stage_a.answer_points} <= set(s.spec.source_units)
+    log = io.read_jsonl("data/qgen_calls_v0.jsonl", CallLogLine)
+    assert len(log) == 55 and all(line.prompt and line.reply for line in log)
+    assert cli.main(STAGE_A) == 0 and "nothing to do" in capsys.readouterr().out
+
+    assert cli.main(STAGE_B) == 0
+    seeds = load_seeds("v0")
+    for s in seeds:
+        assert s.questions.EN.question_id == f"{s.seed_id}-EN"
+        assert s.questions.FIL.text == s.questions.FIL.generated
+        assert [c.step for c in s.provenance.calls] == ["stage_a", "stage_b_en", "stage_b_fil"]
+    assert len(io.read_jsonl("data/qgen_calls_v0.jsonl", CallLogLine)) == 55 * 3
+
+
+def test_limit_then_resume(planned, capsys):
+    assert cli.main([*STAGE_A, "--limit", "5"]) == 0
+    assert "5 done, 0 failed, 50 left" in capsys.readouterr().out
+    assert sum(s.stage_a is not None for s in load_seeds("v0")) == 5
+    assert cli.main(STAGE_A) == 0
+    assert "Stage A: 50 of 55 seeds to do" in capsys.readouterr().out
+    assert cli.main([*STAGE_A, "--limit", "0"]) == 1
+
+
+def test_dry_run_changes_nothing(planned, capsys):
+    before = io.sha256_file("data/questions_v0.jsonl")
+    assert cli.main([*STAGE_A, "--dry-run"]) == 0
+    assert "would update" in capsys.readouterr().out
+    assert io.sha256_file("data/questions_v0.jsonl") == before
+    assert not Path("data/qgen_calls_v0.jsonl").exists()
+    assert cli.main([*STAGE_B, "--dry-run"]) == 0  # nothing has Stage A yet: 0 to do
+    assert "Stage B: 0 of 55 seeds to do" in capsys.readouterr().out
+
+
+class Scripted(StubBackend):
+    """A stub whose replies for one prompt come from a list, in order."""
+
+
+def _use(monkeypatch, factory):
+    monkeypatch.setattr(
+        writers, "make_backends", lambda keys, backend: {k: factory(k) for k in keys}
+    )
+
+
+def test_bad_replies_are_retried_then_reported(planned, monkeypatch, capsys):
+    bad = json.dumps(
+        {
+            "situation": "s",
+            "legal_issue": "i",
+            "answer_points": [{"point": "p", "source": "CC-1"}] * 2,
+        }
+    )
+    _use(monkeypatch, lambda k: StubBackend(model=k, responses={"qgen_a": ["not json", bad, bad]}))
+    assert cli.main([*STAGE_A, "--limit", "1"]) == 1
+    out = capsys.readouterr().out
+    assert "0 done, 1 failed" in out and "no usable reply after 3 tries" in out
+    log = io.read_jsonl("data/qgen_calls_v0.jsonl", CallLogLine)
+    assert [line.error is not None for line in log] == [True, True, True]
+    assert log[0].error.startswith("invalid JSON")
+
+
+class Broken(StubBackend):
+    def _generate(self, prompt_name, prompt):
+        raise LLMError("HTTP 401: FAKE bad key")
+
+
+def test_a_backend_error_stops_and_keeps_finished_seeds(planned, monkeypatch, capsys):
+    calls = {"n": 0}
+
+    def factory(k):
+        calls["n"] += 1
+        return StubBackend(model=k) if calls["n"] == 1 else Broken(model=k)
+
+    _use(monkeypatch, factory)
+    assert cli.main(STAGE_A) == 1
+    err = capsys.readouterr().err
+    assert "stopped:" in err and "HTTP 401" in err and "rerun to resume" in err
+    seeds = load_seeds("v0")
+    done = [s for s in seeds if s.stage_a]
+    assert done and all(s.spec.writer == "glm-5.2" for s in done)
+
+
+def test_stage_a_refuses_a_corpus_that_does_not_match(planned, capsys):
+    Path("data/decisions_vt.jsonl").unlink()
+    Path("data/decisions_vt.jsonl").write_text("", encoding="utf-8")
+    assert cli.main(STAGE_A) == 1
+    assert "the files don't match the plan" in capsys.readouterr().err
+
+
+def test_stage_a_needs_a_plan(tmp_path, repo_configs, capsys):
+    assert cli.main(STAGE_A) == 1
+    assert "run `lexroute questions plan` first" in capsys.readouterr().err
+
+
+def test_api_backend_without_a_key_stops_before_calls(planned, capsys, monkeypatch):
+    monkeypatch.delenv("ZAI_API_KEY", raising=False)
+    monkeypatch.delenv("MINIMAX_API_KEY", raising=False)
+    assert cli.main(["questions", "stage-a", "--version", "v0"]) == 1
+    assert "ZAI_API_KEY is not set; put the key in .env" in capsys.readouterr().err
+    assert not Path("data/qgen_calls_v0.jsonl").exists()
+
+
+def test_regeneration_bumps_the_try(planned, capsys):
+    from lexroute.questions import save_seeds
+    from lexroute.schemas import TryResult
+
+    assert cli.main(STAGE_A) == 0 and cli.main(STAGE_B) == 0
+    seeds = load_seeds("v0")
+    a, b = seeds[0], seeds[1]
+    a.checks.status, a.checks.answerable = "REGENERATE", False
+    a.checks.by_try = [TryResult(try_=1, status="REGENERATE", failed=["answerable"])]
+    b.checks.status, b.checks.answerable = "REGENERATE", True
+    b.checks.by_try = [TryResult(try_=1, status="REGENERATE", failed=["band_match"])]
+    save_seeds("v0", seeds)
+    capsys.readouterr()
+    assert cli.main(STAGE_A) == 0
+    assert "Stage A: 1 of 55 seeds to do" in capsys.readouterr().out
+    assert cli.main(STAGE_B) == 0
+    assert "Stage B: 2 of 55 seeds to do" in capsys.readouterr().out
+    seeds = load_seeds("v0")
+    steps = lambda s: [(c.step, c.try_) for c in s.provenance.calls]  # noqa: E731
+    assert steps(seeds[0])[-3:] == [("stage_a", 2), ("stage_b_en", 2), ("stage_b_fil", 2)]
+    assert steps(seeds[1])[-2:] == [("stage_b_en", 2), ("stage_b_fil", 2)]
+    assert ("stage_a", 2) not in steps(seeds[1])
+    assert cli.main(STAGE_B) == 0  # already done for try 2
+    assert "Stage B: 0 of 55" in capsys.readouterr().out
+
+
+# CLAUDE.md rule 7: no provision text ever reaches a Stage B prompt ------------------------
+
+
+class Leaky(StubBackend):
+    """Copies its whole SOURCES block into the legal issue and the answer points, as a
+    careless writer might, and records every Stage B prompt it is sent."""
+
+    def reply_for(self, prompt_name, prompt):
+        if not hasattr(self, "stage_b_prompts"):
+            self.stage_b_prompts = []
+        if prompt_name.startswith("qgen_b"):
+            self.stage_b_prompts.append(prompt)
+            return super().reply_for(prompt_name, prompt)
+        if prompt_name.startswith("qgen_a"):
+            sources = prompt.split("SOURCES:\n", 1)[1].split("\n\nBANNED TERMS", 1)[0]
+            ids = re.findall(r"^\[([A-Z]+-[0-9A-Z-]+)\]", sources, re.M)
+            return json.dumps(
+                {
+                    "situation": "I rent a FAKE room and the owner wants me out.",
+                    "legal_issue": sources,
+                    "answer_points": [{"point": sources, "source": i} for i in (ids * 2)[:2]],
+                }
+            )
+        return super().reply_for(prompt_name, prompt)
+
+
+def test_no_provision_text_reaches_stage_b(planned, monkeypatch):
+    made = {}
+    _use(monkeypatch, lambda k: made.setdefault(k, Leaky(model=k)))
+    assert cli.main(STAGE_A) == 0 and cli.main(STAGE_B) == 0
+    prompts = [p for b in made.values() for p in b.stage_b_prompts]
+    assert len(prompts) == 55 * 2
+
+    from lexroute.questions.stage_a import load_sources
+
+    seeds = load_seeds("v0")
+    articles, passages, _ = load_sources(seeds)
+    texts = [a.text for a in articles.values()] + [p.text for p in passages.values()]
+    runs = set()
+    for t in texts:
+        w = t.split()
+        runs.update(" ".join(w[i : i + 8]) for i in range(len(w) - 7))
+    ids = set(articles) | {p.cite_id for p in passages.values()}
+    secret = [s.stage_a.legal_issue for s in seeds] + [
+        p.point for s in seeds for p in s.stage_a.answer_points
+    ]
+    for prompt in prompts:
+        squashed = " ".join(prompt.split())
+        assert not any(r in squashed for r in runs)
+        assert not any(i in prompt for i in ids)
+        assert not any(x.strip() and " ".join(x.split()) in squashed for x in secret)
+
+
+def test_stage_b_reply_checks():
+    from lexroute.questions.stage_b import reply_problem as b_problem
+
+    assert b_problem({"question": "Can he do that?"}) is None
+    assert b_problem([]) == "no question"
+    assert b_problem({"question": 3}) == "no question"
+    assert b_problem({"question": "  "}) == "an empty question"
+    assert "61 words" in b_problem({"question": " ".join(["word"] * 61)})
+
+
+def test_stage_b_failures_are_reported(planned, monkeypatch, capsys):
+    assert cli.main(STAGE_A) == 0
+    for prompt, lang in (("qgen_b_en", "English"), ("qgen_b_fil", "Filipino")):
+        _use(monkeypatch, lambda k, p=prompt: StubBackend(model=k, responses={p: "{}"}))
+        assert cli.main([*STAGE_B, "--limit", "1"]) == 1
+        assert f"({lang}: no question)" in capsys.readouterr().out

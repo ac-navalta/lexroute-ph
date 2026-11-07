@@ -26,6 +26,21 @@ All scraping follows these rules. The scraper code enforces them, and live scrap
 - **Identify honestly.** The User-Agent names the project (`LexRoute-PH thesis research scraper`), with no impersonation of a browser and no personal contact details.
 - **Scope.** Only the pages the study needs: the statutes above and one year of decisions in M0, then the chosen date window at full scale.
 
+## Hosted model providers (P2.2–P2.4)
+
+The two question writers are called through their providers' official APIs, from a team member's laptop (Stage A and B) and from Colab (the checks), with keys from `.env` or Colab's Secrets panel, never git (CONVENTIONS, *Models*). Approved by Anthony Cedric Navalta on 2026-11-06.
+
+| Provider | Model | Sent | Terms of use / API data policy | Trains on API inputs? | Keeps inputs for | Checked by, on |
+| --- | --- | --- | --- | --- | --- | --- |
+| Z.ai | GLM 5.2 (`glm-5.2`) | Civil Code article text; decision passages; generated situations, questions and answer points | [Terms of service](https://chat.z.ai/legal-agreement/terms-of-service) (updated 2026-04-14); [privacy policy and DPA](https://chat.z.ai/legal-agreement/privacy-policy) (updated 2025-09-29). Operator: Jingsheng Hengxing Technology Pte. Ltd., Singapore; data "generally processed in Singapore" | No, unless we agree: "For enterprises and developers using API Services, we will not use your User Content for developing or improving Services unless you explicitly agree to such use." | No period stated: the DPA says API data is stored only "temporarily … for the purposes of providing the API Services or in compliance with applicable laws" | Claude Code, 2026-11-06 (user approved); confirmed by Anthony Cedric Navalta, 2026-11-07 |
+| MiniMax | MiniMax M3 (`minimax-m3`) | The same | [Terms of service](https://platform.minimax.io/protocol/terms-of-service) and [API privacy policy](https://platform.minimax.io/protocol/privacy-policy), both effective 2026-03-30. Operator: Nanonoble Pte. Ltd., Singapore; data "stored in the data center located in the United States" | **Yes, it may**, with no opt-out in the terms: "you retain your ownership rights in Client input and generated content. We may use the input and generated content to provide, maintain, develop, and improve our Services, comply with applicable law, enforce our terms and policies, and keep our Services safe." (The privacy policy adds that personal data is not used "for training to profile or target consumers".) | No period stated: "We may retain and use your personal data for as long as it is necessary or permitted by law or to fulfil the purpose for which it was collected." | Claude Code, 2026-11-07 (pages rendered in a headless browser; user approved); confirmed by Anthony Cedric Navalta, 2026-11-07 |
+
+- **What is sent is public, or made up.** Statutes and decisions are Philippine government works, already published by the Court and LawPhil. The situations and questions are synthetic, with fake personas. No team member's or reviewer's personal data is sent.
+- **Decision passages can name private parties.** They are sent exactly as published, never edited (decided 2026-11-06), only the passages an L3 seed needs (at most 3 per seed). Nothing else about the parties is extracted or sent.
+- **LawPhil's CC BY-NC notice.** Sending page text to a provider to write test questions is part of the study's non-commercial research use; the questions credit nothing to LawPhil because they quote nothing (the overlap and banned-term checks enforce that).
+- **Budget.** About ₱190–370 for the M0 scale (55 seeds); run sheet RS-05 computes it from the providers' price pages on the day.
+- **MiniMax may use what we send to improve its models** (its terms, above); Z.ai does not unless we agree. **Accepted (Anthony Cedric Navalta, 2026-11-07):** everything sent is public law text, published decision passages (unedited, at most 3 per L3 seed) or synthetic text with fake personas, and MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results. The thesis states it in the ethics section and Methodology.
+
 ## Personal data
 
 - **Questions contain no personal data.** They are synthetic, generated from fake personas, and reviewers check for real names during P2.6.
@@ -37,7 +52,7 @@ All scraping follows these rules. The scraper code enforces them, and live scrap
 Every answer ends with this line, in the reply's language (Build specs, answer prompt rule 6):
 
 - **English:** "This is legal information, not legal advice."
-- **Filipino:** **TO AGREE.** Draft: "Ito ay impormasyong legal, hindi legal na payo." A native speaker on the team confirms the wording.
+- **Filipino:** "Ito ay impormasyong legal, hindi legal na payo." (agreed by Anthony Cedric Navalta, 2026-11-07)
 
 The abstention reply (when the sources don't cover the question) carries the same line.
 
@@ -45,5 +60,7 @@ The abstention reply (when the sources don't cover the question) carries the sam
 
 - [x] The two LawPhil rows are complete (terms read by Anthony Cedric Navalta, confirmed 2026-11-03).
 - [ ] The RA 9653 and Rule 70 rows are complete.
-- [ ] The rate limit is confirmed against each site's robots.txt.
-- [ ] The Filipino disclaimer is agreed.
+- [x] The rate limit is confirmed against each site's robots.txt.
+- [x] The Filipino disclaimer is agreed.
+- [x] MiniMax's use of inputs to improve its services is accepted (Anthony Cedric Navalta, 2026-11-07).
+- [x] A person confirms the Z.ai and MiniMax rows (read by Claude Code, 2026-11-06 and 2026-11-07) before RS-05.

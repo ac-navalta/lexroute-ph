@@ -27,6 +27,19 @@ class Arg:
 VERSION = Arg(("--version",), {"required": True, "help": "data version to write, e.g. v0"})
 VERSION_OPT = Arg(("--version",), {"default": "v1", "help": "data version (default v1)"})
 SPLIT = Arg(("--split",), {"required": True, "choices": SPLITS})
+BACKEND = Arg(
+    ("--backend",),
+    {
+        "choices": ("api", "stub"),
+        "default": "api",
+        "help": "api: the writers' hosted APIs (default); stub: a rehearsal with no network",
+    },
+)
+LIMIT = Arg(("--limit",), {"type": int, "help": "do at most N seeds; a rerun resumes"})
+RATERS = Arg(
+    ("--raters",),
+    {"help": "with --tab rate: the three members' initials, e.g. CN,LC,EE"},
+)
 CONFIG = Arg(
     ("--config",),
     {"default": "configs/base.yaml", "help": "config to read (default configs/base.yaml)"},
@@ -142,41 +155,90 @@ COMMANDS: tuple[Command, ...] = (
         "plan the generation sample",
         (
             VERSION,
-            Arg(("--n",), {"type": int, "required": True, "help": "number of seeds"}),
+            Arg(("--corpus",), {"required": True, "help": "corpus version to draw from, e.g. v0c"}),
+            Arg(("--n",), {"type": int, "required": True, "help": "number of in-scope seeds"}),
             Arg(("--books",), {"required": True, "help": "comma-separated Code books"}),
+            Arg(
+                ("--writers",),
+                {"required": True, "help": "the two writers' keys in configs/models.yaml"},
+            ),
+            CONFIG,
         ),
+        handler="questions_plan",
     ),
-    Command(("questions", "stage-a"), "P2.2", "Stage A: provision to situation", (VERSION,)),
-    Command(("questions", "stage-b"), "P2.3", "Stage B: situation to questions", (VERSION,)),
+    Command(
+        ("questions", "stage-a"),
+        "P2.2",
+        "Stage A: provision to situation",
+        (VERSION, BACKEND, LIMIT),
+        handler="questions_stage_a",
+    ),
+    Command(
+        ("questions", "stage-b"),
+        "P2.3",
+        "Stage B: situation to questions",
+        (VERSION, BACKEND, LIMIT),
+        handler="questions_stage_b",
+    ),
     Command(
         ("questions", "check"),
         "P2.4",
         "run the automatic checks",
         (
             VERSION,
+            Arg(
+                ("--checker",),
+                {
+                    "choices": ("other", "all"),
+                    "default": "other",
+                    "help": "other: the other writer runs the LLM checks (default); all: "
+                    "both writers, for the record (M0 scale)",
+                },
+            ),
             Arg(("--changed-only",), {"action": "store_true", "help": "only edited rows"}),
+            BACKEND,
+            LIMIT,
+            CONFIG,
         ),
+        handler="questions_check",
     ),
-    Command(("sheet", "push"), "P2.4-P2.9", "write the JSONL into the sheet"),
+    Command(
+        ("sheet", "push"),
+        "P2.4-P2.9",
+        "write the JSONL into the sheet",
+        (
+            VERSION,
+            Arg(("--tab",), {"default": "questions", "choices": ("questions", "review", "rate")}),
+            RATERS,
+        ),
+        handler="sheet_push",
+    ),
     Command(
         ("sheet", "pull"),
         "P2.4-P2.9",
         "read the sheet back into the JSONL",
         (
+            VERSION,
             Arg(
                 ("--tab",),
                 {
                     "default": "review",
-                    "choices": ("questions", "review", "legal_test", "pooling", "grading"),
+                    "choices": ("review", "rate", "legal_test", "pooling", "grading"),
                 },
             ),
+            RATERS,
         ),
+        handler="sheet_pull",
     ),
     Command(
         ("questions", "report"),
         "P2.4a",
         "first-batch writer report and the decision its rule gives",
-        (VERSION,),
+        (
+            VERSION,
+            Arg(("--by",), {"choices": ("writer",), "default": "writer", "help": "writer"}),
+        ),
+        handler="questions_report",
     ),
     Command(
         ("questions", "carry"),
@@ -762,6 +824,366 @@ def _card_corpus(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _questions_plan(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.config import ConfigError, load_config
+    from lexroute.index import INDEX
+    from lexroute.index.bm25 import Bm25Index
+    from lexroute.llm.families import FamilyError, check_job
+    from lexroute.questions import plan as qp
+    from lexroute.questions import plan_path, seeds_path
+    from lexroute.schemas import CitationGraph, DecisionMeta, DecisionPassage, StatuteUnit
+
+    for v in (ns.version, ns.corpus):
+        if err := _version_error(v):
+            return _fail(err)
+    books = tuple(b.strip() for b in ns.books.split(",") if b.strip())
+    writers = tuple(w.strip() for w in ns.writers.split(",") if w.strip())
+    try:
+        check_job("writing", list(writers))
+        cfg = load_config(ns.config).config
+    except (FamilyError, ConfigError) as e:
+        return _fail(str(e))
+    files = {
+        "statutes": DATA / f"statutes_{ns.corpus}.jsonl",
+        "metas": DATA / f"decisions_meta_{ns.corpus}.jsonl",
+        "passages": DATA / f"decisions_{ns.corpus}.jsonl",
+        "graph": DATA / f"graph_{ns.corpus}.json",
+    }
+    missing = [str(p) for p in files.values() if not p.exists()]
+    if missing:
+        return _fail(f"not found: {', '.join(missing)}")
+    outs = (qp_out := plan_path(ns.version), seeds_path(ns.version))
+    exists = [str(p) for p in outs if p.exists()]
+    if exists and not ns.dry_run:
+        return _fail(f"{', '.join(exists)} already exists; versions are never overwritten")
+    try:
+        plan = qp.make_plan(
+            io.read_jsonl(files["statutes"], StatuteUnit),
+            io.read_jsonl(files["metas"], DecisionMeta),
+            io.read_jsonl(files["passages"], DecisionPassage),
+            io.read_json(files["graph"], CitationGraph),
+            corpus_version=ns.corpus,
+            books=books,
+            writers=writers,
+            n=ns.n,
+            seed=cfg.seed,
+        )
+    except qp.PlanError as e:
+        return _fail(str(e))
+    print(
+        f"corpus {ns.corpus}; books {', '.join(books)}; writers {', '.join(writers)}; "
+        f"seed {cfg.seed}"
+    )
+    for line in qp.summary(plan):
+        print(line)
+    bm25_dir = INDEX / f"bm25_{ns.corpus}"
+    if bm25_dir.exists():
+        print("out-of-scope topics, top 5 BM25 hits (a reviewer confirms none governs them):")
+        idx = Bm25Index.load(bm25_dir)
+        for line in qp.oos_hits(plan.seeds, idx, cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b):
+            print(line)
+    else:
+        print(f"out-of-scope topics: {bm25_dir} not found, so no BM25 hits printed")
+    if ns.dry_run:
+        for p in outs:
+            print(f"would write {p}" + (" (error: it already exists)" if p.exists() else ""))
+        return 1 if exists else 0
+    try:
+        io.guard_new(qp_out).write_bytes(qp.plan_csv(plan.seeds).encode("utf-8"))
+        io.write_jsonl(seeds_path(ns.version), plan.seeds)
+    except OSError as e:
+        for p in outs:
+            p.unlink(missing_ok=True)
+        return _fail(f"writing the plan failed: {e}; nothing kept")
+    for p in outs:
+        print(f"wrote {p} (sha256 {io.sha256_file(p)})")
+    return 0
+
+
+def _questions_stage(ns: argparse.Namespace, stage: str) -> int:
+    from lexroute.llm.families import FamilyError
+    from lexroute.questions import calls_path, load_seeds, save_seeds, seeds_path, stage_a, stage_b
+    from lexroute.questions.writers import CallLog, StopRun, drive, make_backends
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.limit is not None and ns.limit < 1:
+        return _fail("--limit must be at least 1")
+    try:
+        seeds = load_seeds(ns.version)
+        if stage == "a":
+            articles, passages, banned = stage_a.load_sources(seeds)
+    except (FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    needs = stage_a.needs_stage_a if stage == "a" else stage_b.needs_stage_b
+    todo = [s for s in seeds if needs(s)]
+    writers = sorted({s.spec.writer for s in seeds})
+    name = "Stage A" if stage == "a" else "Stage B"
+    per_writer = {w: sum(s.spec.writer == w for s in todo) for w in writers}
+    shown = ", ".join(f"{w} {n}" for w, n in per_writer.items())
+    batch = len(todo) if ns.limit is None else min(ns.limit, len(todo))
+    print(
+        f"{name}: {len(todo)} of {len(seeds)} seeds to do ({shown}); this run: {batch}; "
+        f"backend {ns.backend}"
+    )
+    if ns.dry_run:
+        print(f"would update {seeds_path(ns.version)} and append to {calls_path(ns.version)}")
+        return 0
+    if not todo:
+        print("nothing to do")
+        return 0
+    try:
+        backends = make_backends(writers, ns.backend)
+    except (FamilyError, StopRun) as e:
+        return _fail(str(e))
+    log = CallLog(calls_path(ns.version))
+    if stage == "a":
+
+        def work(seed):
+            return stage_a.run_seed(
+                seed, backends[seed.spec.writer], log, banned, articles, passages
+            )
+    else:
+
+        def work(seed):
+            return stage_b.run_seed(seed, backends[seed.spec.writer], log)
+
+    res = drive(ns.version, seeds, todo, work, ns.limit, save_seeds)
+    print(
+        f"{name}: {res.done} done, {len(res.failed)} failed, {res.left} left; "
+        f"saved {seeds_path(ns.version)}"
+    )
+    for sid, why in res.failed:
+        print(f"  {sid}: no usable reply after 3 tries ({why})")
+    print("calls and tokens this run:")
+    for line in log.usage_lines():
+        print(line)
+    if res.stopped:
+        return _fail(f"stopped: {res.stopped}; finished seeds are saved, rerun to resume")
+    return 1 if res.failed else 0
+
+
+def _questions_stage_a(ns: argparse.Namespace) -> int:
+    return _questions_stage(ns, "a")
+
+
+def _questions_stage_b(ns: argparse.Namespace) -> int:
+    return _questions_stage(ns, "b")
+
+
+def _questions_check(ns: argparse.Namespace) -> int:
+    from lexroute.config import ConfigError, load_config
+    from lexroute.index import INDEX, write_text
+    from lexroute.index.bm25 import Bm25Index
+    from lexroute.llm.families import FamilyError
+    from lexroute.questions import (
+        CARDS,
+        calls_path,
+        checks,
+        load_seeds,
+        report,
+        save_seeds,
+        seeds_path,
+        stage_a,
+    )
+    from lexroute.questions.writers import CallLog, StopRun, corpus_version_of, make_backends
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.limit is not None and ns.limit < 1:
+        return _fail("--limit must be at least 1")
+    try:
+        cfg = load_config(ns.config).config
+        seeds = load_seeds(ns.version)
+        articles, passages, _ = stage_a.load_sources(seeds)
+    except (ConfigError, FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    writers = sorted({s.spec.writer for s in seeds})
+    targets = [s for s in seeds if checks.is_target(s, ns.changed_only)]
+    batch = targets if ns.limit is None else targets[: ns.limit]
+    llm = [s for s in batch if checks.needs_votes(s, writers, ns.checker)]
+    out = CARDS / f"check_report_{ns.version}.md"
+    print(
+        f"check: {len(targets)} of {len(seeds)} seeds to check; this run: {len(batch)}; "
+        f"LLM checks for {len(llm)} (checker {ns.checker}, backend {ns.backend})"
+    )
+    if ns.dry_run:
+        print(
+            f"would update {seeds_path(ns.version)}, append to {calls_path(ns.version)} "
+            f"and write {out}"
+        )
+        return 0
+    try:
+        backends = make_backends(writers, ns.backend) if llm else {}
+        encoder = checks.make_encoder(cfg.index.embedder)
+    except (FamilyError, StopRun, RuntimeError) as e:
+        return _fail(str(e))
+    log = CallLog(calls_path(ns.version))
+    ctx = checks.Context(articles, passages, backends, writers, ns.checker, log, encoder)
+    try:
+        res = checks.run(
+            seeds, ctx, ns.changed_only, ns.limit, lambda ss: save_seeds(ns.version, ss)
+        )
+    except StopRun as e:
+        save_seeds(ns.version, seeds)
+        return _fail(f"stopped: {e}; finished seeds are saved, rerun to resume")
+    hits: dict[str, list[str]] = {}
+    bm25_dir = INDEX / f"bm25_{corpus_version_of(seeds)}"
+    if bm25_dir.exists():
+        idx = Bm25Index.load(bm25_dir)
+        for s in seeds:
+            if s.out_of_scope and s.questions.EN:
+                found = idx.search(
+                    s.questions.EN.text, cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b, 5
+                )
+                hits[s.seed_id] = [f"{h.unit_id} ({h.score:.2f})" for h in found] or ["no hits"]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_text(
+        out, report.check_report(seeds, ns.version, writers, ns.checker, hits, ctx.llm_failures)
+    )
+    from collections import Counter
+
+    status = Counter(s.checks.status for s in seeds)
+    print(
+        f"checked {res.checked}; {res.left} left. Status: "
+        + ", ".join(f"{k} {status[k]}" for k in report.STATUSES)
+        + f", not checked {status[None]}"
+    )
+    for w in writers:
+        c = Counter(s.checks.status for s in seeds if s.spec.writer == w)
+        print(f"  {w}: " + ", ".join(f"{k} {c[k]}" for k in report.STATUSES))
+    print("calls and tokens this run:")
+    for line in log.usage_lines() or ["  none"]:
+        print(line)
+    print(f"wrote {out}")
+    for sid, why in ctx.llm_failures:
+        print(f"  LLM check failed: {sid}: {why}", file=sys.stderr)
+    return 1 if ctx.llm_failures else 0
+
+
+def _questions_report(ns: argparse.Namespace) -> int:
+    from lexroute.index import write_text
+    from lexroute.questions import CARDS, load_seeds
+    from lexroute.questions import report as qr
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    try:
+        seeds = load_seeds(ns.version)
+    except FileNotFoundError as e:
+        return _fail(str(e))
+    writers = sorted({s.spec.writer for s in seeds})
+    out = CARDS / f"writer_check_{ns.version}.md"
+    if ns.dry_run:
+        print(f"would read {len(seeds)} seeds and write {out}")
+        return 0
+    bars = [qr.writer_bars(seeds, w) for w in writers]
+    for b in bars:
+        print(f"{b.writer}:")
+        for name, value, cleared in b.results():
+            mark = {True: "clears", False: "MISSES", None: "not measured"}[cleared]
+            # ASCII on screen: a redirected Windows console can't print the card's >= sign.
+            name = name.replace("≥", ">=").replace("≤", "<=")
+            print(f"  {name}: {value} ({mark})")
+    print(qr.decision(bars))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_text(out, qr.writer_report(seeds, ns.version, writers))
+    print(f"wrote {out}")
+    return 0
+
+
+def _sheet_args(ns: argparse.Namespace):
+    from lexroute.questions import load_seeds
+
+    if err := _version_error(ns.version):
+        raise ValueError(err)
+    raters = [r.strip() for r in (ns.raters or "").split(",") if r.strip()]
+    if ns.tab == "rate" and not raters:
+        raise ValueError("--tab rate needs --raters, e.g. --raters CN,LC,EE")
+    return load_seeds(ns.version), raters
+
+
+def _sheet_push(ns: argparse.Namespace) -> int:
+    from lexroute.questions import sheet as sh
+
+    try:
+        seeds, raters = _sheet_args(ns)
+    except (ValueError, FileNotFoundError) as e:
+        return _fail(str(e))
+    if ns.dry_run:
+        print(
+            f"would push {len(seeds)} seeds to the {ns.tab} tab"
+            + (f"s of {', '.join(raters)}" if ns.tab == "rate" else "")
+        )
+        return 0
+    try:
+        client = sh.make_client()
+        if ns.tab == "questions":
+            changed = ["questions"] if sh.push_questions(client, seeds) else []
+        elif ns.tab == "review":
+            changed = ["review"] if sh.push_review(client, seeds) else []
+        else:
+            changed = sh.push_rate(client, seeds, raters)
+    except sh.SheetError as e:
+        return _fail(str(e))
+    if ns.tab == "rate":
+        members = sh.rate_members(seeds, raters)
+        n_pass = sum(s.checks.status == "PASS" for s in seeds)
+        print(f"{n_pass} of {len(seeds)} seeds are PASS and go to raters; the others wait")
+        for r in raters:
+            print(f"  {sh.rate_tab(r)}: {len(members[r])} seeds")
+    print("changed: " + (", ".join(changed) if changed else "nothing (the sheet was up to date)"))
+    return 0
+
+
+def _sheet_pull(ns: argparse.Namespace) -> int:
+    from lexroute.questions import save_seeds
+    from lexroute.questions import sheet as sh
+
+    if ns.tab not in ("review", "rate"):
+        print(f"lexroute sheet pull --tab {ns.tab}: {NOT_IMPLEMENTED}", file=sys.stderr)
+        return 1
+    try:
+        seeds, raters = _sheet_args(ns)
+    except (ValueError, FileNotFoundError) as e:
+        return _fail(str(e))
+    if ns.dry_run:
+        print(f"would read the {ns.tab} tab(s) into data/questions_{ns.version}.jsonl")
+        return 0
+    try:
+        client = sh.make_client()
+        res = (
+            sh.pull_rate(client, seeds, raters)
+            if ns.tab == "rate"
+            else sh.pull_review(client, seeds)
+        )
+    except sh.SheetError as e:
+        return _fail(f"{e}; nothing written")
+    if res.changed:
+        save_seeds(ns.version, seeds)
+    print(f"{len(res.changed)} seeds changed")
+    if ns.tab == "rate":
+        print(
+            f"waiting for ratings: {len(res.waiting)}"
+            + (f" ({', '.join(res.waiting)})" if res.waiting else "")
+        )
+        print(
+            f"need a settling vote: {len(res.need_third)}"
+            + (
+                f" ({', '.join(res.need_third)}): run `sheet push --tab rate` to add them"
+                if res.need_third
+                else ""
+            )
+        )
+    if res.edited_fil:
+        print(
+            f"Filipino edited in {len(res.edited_fil)} rows ({', '.join(res.edited_fil)}): "
+            "run `lexroute questions check --changed-only` (on Colab)"
+        )
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "scrape_statutes": _scrape_statutes,
@@ -772,6 +1194,13 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "index_build": _index_build,
     "index_sanity": _index_sanity,
     "card_corpus": _card_corpus,
+    "questions_plan": _questions_plan,
+    "questions_stage_a": _questions_stage_a,
+    "questions_stage_b": _questions_stage_b,
+    "questions_check": _questions_check,
+    "questions_report": _questions_report,
+    "sheet_push": _sheet_push,
+    "sheet_pull": _sheet_pull,
 }
 
 

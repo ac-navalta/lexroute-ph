@@ -27,7 +27,7 @@ lexroute-ph/
   README.md               setup steps and the everyday commands
   CONVENTIONS.md          IDs, versions, code-switch counting rules (P0.2)
   ETHICS.md               sources, rate limits, disclaimer text (P0.5)
-  .env.example            names of the environment variables (no values)
+  .env.example            names of the environment variables (no values): API keys, the sheet's key file and ID
   .github/
     workflows/ci.yml      CI on Linux and Windows: ruff check and format, pytest without gpu/network, coverage gate
     ISSUE_TEMPLATE/       run-report.md, review-report.md (the forms team members file)
@@ -63,7 +63,7 @@ lexroute-ph/
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
                           judge.py  stats.py  cost.py
-  notebooks/              colab_template, colab_index, colab_generate, colab_run
+  notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run
   tests/
     unit/  integration/
     fixtures/             corpus_small.jsonl, questions_small.jsonl, golden/
@@ -183,26 +183,30 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `spec.level` | string | `L1`, `L2`, `L3` | P2.1; may change at P2.4 |
 | `spec.source_units` | list of `cite_id` | `["CC-1670", "CC-1687"]` | P2.1 |
 | `spec.primary_article` | `cite_id` or null | `CC-1670` | P2.1; drives the split |
-| `spec.persona`, `spec.question_type`, `spec.book` | strings | `tenant`, `permission`, `IV` | P2.1 |
+| `spec.persona`, `spec.question_type`, `spec.book` | strings | `tenant`, `permission`, `IV` | P2.1; `book` is null for out-of-scope seeds |
+| `spec.topic` | string or null | `passport renewal` | P2.1; out-of-scope seeds only (their `level` is `L1` and is not counted in the level quotas) |
 | `spec.fil_band_target` | string | `low`, `mid`, `high` | P2.1 |
 | `stage_a.situation`, `stage_a.legal_issue` | strings |  | P2.2 |
 | `stage_a.answer_points` | list of `{point, source}` | 2–4 points, e.g. `{"point": "...", "source": "CC-1670"}` | P2.2; `source` is the `cite_id` the point rests on (`null` for the out-of-scope point). In the sheet: `point [CC-1670]; point [CC-1687]` |
 | `stage_a.banned_terms` | list of strings | `["lessee", "implied new lease"]` | P2.2 |
 | `questions.EN.question_id`, `questions.EN.text` | strings | `S0142-EN` | P2.3 |
 | `questions.FIL.question_id`, `questions.FIL.text` | strings | `S0142-FIL` | P2.3; may be edited at P2.6 |
+| `questions.FIL.generated` | string | | P2.3; the text Stage B wrote, kept unchanged when a reviewer edits `text` (the sheet's hidden `fil_generated`) |
 | `questions.FIL.cs_ratio`, `questions.FIL.cs_band` | float, string | `0.07`, `low` | P2.4 |
 | `checks.*` | see below |  | P2.4 |
 | `review.naturalness` | string | `pass`, `fix`, `reject` | P2.6 |
 | `review.equivalent` | bool |  | P2.6 |
 | `review.edited`, `review.reviewer`, `review.notes` |  |  | P2.6 |
-| `review.ratings` | list of `{rater, naturalness_en, naturalness_fil, equivalent, minutes}` | one entry per rater; two raters at M0 scale, one elsewhere | P2.6; `review.naturalness` and `review.equivalent` hold the settled values |
+| `review.ratings` | list of `{rater, naturalness_en, naturalness_fil, equivalent, minutes, notes}` | one entry per rater; two raters at M0 scale (a third where they disagree), one elsewhere | P2.6; `review.naturalness` and `review.equivalent` hold the settled values (see *The question sheet*) |
 | `gold.statutes` | list of `cite_id` |  | P2.1; validated at P2.8 on test |
 | `gold.decisions` | list of `cite_id` |  | P7.2 (test only) |
 | `reference.answer`, `reference.rubric_points`, `reference.signed_off` |  |  | P2.9 (test only) |
-| `provenance` | object | model names, prompt versions, timestamps; `calls`: a list of `{step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
+| `provenance` | object | `corpus_version` (e.g. `v0c`, set by `questions plan --corpus`; later commands refuse other corpus files); `segmentation` (L3: the decision's `cues` or `fallback`); `stage_a_units` (the `unit_id`s Stage A read); `try` (the generation try the current Stage A and B output belongs to, from 1); `calls`: a list of `{at, step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
 | `history` | list | `{at, step, change}` | every change |
 
-The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`). `llm_votes` is a list of `{checker, answerable, necessity}`: the verdict comes from the other writer; the seed's own writer is also run at M0 scale and recorded, to show how lenient each writer is with its own work.
+The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`). `llm_votes` is a list of `{checker, try, answerable, necessity, sufficient_unit}`: the verdict comes from the other writer; the seed's own writer is also run at M0 scale and recorded, to show how lenient each writer is with its own work. `sufficient_unit` is the single unit that covered every answer point when necessity fails. `by_try` is a list of `{try, status, failed, band_match, fil_sha256}`, one entry per generation try, written by that try's first check so it describes the writer's own output (a recheck after a reviewer's edit updates `status` and the check fields, not `by_try`): `failed` lists the checks that failed, and `fil_sha256` is the hash of the Filipino text that was checked. The writer report (P2.4a) reads it. `checked_fil_sha256` is the hash of the Filipino text the check fields describe; `check --changed-only` rechecks the seeds whose text differs from it.
+
+**Generation call log**: `data/qgen_calls_vN.jsonl`, one line per LLM call in P2.2–P2.4, appended as calls are made: `at`, `seed_id`, `step` (`stage_a`, `stage_b_en`, `stage_b_fil`, `check`), `model`, `provider`, `prompt_version`, `try`, `prompt`, `reply`, `tokens_in`, `tokens_out`, `tokens_thinking`, `latency_ms`, `error`. It is the full record of every prompt and reply; `provenance.calls` keeps the counts.
 
 **Run log line**: `runs/<run_id>.jsonl`, one line per question per run *(P3.6, P3.9, P4.3, P5.1, P6.3)*
 
@@ -255,14 +259,19 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 
 | Group | Columns | Filled by |
 | --- | --- | --- |
-| Spec | seed\_id, level, source\_units, primary\_article, persona, question\_type, book, fil\_band\_target, out\_of\_scope | `lexroute questions plan` |
+| Spec | seed\_id, writer, level, source\_units, primary\_article, persona, question\_type, book, topic, fil\_band\_target, out\_of\_scope | `lexroute questions plan` |
 | Stage A | situation, legal\_issue, answer\_points, banned\_terms | `lexroute questions stage-a` |
 | Stage B | en\_text, fil\_text, fil\_generated (hidden copy) | `lexroute questions stage-b` |
 | Checks | banned\_terms\_ok, necessity, answerable, near\_duplicate\_of, language\_ok, cs\_ratio, cs\_band, band\_match, overlap\_en, overlap\_fil, overlap\_top10, status | `lexroute questions check` |
 | Split | split | `lexroute questions split` |
 | Review | naturalness (dropdown: pass / fix / reject), equivalent (dropdown: yes / no), reviewer, notes | People |
 
-**M0-scale rating tabs** (P2.4a). Each M0-scale seed is rated by two of the three members, each in their own `rate_<initials>` tab, so no rater sees another's answers. The tabs hide `writer` and list the rows in a shuffled order (seed 2026). Columns: seed\_id, en\_text, fil\_text, naturalness\_en, naturalness\_fil (pass / fix / reject), equivalent (yes / no), minutes, notes. `sheet pull` collects them into `review.ratings`; where the two disagree on a reject, the third member settles it in the `review` tab.
+**M0-scale rating tabs** (P2.4a). Each M0-scale seed is rated by two of the three members, each in their own `rate_<initials>` tab (`rate_CN`, `rate_LC`, `rate_EE`), so no rater sees another's answers. Columns: seed\_id, en\_text, fil\_text, naturalness\_en, naturalness\_fil (pass / fix / reject), equivalent (yes / no), minutes, notes.
+
+- **Blind.** The tabs show no writer, level, band, book, persona or situation. Each tab lists its rows in its own shuffled order (seed 2026 and the tab name). `questions plan` numbers seeds in a shuffled order, so a seed ID says nothing about its writer.
+- **Who rates what.** `sheet push --tab rate --raters CN,LC,EE` gives each seed whose status is `PASS` (its questions are final) to a pair of raters, cycling through the three pairs over each writer's seeds in seed-ID order, so each member rates about a third of each writer's seeds. Seed IDs are shuffled, so the levels spread evenly too, and a seed keeps its raters even if it is relabelled. Existing rows keep their place and their ratings; new rows are added at the end.
+- **Settling.** For each seed, naturalness is settled per language and equivalence once. Two raters agree on a reject when both or neither say reject; they agree on equivalence when they give the same answer. Where they disagree, the next `sheet push --tab rate` adds the seed to the third member's tab, and the majority of the three settles it. A non-reject settles as `fix` if any of its raters said fix, otherwise `pass`. `review.naturalness` is the worse of the two languages' settled values; `review.equivalent` is the settled equivalence; `review.reviewer` lists the raters (`CN+LC`).
+- `sheet pull --tab rate --raters CN,LC,EE` collects the three `rate_*` tabs into `review.ratings`, then prints the seeds still waiting for a rating or a settling vote. A cell that is not one of the dropdown values stops the pull, with its tab and row, and nothing is written.
 
 **Colour rules**
 
@@ -272,9 +281,9 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 
 **Sync rules**
 
-1. `lexroute sheet push` writes the JSONL into the sheet; `lexroute sheet pull` reads the sheet back into the JSONL.
+1. `lexroute sheet push --version v0` writes the JSONL into the sheet; `lexroute sheet pull --version v0` reads the sheet back into the JSONL. The sheet is named by `LEXROUTE_SHEET_ID` and reached with a Google service account whose key file is named by `LEXROUTE_SHEETS_KEY_FILE` (outside the repo). The client is the optional extra `sheets` (gspread); tests use a fake client.
 2. Commands write only their own columns. They never touch the review columns.
-3. People edit only the review columns and `fil_text`. On pull, a `fil_text` that differs from `fil_generated` sets `review.edited`, and the row's checks are rerun.
+3. People edit only the review columns and `fil_text`. On pull, a `fil_text` that differs from `fil_generated` sets `review.edited`, and the row's checks are rerun (`questions check --changed-only`). Pushing twice in a row changes nothing.
 4. After P2.5, the test rows' generation columns are protected (a Sheets protected range). After P2.7, the whole test set is read-only.
 
 **Columns of `legal_test`** (P2.8–P2.9)
@@ -366,15 +375,16 @@ prompts:
 gemma-4-31b:        {hf_id: google/gemma-4-31B-it, family: Google, roles: [answering], licence: apache-2.0}
 sea-lion-v4.5-27b:  {hf_id: aisingapore/Qwen-SEA-LION-v4.5-27B-IT, family: Alibaba, roles: [answering], licence: mit}
 qwen-3.6-27b:       {hf_id: Qwen/Qwen3.6-27B, family: Alibaba, roles: [answering], licence: apache-2.0}
-glm-5.2:            {api: zai, family: Z.ai, roles: [writing]}
-minimax-m3:         {api: minimax, family: MiniMax, roles: [writing]}
+glm-5.2:            {api: zai, family: Z.ai, roles: [writing], api_model: glm-5.2, base_url: https://api.z.ai/api/paas/v4, key_env: ZAI_API_KEY, thinking: on, request_extra: {thinking: {type: enabled}}, max_output_tokens: 16384}
+minimax-m3:         {api: minimax, family: MiniMax, roles: [writing], api_model: MiniMax-M3, base_url: https://api.minimax.io/v1, key_env: MINIMAX_API_KEY, thinking: on, request_extra: {thinking: {type: adaptive}, reasoning_split: true}, max_output_tokens: 16384}
 muse-glimmer-30b:   {hf_id: meta-models/Muse-Glimmer-30B, family: Meta, roles: [judging], licence: apache-2.0}
 gpt-oss-120b:       {hf_id: openai/gpt-oss-120b, family: OpenAI, roles: [judging], licence: apache-2.0}
-deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
+deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_model: null, base_url: null, key_env: DEEPSEEK_API_KEY}
 ```
 
 - `revision` (a weights commit or a dated API version) is added when a model is pinned (P4.6 for answering and judging; before M0-scale generation for writers).
-- Hosted models use the official API. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider.
+- Hosted models use the official API: `base_url` is the provider's OpenAI-compatible chat endpoint, `api_model` the provider's model ID, and `key_env` the environment variable that holds the key (from `.env`, never git). Both are copied from the provider's own documentation page and stay null until then; the API backend refuses a model whose `api_model` or `base_url` is null. `request_extra` (optional) holds any extra request fields the provider's page gives, such as its switch for thinking; `max_output_tokens` covers the visible reply and the thinking. The reply's `<think>` block, if any, and one surrounding code fence are removed before the JSON is read; OpenAI-style usage counts thinking inside `completion_tokens`, so `tokens_out` is logged without it when the provider reports `completion_tokens_details.reasoning_tokens`. Neither writer's documentation lists that field (read 2026-11-06); when it is absent, `tokens_thinking` is 0 and `tokens_out` is the whole completion, thinking included, so `tokens_out + tokens_thinking` is always the billed output. The writers' values were copied from the providers' pages on 2026-11-06 (the URLs are in `configs/models.yaml`). Both thinking switches let the model decide how much to think (Z.ai `enabled`, MiniMax `adaptive`); reasoning effort stays at each provider's default. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider.
+- **Writers think** (`thinking: on`, decided 2026-11-06): one setting for both writers and every writer call (Stage A, Stage B, the checks), so the writer comparison doesn't mix models with settings. Temperature is left at the provider's default, so a regeneration can differ from the first try. Every call logs `tokens_thinking`.
 - **Family check:** a job refuses to start if a model is used outside its `roles`, or if two roles in the study share a family. The check reads the whole file, so adding a model with a clashing family fails before anything runs.
 
 **What each condition overrides**
@@ -398,13 +408,16 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 | Random seed | 2026 | frozen | P0.2 |
 | Seeds per split | 240 / 60 / 150–200; out-of-scope about 5% | frozen; test size set at the M0 gate | P2.1, M0.3 |
 | M0 scale | 50 in-scope seeds + 5 out-of-scope on v0c; M0 seeds carry to train only if their gold is unchanged in v1 | frozen | P2.1, P2.5 |
-| M0 seed grid | levels L1 / L2 / L3 = 17 / 17 / 16; Filipino target bands low / mid / high within each level: L1 6 / 6 / 5, L2 6 / 5 / 6, L3 5 / 6 / 5 (totals 17 / 17 / 16); writers alternate within each cell (25 / 25); out-of-scope bands 2 / 2 / 1, writers 3 / 2; question types (definition, permission, procedure, consequence, other) rotated, about 10 each | frozen | P2.1 |
+| M0 seed grid | levels L1 / L2 / L3 = 17 / 17 / 16; Filipino target bands low / mid / high within each level: L1 6 / 6 / 5, L2 6 / 5 / 6, L3 5 / 6 / 5 (totals 17 / 17 / 16); writers alternate within each cell (25 / 25); out-of-scope bands 2 / 2 / 1, writers 3 / 2 (the first writer in `--writers` gets 3); question types definition, permission, procedure, consequence rotated over the in-scope seeds, 13 / 13 / 12 / 12 (D5, 2026-11-06: `other` stays a router feature, not a generation target) | frozen | P2.1 |
 | Level mix | a third per level in every split (train, dev, test), fixed before any data; never changed from route results | frozen | P2.1, P2.5 |
 | M0 Code books (D1) | Book IV (Obligations and Contracts), Book III (Different Modes of Acquiring Ownership: succession, donation), Book II (Property, Ownership and Its Modifications). Seeds per book: L1 7 / 5 / 5, L2 7 / 5 / 5, L3 10 / 3 / 3 (IV / III / II), totals 24 / 13 / 13; a different primary article for every seed. Reason: the v0c card counts citing decisions per book as IV 57, III 15, II 9, preliminary title 9, Book I 5; Book I is mostly repealed (269 of 377 articles) | default | P2.1 (M0 scale) |
-| Personas | Book IV: tenant, landlord, buyer, seller, borrower · Book III: heir, surviving spouse · Book II: landowner, co-owner, neighbour · out-of-scope: worker (labour), taxpayer (tax), accused (criminal). The plan rotates through the personas listed for the seed's book | default | P2.1 |
+| Personas (D5) | Chosen by the primary article's Title, so a persona always fits its article. Book IV: Title VI (Sales) buyer, seller · Title VIII (Lease) tenant, landlord · Title XI (Loan) borrower, lender · any other Title: small-business owner, tenant, landlord, buyer, seller, borrower, lender. Book II: Title II (Ownership) landowner · Title III (Co-ownership) co-owner · Titles VII and VIII (Easements, Nuisance) neighbour · any other Title: neighbour, landowner, co-owner, farmer. Book III: Title III (Donation) gift recipient · Title IV (Succession) relative of someone who died, widow or widower · Title V (Prescription) long-time occupant · any other Title: the four Book III personas. The plan rotates through the list for each Title. A persona is never a legal role word (*Banned terms*), and a seed's persona words are never among its banned terms | default | P2.1 |
+| Out-of-scope topics (D7, M0 scale) | passport renewal (traveller), driver's licence renewal (driver), voter registration (first-time voter), barangay clearance (job applicant), national ID registration (resident): topics nothing in v0c governs. v0c holds labour, tax and criminal decisions (214 of 293 cite no Civil Code article; 56 have criminal captions), so Design's examples would make abstention arguable. `questions plan` prints each topic's top 5 BM25 hits for the reviewer. Full scale: open | default | P2.1 |
+| Generation tries | at most 3 per seed (the first try and two regenerations); a seed still failing after its third try is `DROP` | default | P2.4 |
 | Writer bars | first-try pass ≥ 60%; tries ≤ 2.0; band hit ≥ 80%; rejected ≤ 15% per language; equivalent ≥ 85% | frozen | P2.4a |
 | Test size rule | the smallest size in steps of 25 seeds at which H1 detects an 8-point gain (Holm α 0.025, 80% power), from the M0 run's numbers; 150 ≤ size ≤ 200 | frozen | M0.3 |
 | Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed at M0 scale; frozen at P6.1 |
+| Code-switch word rules (D4) | Tagalog margin 1.0 Zipf; English floor 2.5 Zipf; lingua confidence 0.80 | default | confirmed at M0 scale (P2.4a) |
 | Near-duplicate similarity | 0.90 (bge-m3 cosine) | proposed | confirmed at M0 scale |
 | Overlap flag | top 10% by ROUGE-L | frozen | P2.4 |
 | Train/dev review sample | 20% | frozen | P2.6 |
@@ -435,7 +448,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging]}
 
 ## Prompt templates
 
-Each prompt is a versioned text file in `prompts/`. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them at M0 scale.
+Each prompt is a versioned text file in `prompts/`, copied into the installed package (so Colab has them too); a test checks each file against its block here. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them at M0 scale.
 
 ### Stage A: `qgen_a_v1.txt` (P2.2)
 
@@ -447,6 +460,10 @@ whose everyday situation is governed by them.
 
 PERSONA: {persona}
 QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
 LEVEL: {level}
   L1 = the situation needs only the first source.
   L2 = the situation needs BOTH sources (a rule and its exception, or two linked articles).
@@ -462,14 +479,41 @@ Write:
 1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
    No legal terms, no article numbers, no quotes from the sources.
 2. legal_issue: one sentence naming the legal question (for our team; legal terms allowed).
-3. answer_points: 2-4 short points a correct answer must contain, each tied to one source ID.
+3. answer_points: 2-4 short points a correct answer must contain, each tied to one
+   source ID from SOURCES.
 
 Return only JSON:
 {"situation": "...", "legal_issue": "...",
  "answer_points": [{"point": "...", "source": "CC-1670"}]}
 ```
 
-For out-of-scope seeds, `qgen_oos_v1.txt` keeps the same shape but replaces SOURCES with `TOPIC: {topic}` (labour, tax, criminal penalties…). It has one fixed answer point: the answer must say the question falls outside the civil-law sources and point to the right kind of help.
+For out-of-scope seeds, `qgen_oos_v1.txt` keeps the same shape but replaces SOURCES with `TOPIC: {topic}` (at M0 scale, the topics in *Every tunable number*) and asks for no answer points. The code sets one fixed answer point: the answer must say the question falls outside the civil-law sources and point to the right kind of help.
+
+```
+You help build a test set for a Philippine civil-law question-answering system.
+
+Imagine one real person in the Philippines with an everyday problem about the
+topic below. The problem is about a government process, not about contracts,
+property, inheritance or family matters.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+TOPIC: {topic}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no names of laws, no article numbers.
+2. legal_issue: one sentence naming what the person needs to know (for our team).
+
+Return only JSON:
+{"situation": "...", "legal_issue": "...", "answer_points": []}
+```
+
+**What SOURCES holds** (D6). Each source unit as `[cite_id]` and its text: an article's whole text (its parts joined); for an L3 seed's decision, the decision's passages whose `cites` include the primary article, at most 3, `ruling` passages first, then in document order. The plan only draws an article–decision pair that has at least one such passage. `provenance.stage_a_units` lists the passages used.
 
 ### Stage B, English: `qgen_b_en_v1.txt` (P2.3)
 
@@ -480,6 +524,10 @@ legal help chat, in English.
 SITUATION: {situation}
 PERSONA: {persona}
 QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
 
 Rules:
 - Sound like a layperson: casual, first person, 1-2 sentences, under 40 words.
@@ -498,6 +546,10 @@ legal help chat, in natural Filipino, the way Filipinos actually chat.
 SITUATION: {situation}
 PERSONA: {persona}
 QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
 CODE-SWITCHING LEVEL: {band}
   low  = almost all Tagalog; English only where no common Tagalog word exists.
   mid  = mostly Tagalog with some English words mixed in.
@@ -531,6 +583,7 @@ Return only JSON:
 
 - **Answerability:** run once with all gold units. `all_supported` must be true.
 - **Necessity** (L2/L3): run once per single gold unit. If any single unit gives `all_supported: true`, the seed fails necessity and is relabelled L1.
+- Both run on the English question only (the answer points are per seed, not per language), by the other writer; `--checker all` also runs the seed's own writer, for the record.
 
 ### R2 rewrite: `rewrite_v1.txt` (P3.3)
 
@@ -649,29 +702,56 @@ Plain-language recipes for every non-obvious computation. Each names the module 
 
 ### Code-switch ratio (`questions/codeswitch.py`, `features.py`; P2.4, P3.1)
 
-1. Split the question into tokens on spaces and punctuation, keeping hyphenated words whole.
-2. Skip numbers, peso amounts, unit IDs and personal or place names.
-3. Tag each remaining token, in this order:
-   - **Affixed English stem → English.** A Tagalog prefix (*i-, mag-, nag-, ma-, pa-, ipa-, mang-*) joined to a word in the English wordlist, with or without a hyphen: *i-evict*, *magfile*.
-   - **In the Tagalog wordlist → Tagalog.** Tagalog wins ties, so *may*, *para* and *ako* count as Tagalog.
-   - **In the English wordlist → English.**
-   - **Otherwise:** run language ID on the single token; if confidence is low, mark it *unknown* and leave it out.
-4. ratio = English ÷ (English + Tagalog).
-5. Band: low below 0.10, mid 0.10–0.30, high above 0.30.
+Decided 2026-11-06 (D4, option B′). The word lists are wordfreq 3.1.1's Filipino (`fil`) and English (`en`) frequency lists; a **Zipf score** is a word's frequency on a log scale (7 is *the*, 3 is uncommon, 1.0 apart is about ten times as common). Sources, licences and the hand lists are in `CONVENTIONS.md`.
 
-Record both wordlists' sources in `CONVENTIONS.md`.
+1. Split the question into words: runs of letters, keeping hyphenated words whole (*i-evict*). Numbers, peso amounts and unit IDs contain digits and are skipped. A capitalised word without a hyphen that doesn't start a sentence is a name (or an acronym) and is skipped, except the English pronoun *I*. Stage B questions rarely name anyone, and common Filipino names are frequent in the Filipino list, so a frequency test can't tell them apart.
+2. Tag each word (lower-cased), taking the first rule that applies:
+   1. **Homograph list → Tagalog.** A short hand list of Tagalog words that are also English words (*may, para, na, pa, ba, po, ako, ko, nang, ng, at, man, …*).
+   2. **Clearly Tagalog → Tagalog:** its Filipino Zipf is at least 1.0 above its English Zipf. This runs before the affix rule, so *isang* (i + sang), *ibig*, *ilang* and *pala* stay Tagalog.
+   3. **Affixed English stem → English:** a Tagalog prefix (*i, ipa, ipag, mag, nag, ma, na, pa, mang, maka, naka, pinag, mai, nai*), then an optional hyphen, an optional repeated syllable of 1–3 letters with a hyphen (*nagfa-file*, *mag-a-apply*), then a stem whose English Zipf is at least 2.5 and which rule 2 doesn't call Tagalog: *i-evict*, *magfile*.
+   4. **English:** its English Zipf is at least its Filipino Zipf and at least 2.5. The rule is lopsided on purpose: the Filipino list is built from Taglish text, so English words Filipinos use often (*security*, *file*, *okay*) score nearly as high in Filipino as in English. Of the 1,523 frequent Filipino-list words (Zipf ≥ 4) within 1.0 of English, nearly all are English; the Tagalog ones are on the homograph list.
+   5. **A hyphenated word** not caught above counts as English or Tagalog when its parts agree (*araw-araw*); otherwise it goes to rule 6.
+   6. **Otherwise:** language ID (lingua, English vs Tagalog only) on the single word; at confidence 0.80 or more it counts as that language, below that it is *unknown* and left out.
+3. ratio = English ÷ (English + Tagalog). A question with no counted words has no ratio, and its band doesn't match.
+4. Band: low below 0.10, mid 0.10–0.30, high above 0.30.
+
+**Language ID check** (the `language_ok` check): lingua on the whole question, English vs Tagalog only. The English question must read as English and the Filipino one as Tagalog. An English-framed mix (*"Can I file a case kasi …"*) reads as English, so it fails as a Filipino question.
+
+**Fixtures** (`tests/unit/test_codeswitch.py`): *i-evict*, *magfile*, *nagfa-file* → English; *nang*, *ng*, *ba*, *na*, *pa*, *po*, *may* → Tagalog; the traps *isang*, *ibig*, *ilang*, *pala* → Tagalog; *security*, *okay* → English; the FAKE sample *"Pwede ba nilang i-deduct sa security deposit ko yung repair ng pader kahit luma na talaga yung crack?"* → 5 English ÷ 18 = 0.28, mid.
 
 ### Banned terms (`questions/stage_a.py`; P2.2)
 
 1. Treat every Civil Code article as one document. Compute TF-IDF over word unigrams and bigrams, with stopwords removed.
-2. For each article, take its 8 highest-scoring terms, plus any term in its heading, plus any legal role word it contains (from a fixed list: lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee…).
-3. For L2 and L3 seeds, take the union across the source units.
+2. For each article, take its 8 highest-scoring terms, plus any term in its heading, plus any legal role word it contains (from a fixed list: lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee, bailor, bailee, depositor, depositary, usufructuary, testator, devisee, legatee, pledgor, pledgee). A term made only of the seed's persona words (*tenant*, *landlord*) is never banned for that seed, because Stage B is given the persona.
+3. For L2 and L3 seeds, take the union across the seed's articles. A decision is not one of the TF-IDF documents, so it adds no terms.
 4. **The check:** a case-insensitive match of any banned term (or its simple plural) in the question fails it.
+
+### The generation loop (`questions/`; P2.1–P2.4)
+
+**The seed file.** `questions plan` writes `data/questions_vN.jsonl` and `data/generation_plan_vN.csv` once; it refuses if either exists. Stage A, Stage B, `check` and `sheet pull` then fill their own fields in that version's seed file, each rewriting the file whole (written to a temporary file, then swapped in, after every seed, so a killed command loses nothing) and adding a `history` entry to each seed it changes. A command never changes another command's fields. A fix that changes data already written goes into a new version.
+
+**Which seeds each command works on.**
+
+- `stage-a`: seeds with no Stage A output, and `REGENERATE` seeds whose answerability failed.
+- `stage-b`: seeds with Stage A output and no questions, and every `REGENERATE` seed.
+- A regenerated seed's `provenance.try` goes up by one (once per round), and its calls are logged with that try.
+- `check`: every seed with both questions that is not `DROP` (with `--changed-only`, only those whose Filipino text differs from the text last checked). LLM checks run only where the current try has no votes yet, so a recheck after a sheet edit makes no LLM call.
+
+**Status** (first match wins):
+
+1. `DROP`: the seed is already `DROP`; or it would be `REGENERATE` on its third try; or necessity fails and only a decision covered every point.
+2. `RELABEL`: necessity fails. The seed becomes L1 with the single article that covered every point as its only source unit (its answer points now cite it), and its next check decides it.
+3. `REGENERATE`: any of banned terms, language ID, band match, near-duplicate or answerability fails. A failed answerability redoes Stage A and B; any other failure redoes Stage B only.
+4. `PASS`: every check passes.
+
+**Near-duplicate.** Each language separately: bge-m3 cosine of every pair of questions not `DROP`; at 0.90 or more, the seed with the higher ID gets `near_duplicate_of`.
+
+**Out-of-scope seeds.** No banned terms, necessity `n/a`, answerability not run (null), no overlap. The check report lists each one's top 5 BM25 hits for the reviewer (P2.4 item 3; R1 itself is built in Session 5).
 
 ### Overlap (`questions/overlap.py`; P2.4)
 
 1. Lowercase both texts, tokenize, and drop stopwords.
-2. Overlap = the length of the longest common subsequence between the question and its source text, divided by the question's token count (ROUGE-L, measured against the question).
+2. Overlap = the length of the longest common subsequence between the question and its source text (the SOURCES text Stage A read), divided by the question's token count (ROUGE-L, measured against the question). Tokens are the BM25 tokens with the BM25 stopwords dropped.
 3. Flag the top 10% separately for English and for Filipino. Filipino questions overlap little with English sources by nature, so they need their own top 10%.
 
 ### Reciprocal rank fusion (`assemble.py`; P3.2)
@@ -894,12 +974,12 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P2.1 | `lexroute questions plan --version v0 --n 50 --books <list> --writers glm-5.2,minimax-m3` | `generation_plan_v0.csv`, spec fields (writers alternate within level × band × Code book, seed 2026) |
-| P2.2 | `lexroute questions stage-a --version v0` | `stage_a` fields |
-| P2.3 | `lexroute questions stage-b --version v0` | `questions` fields |
-| P2.4 | `lexroute questions check --version v0 [--checker other\|all]` | `checks` fields, `check_report_v0.md` |
+| P2.1 | `lexroute questions plan --version v0 --corpus v0c --n 50 --books IV,III,II --writers glm-5.2,minimax-m3` | `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` with the spec fields (writers alternate within level × band × Code book, seed 2026). Prints the counts per level, band, book, writer, type and persona, the pool sizes and any shortfall, the L3 seeds' segmentation, each out-of-scope topic's top 5 BM25 hits, and both files' SHA-256 |
+| P2.2 | `lexroute questions stage-a --version v0 [--backend api\|stub] [--limit N]` | `stage_a` fields; `data/qgen_calls_v0.jsonl`. `--backend stub` rehearses with the stub writers (no network); `--limit N` does at most N seeds, and a rerun resumes |
+| P2.3 | `lexroute questions stage-b --version v0 [--backend api\|stub] [--limit N]` | `questions` fields |
+| P2.4 | `lexroute questions check --version v0 [--checker other\|all] [--changed-only] [--backend api\|stub] [--limit N]` | `checks` fields, `docs/cards/check_report_v0.md`. Needs bge-m3 for the near-duplicate check, so it runs on Colab |
 | P2.4a | `lexroute questions report --version v0 --by writer` | `docs/cards/writer_check_v0.md`: each bar, each writer's value, the decision the rule gives |
-| P2.4–P2.9 | `lexroute sheet push` / `lexroute sheet pull --tab <tab>` | The sheet ↔ the JSONL |
+| P2.4–P2.9 | `lexroute sheet push --version v0 [--tab questions\|review\|rate] [--raters CN,LC,EE]` / `lexroute sheet pull --version v0 --tab review\|rate` | The sheet ↔ the JSONL (`--raters` with `--tab rate`) |
 | P2.5 | `lexroute questions carry --from v0 --to v1` | carries each M0 seed whose gold units are byte-identical in v1 into `questions_v1` (split `train`), and lists the dropped ones with the reason |
 | P2.5 | `lexroute questions split --version v1` | `split` field |
 | P2.6 | People review in the sheet, then `lexroute sheet pull` and `lexroute questions check --changed-only` | `review` fields |

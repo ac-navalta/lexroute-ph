@@ -313,9 +313,9 @@ Word overlap with the source (ROUGE-L) is also recorded for every question. The 
 - **Pair equivalence:** do the English and Filipino versions ask the same thing?
 - **Coverage:** every test question is reviewed; train and dev get a 20% sample. The M0-scale seeds are reviewed in full, each by two raters blind to the writer.
 
-**Out-of-scope items.** About 5% of seeds per split are generated from topics outside the corpus, such as labour, tax or criminal penalties. The correct behaviour is to abstain. A reviewer confirms that nothing in the corpus governs them.
+**Out-of-scope items.** About 5% of seeds per split are generated from topics outside the corpus. The correct behaviour is to abstain. A reviewer confirms that nothing in the corpus governs them. At M0 scale the topics are ones nothing in v0c governs (passport renewal, driver's licence renewal, voter registration, barangay clearance, national ID registration), because v0c holds labour, tax and criminal decisions, so those topics would make "should abstain" arguable (decided 2026-11-06). The cost: these topics are far from the corpus in wording, so abstention looks easier than it is. Full-scale topics are an open question.
 
-**Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. The M0-scale pass tests these cut-offs; they are frozen before the rest of generation and pre-registered.
+**Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. A word counts as Tagalog only when it is clearly more common in Filipino text than in English text, or is on a short list of Tagalog words that are also English words (*may*, *at*); a close call counts as English, because the Filipino word-frequency list is built from Taglish and so rates common English words nearly as high as English does (Build specs, *Code-switch ratio*). The M0-scale pass tests these cut-offs; they are frozen before the rest of generation and pre-registered.
 
 **Level mix.** Every split holds about a third of each level (L1, L2, L3), fixed before any data. The M0 run reports which route each question actually needed, but the mix is never changed because of it: adding easy questions after seeing which routes win could tilt H1 and H2 toward the router. A third each means equal coverage of each complexity level, not a claim about how often real people ask each kind; the real-world mix is unknown and is a stated limitation.
 
@@ -390,6 +390,7 @@ Each choice below names its basis: **L** = literature, **B** = benchmark data (t
 | Two writers, not one | Synthetic test collections can be biased toward LLM-based systems (Rahmani et al., 2024). Two writers keep one model's style out of the whole set, and the results are checked on each writer's half (P8.5) | L, D |
 | Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
 | Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
+| What the writers receive | Public Civil Code text, published decision passages and synthetic situations, no personal data of ours. Z.ai's terms rule out using API content to improve its models unless we agree; MiniMax's terms allow it, with no opt-out (both read 2026-11-06/07). Accepted (2026-11-07): MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results (ETHICS.md) | C, J |
 
 The writers must clear five bars on the M0-scale seeds (MS2, below) before full-scale generation starts.
 

@@ -56,6 +56,8 @@ class LLMResponse:
     tokens_in: int
     tokens_out: int
     latency_ms: int
+    tokens_thinking: int = 0
+    provider: str = "stub"  # `vllm`, `stub`, or the API host (logged on every call)
 
 
 @dataclass

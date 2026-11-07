@@ -1,7 +1,8 @@
 """Every LLM call goes through this package (CLAUDE.md hard rule 3).
 
 One interface (`base.LLMBackend`), three backends: vLLM, API, and a stub for tests.
-Only the stub is built so far; the others arrive in Session 5 (P3.6).
+The stub and the hosted API backend (`api_backend.py`, used by the question writers) are
+built; the vLLM backend and the generator wiring arrive in Session 5 (P3.6).
 """
 
 from lexroute.llm.base import LLMBackend, LLMError, LLMResponse, call_json, prompt_key

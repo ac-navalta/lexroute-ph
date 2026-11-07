@@ -62,7 +62,18 @@ SPEC_COMMANDS = [
 # Minimal valid arguments for each command, so argparse accepts them.
 REQUIRED_ARGS = {
     "scrape decisions": ["--from", "2025-01-01", "--to", "2025-12-31", "--version", "v0"],
-    "questions plan": ["--version", "v0", "--n", "50", "--books", "IV,V"],
+    "questions plan": [
+        "--version",
+        "v0",
+        "--corpus",
+        "v0c",
+        "--n",
+        "50",
+        "--books",
+        "IV,V",
+        "--writers",
+        "glm-5.2,minimax-m3",
+    ],
     "run": ["--config", "configs/c2.yaml", "--split", "m0"],
     "freeze": ["--out", "configs/frozen_v1.yaml"],
     "router labels": ["--runs", "a,b"],
@@ -108,9 +119,16 @@ def test_built_commands_listed():
         "ingest decisions",
         "ingest links",
         "ingest statutes",
+        "questions check",
+        "questions plan",
+        "questions report",
+        "questions stage-a",
+        "questions stage-b",
         "registry init",
         "scrape decisions",
         "scrape statutes",
+        "sheet pull",
+        "sheet push",
     ]
 
 

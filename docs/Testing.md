@@ -31,8 +31,12 @@ The fixture corpus holds about 30 articles and 10 decision passages, stored in `
 | `generate.py` | Unit + integration, stub LLM | Every log line has route, unit IDs, tokens, latency, and GPU or API model; a killed run resumes with nothing missing or duplicated | 85% |
 | `routes/` | Integration, stub LLM | R3 issues at most three sub-queries and one link hop; R2's generated text never reaches the generator | 80% |
 | `scrape/` | Smoke only | Site reachable; rate limit respected; second fetch hits the cache | None |
-| `eval/pilot.py` | Unit, hand-computed cases | Writer bars: 15 of 25 first-try passes = 60% passes, 14 of 25 fails; answer gate: 95 of 100 Filipino answers in Filipino passes, 94 fails; judge: κ 0.70 overall with Filipino 0.58 fails, so the next candidate in the order is tried | 95% |
+| `eval/pilot.py` (the writer bars: `questions/report.py`) | Unit, hand-computed cases | Writer bars: 15 of 25 first-try passes = 60% passes, 14 of 25 fails; answer gate: 95 of 100 Filipino answers in Filipino passes, 94 fails; judge: κ 0.70 overall with Filipino 0.58 fails, so the next candidate in the order is tried | 95% |
 | `llm/families.py` | Unit | A writer and a judge from the same family stop the job before any call; a model used outside its roles is refused; SEA-LION and Qwen (both answering, same family) are allowed | 95% |
+| `questions/codeswitch.py` | Unit, the Filipino fixtures | *i-evict*, *magfile* → English; *nang*, *ng*, *ba*, *na*, *pa*, *po* → Tagalog; the traps *isang*, *ibig*, *pala* stay Tagalog; the brief's sample question → 5 ÷ 18, mid; band edges 0.10 and 0.30 exact | 95% |
+| `questions/plan.py`, `stage_a.py`, `stage_b.py` | Unit + integration, stub writers, a FAKE corpus sized for the grid | The M0 grid's counts exactly; same seed, same bytes; banned terms hand-computed by TF-IDF; no provision text, `cite_id`, legal issue or answer point in any Stage B prompt | 90% |
+| `questions/sheet.py` | Unit, a fake sheet client | Pushing twice writes nothing; pull changes only review fields and `fil_text`; rating tabs are blind and each seed is in exactly two; a disagreement goes to the third member | 90% |
+| `llm/api_backend.py` | Unit, a fake transport | Request shape; provider and thinking tokens logged; 429/5xx retried with backoff; a 401 stops without printing the key; an unconfirmed model ID is refused | 95% |
 
 **Write first.** The 95% modules come first, before any real run. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
 

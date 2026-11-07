@@ -116,6 +116,16 @@ These choices come from building the skeleton and the scoring code. Most of them
 | One BM25 index | Statute units and decision passages share one index | Build specs: R1's lists are "BM25 on the question"; assembly fills articles and passages separately | Two indexes: two IDF scales, and an extra list in fusion that the spec doesn't have |
 | Dense packages | sentence-transformers and faiss-cpu, as the optional extra `dense` | Engineering judgment: torch is large and CI has no GPU | Installing them always: slow CI on two OSes for code CI can't run. FlagEmbedding: more dependencies for the same dense vectors |
 
+**Implementation (P2.1–P2.4a, Session 4, 2026-11-06)**
+
+| Decision | Choice | Evidence | Alternative rejected, and why |
+| --- | --- | --- | --- |
+| Code-switch word rule (D4) | Lopsided frequency rule (B′): Tagalog only when Filipino Zipf ≥ English + 1.0, or on a 24-word homograph list; an affixed English stem is English; a close call is English; lingua for leftovers | wordfreq 3.1.1: 1,523 frequent Filipino-list words (Zipf ≥ 4) lie within 1.0 of English, nearly all English words used in Taglish (*security* 4.30 vs 5.20, *file* 4.38 vs 4.75). The rule gets every fixture right, and the brief's sample question gives 5 ÷ 18 = 0.28, matching the hand count | The spec's first rule (Tagalog list first, ties to Tagalog): *the* and *contract* would count as Tagalog. A symmetric margin (the brief's B): Taglish's English words would fall to single-word language ID and count as unknown. Language ID on every word: lingua scored *security* 0.66, *mag-apply* 0.52 |
+| Generated question types (D5) | Four defined types (definition, permission, procedure, consequence); `other` stays a router feature | Engineering judgment: an instruction "QUESTION TYPE: other" tells the writer nothing, and P3.1's type feature can only be checked against a defined type | Five types with `other`: about 10 questions with no type to check |
+| Personas (D5) | Chosen by the primary article's Title | Engineering judgment: a persona that doesn't fit its article ("borrower" on a sales article) gets the question rejected as unnatural, which would count against the writer for a planning fault | Personas per book: allows such mismatches |
+| Out-of-scope topics at M0 (D7) | Five administrative topics nothing in v0c governs | v0c corpus card: 214 of 293 decisions cite no Civil Code article and 56 have criminal captions, so labour, tax and criminal questions might be answerable from the corpus | Design's labour, tax and criminal examples: "should abstain" becomes arguable. Cost of the choice: abstention looks easier than it is (an open question for full scale) |
+| Blind rating | Two raters per seed; the third settles disagreements in their own tab; seed IDs numbered in shuffled order | Self-preference and rater bias favour a known source (Panickssery et al., 2024); alternating writers would otherwise make a seed's ID give away its writer | Settling in the shared `review` tab: the settler would see the other two ratings and the writer column |
+
 ## References added beyond the review
 
 These sources back decisions your review did not cover yet. Everything else cited in this doc is already in your review.
