@@ -8,7 +8,7 @@
 | **Time** | About 1–1.5 hours: 55 Stage A calls and 110 Stage B calls, each a few seconds to a minute (the writers think first) |
 | **Cost** | About ₱190–370 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
 | **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06) |
-| **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows filled in; API keys from Z.ai and MiniMax |
+| **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows confirmed; a Z.ai API key with credit (check its minimum top-up on Z.ai's billing page); an OpenRouter account with $5 of credit (step 1) |
 
 ## What this run does
 
@@ -30,11 +30,18 @@ The model IDs and endpoints in `configs/models.yaml` were copied from the provid
 | Writer | `api_model` | `base_url` | Thinking switch (`request_extra`) |
 | --- | --- | --- | --- |
 | `glm-5.2` | `glm-5.2` | `https://api.z.ai/api/paas/v4` | `thinking: {type: enabled}` |
-| `minimax-m3` | `MiniMax-M3` | `https://api.minimax.io/v1` | `thinking: {type: adaptive}`, `reasoning_split: true` |
+| `minimax-m3` | `minimax/minimax-m3` (through OpenRouter, pinned to MiniMax) | `https://openrouter.ai/api/v1` | `reasoning: {enabled: true}`; `provider: {order: [minimax], allow_fallbacks: false, require_parameters: true}` |
 
 Before the first call, open the four documentation URLs listed in `configs/models.yaml` and check that the IDs and URLs still read the same. Providers rename models. If one differs, stop and report it: the file changes on a branch and through a PR, never on your laptop only.
 
-Also confirm the ETHICS.md *Hosted model providers* rows are complete. MiniMax's terms must be read by a person in a browser, because they couldn't be read automatically.
+Also confirm the ETHICS.md *Hosted model providers* rows are complete, the new OpenRouter row included.
+
+**MiniMax goes through OpenRouter** (decided 2026-11-07): MiniMax's own API needs a US$25 top-up, OpenRouter's minimum is $5. It's the same model, served by MiniMax itself, at the same price. Set it up once:
+
+1. Create an account at openrouter.ai and buy **$5** of credit (OpenRouter adds a 5.5% fee, so about $5.28). Credits may expire after 365 days.
+2. **Settings → Privacy:** switch on routing to providers that **may train on your data** for **paid** models. MiniMax's terms let it use inputs to improve its services (accepted 2026-11-07, ETHICS.md), so OpenRouter refuses to route to it otherwise. Leave prompt logging **off**.
+3. Open `https://openrouter.ai/minimax/minimax-m3`, find the **MiniMax** provider, and copy its slug with the copy button. If it is anything other than `minimax`, stop and send it to Claude: `configs/models.yaml` pins `minimax`.
+4. **Keys → Create key.** Name it `lexroute-ph`, and set a credit limit of **$5** on the key, so a mistake can't spend more.
 
 Note the commit you are on: `git rev-parse --short HEAD`.
 
@@ -48,7 +55,7 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-Fill in `ZAI_API_KEY=` and `MINIMAX_API_KEY=`, then save. Then:
+Fill in `ZAI_API_KEY=` and `OPENROUTER_API_KEY=`, then save. Then:
 
 ```powershell
 git status --short
@@ -86,13 +93,13 @@ calls and tokens this run:
   glm-5.2: 2 calls; tokens in 1,612, out 410, thinking 2,034
 ```
 
-Both seeds can belong to the same writer, as here. If `thinking` shows 0, the provider didn't report its thinking tokens separately. Neither provider's documentation lists that field, so expect 0. The thinking is then already inside `out`, which is still the billed output: use `out + thinking` either way.
+Both seeds can belong to the same writer, as here. If `thinking` shows 0, the provider didn't report its thinking tokens separately. Z.ai's documentation doesn't list that field, so expect 0 for GLM. OpenRouter does report it, so MiniMax should show a number. The thinking is then already inside `out`, which is still the billed output: use `out + thinking` either way.
 
 **Work out the cost of those calls:**
 
 ₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 58
 
-Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20. With the example above:
+Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20 (the same through OpenRouter's MiniMax provider; OpenRouter's 5.5% fee is charged when you buy credit, not per call). In the tokens lines, MiniMax's calls show the provider OpenRouter reported in the call log (`openrouter.ai/MiniMax`); a reply from any other provider stops the run. With the example above:
 
 (1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 58 = ₱0.75 for 2 calls, about ₱0.38 per Stage A call.
 

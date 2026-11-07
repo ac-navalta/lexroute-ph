@@ -391,7 +391,18 @@ Built 2026-11-06 on branch `claude/hopeful-ride-01hryp`, after the decision brie
 - **MiniMax:** `MiniMax-M3` at `https://api.minimax.io/v1`; thinking on unless disabled (`{"type": "adaptive"}`); `reasoning_split: true` puts the reasoning in `reasoning_content`; temperature ignored (always 1); `max_tokens` counts thinking. Price $0.30 / $1.20 per million (the "permanent 50% off" rate, under 512k input). The newer `MiniMax-M3.1-Flash` is a different model and is not used. Its terms and privacy pages render only in a browser. They were read on 2026-11-07 with a headless browser (user approved), from the versions effective 2026-03-30: MiniMax "may use the input and generated content to … develop, and improve our Services", with no opt-out; no retention period; data stored in the United States; operator Nanonoble Pte. Ltd., Singapore. The user accepted it on 2026-11-07 (option A: keep both writers and record it; the alternatives were GLM writing every seed, or asking MiniMax for a no-training agreement). ETHICS.md and Design record it.
 - **Changes:** `configs/models.yaml` filled in, with `request_extra` and `max_output_tokens: 16384` for both writers (so a long think doesn't cut off the JSON reply); ETHICS.md Z.ai row filled; RS-05 step 1 is now a check.
 
-**Next (the user's real runs, in order):** a person confirms the two provider rows in ETHICS.md; RS-04; RS-05; tag `m0-p2.4` and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
+**RS-04 done (2026-11-07, Cedric's laptop, commit `aa07b50`; Run report [ac-navalta/lexroute-ph#20](https://github.com/ac-navalta/lexroute-ph/issues/20)).** Every fixed count matched; no shortfall; same seed, same files; L3 decisions: cues 14, fallback 2 (the D3 number). Pools: L1 IV 996 / III 390 / II 276; L2 216 / 49 / 18; L3 152 / 23 / 25.
+
+| File | SHA-256 |
+| --- | --- |
+| `data/generation_plan_v0.csv` | `cf363862c1af19ead4fdaf5e27e033fa1a572c98e67841e6688bb74b68096c14` |
+| `data/questions_v0.jsonl` (as planned, before Stage A) | `33eb10403c62cbc797becdff77a16e6db058672d0c7ef0f522320e7a63e0e6a3` |
+
+Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of-scope hits) don't govern their topics; spot-check Book III and II personas.
+
+**MiniMax through OpenRouter (2026-11-07, user decision).** MiniMax's API needs a US$25 minimum top-up; its M Plan covers only M3.1-Flash. So `minimax-m3` now goes through OpenRouter (`minimax/minimax-m3`, $5 minimum, same price), pinned to the MiniMax provider with fallbacks off and `require_parameters`; the backend refuses a reply that names any other provider (`served_by`). OpenRouter pages read 2026-11-07 (model page, provider routing, reasoning tokens, FAQ, pricing, privacy and logging, terms). Z.ai's Coding Plan is ruled out by its terms; its pay-as-you-go minimum is on the billing page only.
+
+**Next (the user's real runs, in order):** a person confirms the OpenRouter row in ETHICS.md and checks Z.ai's minimum top-up; OpenRouter setup (RS-05 step 1); RS-05; tag `m0-p2.4b` (after this merge; never move a tag) and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 

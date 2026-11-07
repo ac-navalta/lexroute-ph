@@ -157,8 +157,10 @@ def test_committed_writers_are_confirmed_and_think():
     from lexroute.llm.families import load_models
 
     models = load_models(Path(__file__).resolve().parents[2] / "configs" / "models.yaml")
-    t = FakeTransport([(200, ok_body("{}"))] * 2)
-    env = {"ZAI_API_KEY": "x", "MINIMAX_API_KEY": "y"}
+    served = json.loads(ok_body("{}"))
+    served["provider"] = "MiniMax"
+    t = FakeTransport([(200, ok_body("{}")), (200, json.dumps(served).encode())])
+    env = {"ZAI_API_KEY": "x", "OPENROUTER_API_KEY": "y"}
     for key, url, extra in (
         (
             "glm-5.2",
@@ -167,8 +169,15 @@ def test_committed_writers_are_confirmed_and_think():
         ),
         (
             "minimax-m3",
-            "https://api.minimax.io/v1/chat/completions",
-            {"thinking": {"type": "adaptive"}, "reasoning_split": True},
+            "https://openrouter.ai/api/v1/chat/completions",
+            {
+                "provider": {
+                    "order": ["minimax"],
+                    "allow_fallbacks": False,
+                    "require_parameters": True,
+                },
+                "reasoning": {"enabled": True},
+            },
         ),
     ):
         b = make_api_backend(models[key], env, transport=t)
@@ -176,7 +185,39 @@ def test_committed_writers_are_confirmed_and_think():
         url_sent, _, body = t.requests[-1]
         assert url_sent == url and body["model"] == models[key].api_model
         assert {k: body[k] for k in extra} == extra and body["max_tokens"] == 16384
-        assert r.provider == url.split("/")[2]
+        host = url.split("/")[2]
+        assert r.provider == (f"{host}/MiniMax" if models[key].served_by else host)
+
+
+def router_entry():
+    return ENTRY.model_copy(update={"api": "openrouter", "served_by": "MiniMax"})
+
+
+@pytest.mark.parametrize("reported", ["DeepInfra", None])
+def test_a_router_serving_another_provider_stops_the_run(reported):
+    body = json.loads(ok_body("{}"))
+    if reported:
+        body["provider"] = reported
+    b = make_api_backend(
+        router_entry(),
+        {"FAKE_KEY": "k"},
+        transport=FakeTransport([(200, json.dumps(body).encode())]),
+    )
+    with pytest.raises(
+        LLMError, match=f"served by {reported or 'an unnamed provider'}, not MiniMax"
+    ):
+        b.complete("check_v1", "P")
+
+
+def test_the_pinned_provider_is_logged_with_the_host():
+    body = json.loads(ok_body("{}"))
+    body["provider"] = "Minimax"  # case and punctuation don't matter
+    b = make_api_backend(
+        router_entry(),
+        {"FAKE_KEY": "k"},
+        transport=FakeTransport([(200, json.dumps(body).encode())]),
+    )
+    assert b.complete("check_v1", "P").provider == "api.example.invalid/Minimax"
 
 
 def test_thinking_not_reported_stays_in_tokens_out():

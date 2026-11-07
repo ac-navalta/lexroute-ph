@@ -90,7 +90,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `pyproject.toml` | ⚙️ | The package's ID card: name, Python version, libraries, the `lexroute` command |
 | `uv.lock` | ⚙️ | Exact library versions, so every machine installs the same thing. Never edit by hand |
 | `.gitignore` | ⚙️ | What git must never upload: `data/`, `index/`, `.env`, … |
-| `.env.example` | ⚙️ | Empty template naming the secret keys: the two writers' API keys, the hosted judge's, the sheet's key file and ID |
+| `.env.example` | ⚙️ | Empty template naming the secret keys: the writers' keys (Z.ai for GLM 5.2; OpenRouter for MiniMax M3), the hosted judge's, the sheet's key file and ID |
 
 ### `.github/`
 

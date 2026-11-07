@@ -138,6 +138,7 @@ class ApiBackend(LLMBackend):
             usage = data.get("usage") or {}
         except (ValueError, KeyError, IndexError, TypeError) as e:
             raise LLMError(f"{self.model} ({self.provider}): unexpected reply shape ({e})") from e
+        provider = self._served_by(data)
         details = usage.get("completion_tokens_details") or {}
         thinking = int(details.get("reasoning_tokens") or usage.get("reasoning_tokens") or 0)
         completion = int(usage.get("completion_tokens") or 0)
@@ -149,8 +150,26 @@ class ApiBackend(LLMBackend):
             tokens_out=max(completion - thinking, 0),
             tokens_thinking=thinking,
             latency_ms=ms,
-            provider=self.provider,
+            provider=provider,
         )
+
+    def _served_by(self, data: dict) -> str:
+        """The host, plus the provider a router reports (`openrouter.ai/MiniMax`). With
+        `served_by` set, a reply from any other provider, or one naming none, stops the run."""
+        reported = data.get("provider") if isinstance(data.get("provider"), str) else None
+        want = self.entry.served_by
+        if want is not None:
+
+            def norm(x: str) -> str:
+                return "".join(ch for ch in x.casefold() if ch.isalnum())
+
+            if reported is None or norm(reported) != norm(want):
+                raise LLMError(
+                    f"{self.model} ({self.provider}): the reply was served by "
+                    f"{reported or 'an unnamed provider'}, not {want}; stopping so no other "
+                    "host's output enters the data"
+                )
+        return f"{self.provider}/{reported}" if reported else self.provider
 
 
 def make_api_backend(

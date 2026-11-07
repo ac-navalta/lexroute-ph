@@ -7,7 +7,7 @@
 | **Who** | Cedric, or any member with Colab and the two API keys |
 | **Time** | About 30–45 minutes per round: install 3 min, bge-m3 load 2 min, then about 230 check calls. Usually 2–3 rounds |
 | **Cost** | Part of RS-05's ₱190–370 estimate |
-| **Written for** | Tag `m0-p2.4` (see *Before you start*) |
+| **Written for** | Tag `m0-p2.4b` (see *Before you start*) |
 | **You need** | RS-05 done and its files on Drive; Colab with a GPU; the two API keys |
 
 ## What this run does
@@ -34,7 +34,7 @@ Each seed gets a status:
 
 ## Before you start
 
-The notebook installs the code at a tag. On your laptop, after Session 4 is merged:
+The notebook installs the code at a tag. It must be `m0-p2.4b`, which includes the OpenRouter route to MiniMax (2026-11-07). If you already created `m0-p2.4`, leave it as it is: a tag is never moved or reused. On your laptop, after that change is merged:
 
 ```powershell
 git checkout main
@@ -45,11 +45,11 @@ git pull
 ```
 
 ```powershell
-git tag m0-p2.4
+git tag m0-p2.4b
 ```
 
 ```powershell
-git push origin m0-p2.4
+git push origin m0-p2.4b
 ```
 
 On Drive, the folder `lexroute-ph/` must hold, at the same paths as the repository:
@@ -59,20 +59,20 @@ On Drive, the folder `lexroute-ph/` must hold, at the same paths as the reposito
 - `index/bm25_v0c/` (optional: it gives the out-of-scope hits in the report).
 - `configs/` copied from the repository at the tag, with the writers' `api_model` and `base_url` filled in.
 
-In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and `MINIMAX_API_KEY` and switch on notebook access. (`GH_TOKEN` too, if the repository is private.)
+In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and `OPENROUTER_API_KEY` (MiniMax M3 goes through OpenRouter) and switch on notebook access. (`GH_TOKEN` too, if the repository is private.)
 
 ## Steps
 
 ### 1. Open the notebook
 
-In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4"`.
+In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4b"`.
 
 ### 2. Run cells 1–5
 
 **Expect:**
 
-- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4 <commit>`. **Check the tag before going on.**
-- cell 5 prints `ZAI_API_KEY is set` and `MINIMAX_API_KEY is set`, never the keys themselves.
+- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4b <commit>`. **Check the tag before going on.**
+- cell 5 prints `ZAI_API_KEY is set` and `OPENROUTER_API_KEY is set`, never the keys themselves.
 
 ### 3. Run cell 6, the check
 
