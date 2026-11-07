@@ -25,7 +25,6 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | [RS-06](RS-06-questions-check.md) | P2.4 | Run the six checks on Colab, and regenerate what fails | Cedric, or any member with Colab and the keys | 30–45 min a round |
 | [RS-07](RS-07-question-sheet.md) | P2.4a | Set up the question sheet and push the blind rating tabs | Cedric | 30 min |
 | [RS-08](RS-08-ratings-and-writer-report.md) | P2.4a | Pull the ratings and write the writer report (gate G2a) | Cedric | 15 min |
-| [RS-09](RS-09-deepinfra-m3-check.md) | P2.2 | One call: does MiniMax M3 think on DeepInfra? Only if OpenRouter fails again (under ₱1) | Cedric | 15 min |
 
 Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
 which sheet replaced it.
