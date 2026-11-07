@@ -59,18 +59,28 @@ glm-5.2:
   family_read: "2026-11-06"
 
 minimax-m3:
-  api: minimax
+  # Through OpenRouter, pinned to MiniMax as the provider with fallbacks off (decided
+  # 2026-11-07): MiniMax's own API needs a US$25 top-up the team can't make now; OpenRouter's
+  # minimum is $5. Same model and price ($0.30 / $1.20 per 1M tokens), served by MiniMax.
+  # Read 2026-11-07: https://openrouter.ai/minimax/minimax-m3,
+  # https://openrouter.ai/docs/features/provider-routing, /docs/use-cases/reasoning-tokens
+  api: openrouter
   family: MiniMax
   roles: [writing]
-  api_model: MiniMax-M3     # the newer MiniMax-M3.1-Flash is a different model; not used
-  base_url: https://api.minimax.io/v1
-  key_env: MINIMAX_API_KEY
+  api_model: minimax/minimax-m3
+  base_url: https://openrouter.ai/api/v1
+  key_env: OPENROUTER_API_KEY
   thinking: true
-  # MiniMax's switch: "adaptive" (thinking on, the model decides how much; its default when
-  # omitted). reasoning_split puts the thinking in reasoning_content, not inside the reply.
-  # MiniMax-M3 ignores temperature (always 1.0).
-  request_extra: {thinking: {type: adaptive}, reasoning_split: true}
-  max_output_tokens: 16384  # MiniMax counts thinking inside max_tokens
+  # The provider slug `minimax` is to be confirmed from the model page (RS-05 step 1).
+  # require_parameters: only a provider that supports every field here may serve it.
+  # reasoning effort max, to match GLM 5.2's default (decided 2026-11-07). MiniMax's own docs
+  # say effort levels apply to MiniMax-M3.1-Flash only; plain M3 thinks adaptively, so the level
+  # may change nothing. RS-05's two-seed test shows whether it is accepted.
+  request_extra:
+    provider: {order: [minimax], allow_fallbacks: false, require_parameters: true}
+    reasoning: {effort: max}
+  served_by: MiniMax        # a reply that names another provider stops the run
+  max_output_tokens: 16384
   family_read: "2026-11-06"
 
 muse-glimmer-30b:

@@ -391,6 +391,7 @@ Each choice below names its basis: **L** = literature, **B** = benchmark data (t
 | Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
 | Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
 | What the writers receive | Public Civil Code text, published decision passages and synthetic situations, no personal data of ours. Z.ai's terms rule out using API content to improve its models unless we agree; MiniMax's terms allow it, with no opt-out (both read 2026-11-06/07). Accepted (2026-11-07): MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results (ETHICS.md) | C, J |
+| MiniMax M3 reached through OpenRouter | MiniMax's own API needs a US$25 minimum top-up, out of reach now; OpenRouter's is $5. It is the same model and price, pinned to MiniMax as the provider with fallbacks off, and any reply served by another provider stops the run (decided 2026-11-07). Both writers think at maximum effort (OpenRouter `effort: max` for MiniMax, GLM 5.2's own default); MiniMax's docs say effort levels apply only to M3.1-Flash, so M3 may think adaptively whatever the setting | C, J |
 
 The writers must clear five bars on the M0-scale seeds (MS2, below) before full-scale generation starts.
 
