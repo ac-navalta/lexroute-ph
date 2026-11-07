@@ -10,6 +10,8 @@
 | **Written for** | Any commit: this sheet uses only PowerShell and `curl.exe` (built into Windows 10 and 11), no `lexroute` code |
 | **You need** | A DeepInfra account with a little credit (step 1) |
 
+> **On hold (2026-11-07):** Cedric is retrying OpenRouter first. Run this sheet only if OpenRouter fails again and DeepInfra becomes the route.
+
 ## What this run does
 
 DeepInfra serves MiniMax M3 from its open weights. Its documentation does not list M3 among its reasoning models, but MiniMax says M3 thinks unless thinking is switched off. This sheet sends **one** short puzzle to M3 on DeepInfra and shows whether the reply carries a thinking trace, and where it puts it. It decides whether DeepInfra can be MiniMax's route: the writers must think (decided 2026-11-06).

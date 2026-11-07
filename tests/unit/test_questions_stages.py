@@ -261,6 +261,86 @@ def test_api_backend_without_a_key_stops_before_calls(planned, capsys, monkeypat
     assert not Path("data/qgen_calls_v0.jsonl").exists()
 
 
+# --writer: one writer's seeds at a time (decided 2026-11-07) ----------------------------
+
+
+def test_writer_option_runs_only_that_writers_seeds(planned, capsys):
+    assert cli.main([*STAGE_A, "--writer", "glm-5.2"]) == 0
+    out = capsys.readouterr().out
+    assert (
+        "Stage A: 55 of 55 seeds to do (glm-5.2 28, minimax-m3 27); this run: 28 "
+        "(--writer glm-5.2); backend stub"
+    ) in out
+    assert "Stage A: 28 done, 0 failed, 0 left" in out
+    assert "not run: minimax-m3 27 (another --writer)" in out
+    assert "  glm-5.2: 28 calls" in out and "minimax-m3:" not in out
+    seeds = load_seeds("v0")
+    assert {s.spec.writer for s in seeds if s.stage_a} == {"glm-5.2"}
+    assert not any(s.stage_a for s in seeds if s.spec.writer == "minimax-m3")
+    log = io.read_jsonl("data/qgen_calls_v0.jsonl", CallLogLine)
+    assert len(log) == 28 and {line.model for line in log} == {"glm-5.2"}
+
+    # Stage B for the same writer: only seeds with Stage A are to do, so nothing is left over.
+    assert cli.main([*STAGE_B, "--writer", "glm-5.2"]) == 0
+    out = capsys.readouterr().out
+    assert "Stage B: 28 of 55 seeds to do (glm-5.2 28, minimax-m3 0); this run: 28" in out
+    assert "Stage B: 28 done, 0 failed, 0 left" in out and "not run:" not in out
+    assert all(s.questions.FIL for s in load_seeds("v0") if s.spec.writer == "glm-5.2")
+
+    # A second GLM run has nothing to do; the other writer's seeds are still waiting.
+    assert cli.main([*STAGE_A, "--writer", "glm-5.2"]) == 0
+    out = capsys.readouterr().out
+    assert "nothing to do" in out and "not run: minimax-m3 27 (another --writer)" in out
+
+    # Later, the other writer (or no --writer) does the rest.
+    assert cli.main(STAGE_A) == 0
+    out = capsys.readouterr().out
+    assert "Stage A: 27 of 55 seeds to do (glm-5.2 0, minimax-m3 27); this run: 27" in out
+    assert all(s.stage_a for s in load_seeds("v0"))
+
+
+def test_writer_option_counts_limit_within_the_writer(planned, capsys):
+    assert cli.main([*STAGE_A, "--writer", "minimax-m3", "--limit", "2", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "this run: 2 (--writer minimax-m3)" in out
+    assert "not run: glm-5.2 28 (another --writer)" in out
+    assert cli.main([*STAGE_A, "--writer", "minimax-m3", "--limit", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "Stage A: 2 done, 0 failed, 25 left" in out
+    assert [s.spec.writer for s in load_seeds("v0") if s.stage_a] == ["minimax-m3"] * 2
+
+
+def test_writer_option_refuses_a_writer_the_seeds_do_not_have(planned, capsys):
+    assert cli.main([*STAGE_A, "--writer", "deepseek-v4-pro"]) == 1
+    err = capsys.readouterr().err
+    assert "--writer deepseek-v4-pro: the seeds' writers are glm-5.2, minimax-m3" in err
+    assert not Path("data/qgen_calls_v0.jsonl").exists()
+
+
+def test_writer_option_does_not_need_the_other_writers_key(planned, capsys, monkeypatch):
+    """The API path builds only the named writer's backend: no OpenRouter key, no stop."""
+    from lexroute.llm import api_backend
+
+    monkeypatch.setenv("ZAI_API_KEY", "FAKE-not-a-key")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    built = []
+    real = api_backend.make_api_backend
+
+    def fake(entry, environ):
+        real(entry, environ)  # the real checks (key set, IDs filled); building makes no call
+        built.append(entry.key)
+        return StubBackend(model=entry.key)  # replies come from the stub: no network in tests
+
+    monkeypatch.setattr(api_backend, "make_api_backend", fake)
+    args = ["questions", "stage-a", "--version", "v0", "--writer", "glm-5.2", "--limit", "1"]
+    assert cli.main(args) == 0
+    assert built == ["glm-5.2"]
+    assert "backend api" in capsys.readouterr().out
+    # Without --writer, the same setup stops before any call, as before.
+    assert cli.main(["questions", "stage-a", "--version", "v0"]) == 1
+    assert "OPENROUTER_API_KEY is not set" in capsys.readouterr().err
+
+
 def test_regeneration_bumps_the_try(planned, capsys):
     from lexroute.questions import save_seeds
     from lexroute.schemas import TryResult

@@ -7,8 +7,8 @@
 | **Who** | Cedric. The calls cost money, so only one person runs them |
 | **Time** | About 1–1.5 hours: 55 Stage A calls and 110 Stage B calls, each a few seconds to a minute (the writers think first) |
 | **Cost** | About ₱190–370 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
-| **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06) |
-| **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows confirmed; a Z.ai API key with credit (check its minimum top-up on Z.ai's billing page); an OpenRouter account with $5 of credit (step 1) |
+| **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06); `--writer` needs the 2026-11-07 PR that adds it (`git pull` after it merges) |
+| **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows confirmed; a Z.ai API key with credit (check its minimum top-up on Z.ai's billing page); an OpenRouter account with $5 of credit (step 1), or, to do GLM's seeds first, only the Z.ai key (*One writer at a time*, below) |
 
 ## What this run does
 
@@ -75,6 +75,24 @@ uv run lexroute questions stage-a --version v0 --dry-run
 Stage A: 55 of 55 seeds to do (glm-5.2 28, minimax-m3 27); this run: 55; backend api
 would update data\questions_v0.jsonl and append to data\qgen_calls_v0.jsonl
 ```
+
+### One writer at a time (if MiniMax isn't paid yet)
+
+Add `--writer glm-5.2` to **every** `stage-a` and `stage-b` command in steps 3–6 (decided 2026-11-07). Only GLM's 28 seeds are done, and only the Z.ai key is needed, so you can skip the OpenRouter part of step 1 and leave `OPENROUTER_API_KEY` empty. For example:
+
+```powershell
+uv run lexroute questions stage-a --version v0 --writer glm-5.2 --dry-run
+```
+
+**Expect:**
+
+```
+Stage A: 55 of 55 seeds to do (glm-5.2 28, minimax-m3 27); this run: 28 (--writer glm-5.2); backend api
+would update data\questions_v0.jsonl and append to data\qgen_calls_v0.jsonl
+not run: minimax-m3 27 (another --writer)
+```
+
+Every run then ends with that `not run:` line, and the tokens lines show only `glm-5.2`. A `minimax-m3` tokens line means something is wrong: stop and report. Stage B prints no `not run:` line, because MiniMax's seeds have no Stage A yet. When MiniMax is set up, do steps 1 and 4–6 again with `--writer minimax-m3` (or with no `--writer`: only MiniMax's 27 are left). RS-06 (the checks) waits until both writers are done, because each writer's seeds are checked by the other.
 
 ### 4. The first 2 seeds, and the cost check
 
