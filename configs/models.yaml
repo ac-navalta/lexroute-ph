@@ -73,10 +73,12 @@ minimax-m3:
   thinking: true
   # The provider slug `minimax` is to be confirmed from the model page (RS-05 step 1).
   # require_parameters: only a provider that supports every field here may serve it.
-  # reasoning enabled = OpenRouter's "medium" effort (GLM stays at its own default, max).
+  # reasoning effort max, to match GLM 5.2's default (decided 2026-11-07). MiniMax's own docs
+  # say effort levels apply to MiniMax-M3.1-Flash only; plain M3 thinks adaptively, so the level
+  # may change nothing. RS-05's two-seed test shows whether it is accepted.
   request_extra:
     provider: {order: [minimax], allow_fallbacks: false, require_parameters: true}
-    reasoning: {enabled: true}
+    reasoning: {effort: max}
   served_by: MiniMax        # a reply that names another provider stops the run
   max_output_tokens: 16384
   family_read: "2026-11-06"

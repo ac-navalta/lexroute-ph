@@ -30,7 +30,7 @@ The model IDs and endpoints in `configs/models.yaml` were copied from the provid
 | Writer | `api_model` | `base_url` | Thinking switch (`request_extra`) |
 | --- | --- | --- | --- |
 | `glm-5.2` | `glm-5.2` | `https://api.z.ai/api/paas/v4` | `thinking: {type: enabled}` |
-| `minimax-m3` | `minimax/minimax-m3` (through OpenRouter, pinned to MiniMax) | `https://openrouter.ai/api/v1` | `reasoning: {enabled: true}`; `provider: {order: [minimax], allow_fallbacks: false, require_parameters: true}` |
+| `minimax-m3` | `minimax/minimax-m3` (through OpenRouter, pinned to MiniMax) | `https://openrouter.ai/api/v1` | `reasoning: {effort: max}`; `provider: {order: [minimax], allow_fallbacks: false, require_parameters: true}` |
 
 Before the first call, open the four documentation URLs listed in `configs/models.yaml` and check that the IDs and URLs still read the same. Providers rename models. If one differs, stop and report it: the file changes on a branch and through a PR, never on your laptop only.
 

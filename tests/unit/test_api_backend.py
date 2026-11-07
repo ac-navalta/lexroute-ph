@@ -176,7 +176,7 @@ def test_committed_writers_are_confirmed_and_think():
                     "allow_fallbacks": False,
                     "require_parameters": True,
                 },
-                "reasoning": {"enabled": True},
+                "reasoning": {"effort": "max"},
             },
         ),
     ):
