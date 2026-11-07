@@ -299,6 +299,24 @@ def test_writer_option_runs_only_that_writers_seeds(planned, capsys):
     assert all(s.stage_a for s in load_seeds("v0"))
 
 
+def test_progress_lines_show_each_seed_start_and_end(planned, capsys):
+    assert cli.main([*STAGE_A, "--limit", "2"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    seed_lines = [line for line in out if line.startswith("[")]
+    assert len(seed_lines) == 4
+    assert seed_lines[0].startswith("[1/2] S") and seed_lines[0].endswith(") working ...")
+    assert " done in " in seed_lines[1] and seed_lines[1].endswith("s; saved")
+    assert seed_lines[2].startswith("[2/2] S") and " done in " in seed_lines[3]
+    assert all(line.isascii() for line in out)
+
+
+def test_progress_line_reports_a_failed_seed(planned, monkeypatch, capsys):
+    _use(monkeypatch, lambda k: StubBackend(model=k, responses={"qgen_a": ["not json"] * 3}))
+    assert cli.main([*STAGE_A, "--limit", "1"]) == 1
+    out = capsys.readouterr().out
+    assert "[1/1] S" in out and " FAILED in " in out and "invalid JSON" in out
+
+
 def test_writer_option_counts_limit_within_the_writer(planned, capsys):
     assert cli.main([*STAGE_A, "--writer", "minimax-m3", "--limit", "2", "--dry-run"]) == 0
     out = capsys.readouterr().out

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -195,18 +196,27 @@ def drive(
     res = RunResult()
     batch = todo if limit is None else todo[:limit]
     res.left = len(todo) - len(batch)
-    for seed in batch:
+    for n, seed in enumerate(batch, 1):
+        # One line when a seed starts and one when it ends, so a long run never looks idle.
+        # Plain ASCII, flushed at once (a Windows console may not print other characters).
+        tag = f"[{n}/{len(batch)}] {seed.seed_id} ({seed.spec.writer})"
+        print(f"{tag} working ...", flush=True)
+        start = time.monotonic()
         try:
             problem = work(seed)
         except StopRun as e:
+            print(f"{tag} stopped after {time.monotonic() - start:.0f} s", flush=True)
             save(version, seeds)
             res.stopped = str(e)
             res.left += len(batch) - res.done - len(res.failed)
             return res
+        took = f"{time.monotonic() - start:.0f} s"
         if problem is None:
             res.done += 1
+            print(f"{tag} done in {took}; saved", flush=True)
         else:
             res.failed.append((seed.seed_id, problem))
+            print(f"{tag} FAILED in {took}: {problem}", flush=True)
         save(version, seeds)
     return res
 

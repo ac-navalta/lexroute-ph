@@ -94,6 +94,15 @@ not run: minimax-m3 27 (another --writer)
 
 Every run then ends with that `not run:` line, and the tokens lines show only `glm-5.2`. A `minimax-m3` tokens line means something is wrong: stop and report. Stage B prints no `not run:` line, because MiniMax's seeds have no Stage A yet. When MiniMax is set up, do steps 1 and 4–6 again with `--writer minimax-m3` (or with no `--writer`: only MiniMax's 27 are left). RS-06 (the checks) waits until both writers are done, because each writer's seeds are checked by the other.
 
+**While it runs,** each seed prints two lines, so the screen is never silent. Your numbers and times will differ (a real call takes 10–60 seconds, because the writer thinks first):
+
+```
+[1/2] S0001 (glm-5.2) working ...
+[1/2] S0001 (glm-5.2) done in 23 s; saved
+```
+
+A seed that fails prints `FAILED in 31 s: <why>` instead and the run carries on. The "Expect" blocks below show only the summary lines.
+
 ### 4. The first 2 seeds, and the cost check
 
 > **Predict first (Q1):** the reply's thinking tokens are billed as output. If a writer thinks for 2,000 tokens to write a 300-token reply, what share of that call's output cost is thinking?
