@@ -6,7 +6,7 @@
 | **Produces** | The `stage_a` and `questions` fields in `data/questions_v0.jsonl`; every prompt and reply in `data/qgen_calls_v0.jsonl` (neither committed; copied to Drive at the end) |
 | **Who** | Cedric. The calls cost money, so only one person runs them |
 | **Time** | About 1–1.5 hours: 55 Stage A calls and 110 Stage B calls, each a few seconds to a minute (the writers think first) |
-| **Cost** | About ₱190–370 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
+| **Cost** | About ₱210–400 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
 | **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06); `--writer` needs the 2026-11-07 PR that adds it (`git pull` after it merges) |
 | **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows confirmed; a Z.ai API key with credit (check its minimum top-up on Z.ai's billing page); an OpenRouter account with $5 of credit (step 1), or, to do GLM's seeds first, only the Z.ai key (*One writer at a time*, below) |
 
@@ -115,11 +115,11 @@ Both seeds can belong to the same writer, as here. If `thinking` shows 0, the pr
 
 **Work out the cost of those calls:**
 
-₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 58
+₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 63
 
 Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20 (the same through OpenRouter's MiniMax provider; OpenRouter's 5.5% fee is charged when you buy credit, not per call). In the tokens lines, MiniMax's calls show the provider OpenRouter reported in the call log (`openrouter.ai/MiniMax`); a reply from any other provider stops the run. With the example above:
 
-(1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 58 = ₱0.75 for 2 calls, about ₱0.38 per Stage A call.
+(1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 63 = ₱0.82 for 2 calls, about ₱0.41 per Stage A call.
 
 The whole M0 scale makes about 55 Stage A, 110 Stage B and 230 check calls. Stage B calls are shorter.
 

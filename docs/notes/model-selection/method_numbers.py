@@ -92,7 +92,7 @@ print(
 )
 
 # ---------------- costs ----------------
-PHP = 58.0  # pesos per US$, assumption to verify
+PHP = 63.0  # pesos per US$: the ECB rate on 2026-11-06 was 63.02 (it was assumed 58 before)
 m.PRICES.update(
     {
         "MiniMax M3": (0.30, 1.20, ""),

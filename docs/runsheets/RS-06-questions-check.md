@@ -6,7 +6,7 @@
 | **Produces** | The `checks` fields in `data/questions_v0.jsonl` (on Drive); `docs/cards/check_report_v0.md` (committed, step 6) |
 | **Who** | Cedric, or any member with Colab and the two API keys |
 | **Time** | About 30–45 minutes per round: install 3 min, bge-m3 load 2 min, then about 230 check calls. Usually 2–3 rounds |
-| **Cost** | Part of RS-05's ₱190–370 estimate |
+| **Cost** | Part of RS-05's ₱210–400 estimate |
 | **Written for** | Tag `m0-p2.4b` (see *Before you start*) |
 | **You need** | RS-05 done and its files on Drive; Colab with a GPU; the two API keys |
 
