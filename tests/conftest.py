@@ -34,6 +34,8 @@ def _no_network(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def _isolated_cwd(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    # Plain progress lines, whatever terminal or FORCE_COLOR the test run has.
+    monkeypatch.setenv("LEXROUTE_PLAIN", "1")
 
 
 # The FAKE fixture corpus (Testing: about 30 articles and 10 decision passages) ----

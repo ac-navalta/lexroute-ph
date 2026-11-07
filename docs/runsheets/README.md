@@ -21,7 +21,7 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | [RS-02](RS-02-v0c-reparse.md) | P1.2–P1.7 | Build v0c, the corrected M0 corpus, from v0b's saved pages; keyword index, self-test and card | Cedric (any member can repeat it) | 15 min |
 | [RS-03](RS-03-v0c-dense.md) | P1.6 | Build and check the v0c meaning index on Colab | Cedric, or any member with Colab | 15 min |
 | [RS-04](RS-04-questions-plan.md) | P2.1 | Plan the 55 M0-scale seeds from v0c (no internet) | Cedric (any member can repeat it) | 20 min |
-| [RS-05](RS-05-questions-stage-ab.md) | P2.2–P2.3 | Generate the M0-scale questions with the two writers' APIs (₱190–370) | Cedric | 1–1.5 h |
+| [RS-05](RS-05-questions-stage-ab.md) | P2.2–P2.3 | Generate the M0-scale questions with the two writers' APIs (₱210–400) | Cedric | 1–1.5 h |
 | [RS-06](RS-06-questions-check.md) | P2.4 | Run the six checks on Colab, and regenerate what fails | Cedric, or any member with Colab and the keys | 30–45 min a round |
 | [RS-07](RS-07-question-sheet.md) | P2.4a | Set up the question sheet and push the blind rating tabs | Cedric | 30 min |
 | [RS-08](RS-08-ratings-and-writer-report.md) | P2.4a | Pull the ratings and write the writer report (gate G2a) | Cedric | 15 min |

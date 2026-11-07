@@ -6,7 +6,7 @@
 | **Produces** | The `stage_a` and `questions` fields in `data/questions_v0.jsonl`; every prompt and reply in `data/qgen_calls_v0.jsonl` (neither committed; copied to Drive at the end) |
 | **Who** | Cedric. The calls cost money, so only one person runs them |
 | **Time** | About 1–1.5 hours: 55 Stage A calls and 110 Stage B calls, each a few seconds to a minute (the writers think first) |
-| **Cost** | About ₱190–370 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
+| **Cost** | About ₱210–400 for the whole M0 scale, checks included (ETHICS.md). Step 4 checks it on 2 seeds before you spend the rest |
 | **Written for** | `main` with Session 4 merged (the writers' model IDs filled in on 2026-11-06); `--writer` needs the 2026-11-07 PR that adds it (`git pull` after it merges) |
 | **You need** | RS-04 done; the ETHICS.md *Hosted model providers* rows confirmed; a Z.ai API key with credit (check its minimum top-up on Z.ai's billing page); an OpenRouter account with $5 of credit (step 1), or, to do GLM's seeds first, only the Z.ai key (*One writer at a time*, below) |
 
@@ -22,6 +22,16 @@ That way the questions can't copy the law's wording. A test in the code proves n
 ## Steps
 
 Open PowerShell in your folder (`cd "C:\Users\My PC\Thesis\lexroute-ph"`), then `git checkout main`, `git pull`, `uv sync`.
+
+**While it runs,** the screen is never silent. In PowerShell or VS Code you see a green ✓ for each seed saved, a red ✗ with the reason for each that failed, and a moving bottom line with the seed being written, the count, the time so far and the time left. Something like (your seeds, times and estimate will differ; a real call takes 10–60 seconds, because the writer thinks first):
+
+```
+ ✓ S0003 (glm-5.2)  21 s  saved
+ ✗ S0007 (glm-5.2)  58 s  the situation uses banned terms: lessee
+ ⠋ S0014 (glm-5.2)  working… ━━━━━━╺━━━━━━━━━━━━━━━━━━━━━  6/26  23% • 0:03:12 • about 11 min left
+```
+
+The bottom line disappears when the run ends, and the summary follows. A failed seed doesn't stop the run. If the bar looks broken in your terminal, type `$env:LEXROUTE_PLAIN = "1"` once in that window, and every seed prints two plain lines instead (`[6/26] S0012 (glm-5.2) working ...`, then `... done in 26 s; saved; about 11 min left`). The *Expect* blocks below show only the summary lines.
 
 ### 1. Check the writers' model IDs (once, before anything else)
 
@@ -111,15 +121,15 @@ calls and tokens this run:
   glm-5.2: 2 calls; tokens in 1,612, out 410, thinking 2,034
 ```
 
-Both seeds can belong to the same writer, as here. If `thinking` shows 0, the provider didn't report its thinking tokens separately. Z.ai's documentation doesn't list that field, so expect 0 for GLM. OpenRouter does report it, so MiniMax should show a number. The thinking is then already inside `out`, which is still the billed output: use `out + thinking` either way.
+Both seeds can belong to the same writer, as here. Both writers report their thinking tokens: GLM's first two calls on 2026-11-07 showed 2,381, although Z.ai's documentation doesn't list the field. If `thinking` ever shows 0, the provider didn't report it separately, and the thinking is then already inside `out`. Either way `out + thinking` is the billed output.
 
 **Work out the cost of those calls:**
 
-₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 58
+₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 63
 
 Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20 (the same through OpenRouter's MiniMax provider; OpenRouter's 5.5% fee is charged when you buy credit, not per call). In the tokens lines, MiniMax's calls show the provider OpenRouter reported in the call log (`openrouter.ai/MiniMax`); a reply from any other provider stops the run. With the example above:
 
-(1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 58 = ₱0.75 for 2 calls, about ₱0.38 per Stage A call.
+(1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 63 = ₱0.82 for 2 calls, about ₱0.41 per Stage A call.
 
 The whole M0 scale makes about 55 Stage A, 110 Stage B and 230 check calls. Stage B calls are shorter.
 

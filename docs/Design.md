@@ -388,7 +388,7 @@ Each choice below names its basis: **L** = literature, **B** = benchmark data (t
 | MiniMax M3 | The next-highest Cultural score (74.6), and cheap. Its weak point is instruction following (81.4, the lowest of the candidates), which the M0-scale writer bars test | B, C |
 | The Cultural score as a guide to natural Filipino questions | Our inference: nobody has shown it predicts question naturalness. Human raters check every M0-scale question and every test question, so a writer whose questions read wrong fails, whatever its score | J, checked by D |
 | Two writers, not one | Synthetic test collections can be biased toward LLM-based systems (Rahmani et al., 2024). Two writers keep one model's style out of the whole set, and the results are checked on each writer's half (P8.5) | L, D |
-| Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
+| Hosted, open weights | Writing all seeds costs about ₱760–1,520. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
 | Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
 | What the writers receive | Public Civil Code text, published decision passages and synthetic situations, no personal data of ours. Z.ai's terms rule out using API content to improve its models unless we agree; MiniMax's terms allow it, with no opt-out (both read 2026-11-06/07). Accepted (2026-11-07): MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results (ETHICS.md) | C, J |
 | MiniMax M3 reached through OpenRouter | MiniMax's own API needs a US$25 minimum top-up, out of reach now; OpenRouter's is $5. It is the same model and price, pinned to MiniMax as the provider with fallbacks off, and any reply served by another provider stops the run (decided 2026-11-07). Both writers think at maximum effort (OpenRouter `effort: max` for MiniMax, GLM 5.2's own default); MiniMax's docs say effort levels apply only to M3.1-Flash, so M3 may think adaptively whatever the setting | C, J |
@@ -399,7 +399,7 @@ The writers must clear five bars on the M0-scale seeds (MS2, below) before full-
 
 | Choice | Why | Basis |
 | --- | --- | --- |
-| Local first | Judging is the largest model workload in the study. On the G4 it costs only G4 time; hosted it would cost about ₱4,700–16,200. Open, pinned weights keep the grades reproducible (Chen et al., 2023) | J, L |
+| Local first | Judging is the largest model workload in the study. On the G4 it costs only G4 time; hosted it would cost about ₱5,100–17,600. Open, pinned weights keep the grades reproducible (Chen et al., 2023) | J, L |
 | Muse Glimmer 30B as the judge | The strongest model of an available family that fits the G4. Its card lists "LLM-as-a-judge" among its intended uses, under Apache 2.0 | B, C |
 | gpt-oss-120b as the first fallback | The next model that fits the G4, from another family. It is the weakest of the candidates (71.4), and it is used only if Muse fails the bar | B, J |
 | DeepSeek V4 Pro (hosted) as the last fallback | The strongest model left, with the highest Knowledge sub-score (87.0); knowing the law matters most when deciding whether an answer is legally right. It is used only if both local options fail | B, J |
@@ -423,7 +423,7 @@ The writers must clear five bars on the M0-scale seeds (MS2, below) before full-
 
 **Settled without a check (2026-11-06):** hosted writers and local judges, with the hosted judge used only as the last fallback; no closed-model generator (the gap to closed frontier models is a stated limitation, backed by the leaderboard: the three closed models above Gemma are statistically tied with it at 15–100× the price); humans grade every answer for 10% of test seeds; no real user questions (a limitation).
 
-**What it costs.** API at ₱58 per US$ (rates read 2026-11-06): writers about ₱700–1,400 for all seeds; the hosted judge, only if needed, about ₱4,700–8,100 run off-peak. G4: about 2–3 hours for the M0 run, about 3–5 hours for the dev answer round and judge checks, plus about 4–8 hours because each generator has its own train runs. Human time for the checks: the team about 8 hours at M0 scale (blind ratings and the judge dry run), the law students about 19 hours (judge calibration and relevance check).
+**What it costs.** API at ₱63 per US$ (the ECB's rate on 2026-11-06 was 63.02; prices read 2026-11-06): writers about ₱760–1,520 for all seeds; the hosted judge, only if needed, about ₱5,100–8,800 run off-peak. G4: about 2–3 hours for the M0 run, about 3–5 hours for the dev answer round and judge checks, plus about 4–8 hours because each generator has its own train runs. Human time for the checks: the team about 8 hours at M0 scale (blind ratings and the judge dry run), the law students about 19 hours (judge calibration and relevance check).
 
 ## Software development model: Spiral
 

@@ -211,7 +211,10 @@ def test_cli_corpus_pipeline_offline(offline, capsys):
 
     args = ["--from", "2025-01-27", "--to", "2025-01-27", "--version", "v0"]
     assert run(["scrape", "decisions", *args]) == 0
-    assert "7 decisions logged" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "7 decisions logged" in out
+    assert "reading the listing pages ..." in out and "7 decisions to fetch" in out
+    assert "[1/7] " in out and " fetching ..." in out and "[7/7] " in out
     assert run(["ingest", "decisions", "--version", "v0"]) == 0
     out = capsys.readouterr().out
     assert "3 decisions" in out and "fallback rate 33.3%" in out

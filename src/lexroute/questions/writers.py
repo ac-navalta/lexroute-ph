@@ -23,6 +23,7 @@ from typing import Any
 from lexroute import io
 from lexroute.llm.base import MAX_JSON_RETRIES, LLMBackend, LLMError
 from lexroute.llm.families import ModelEntry, check_job, load_models
+from lexroute.progress import Progress
 from lexroute.questions import now
 from lexroute.schemas import CallLogLine, GenCall, Seed
 
@@ -195,19 +196,27 @@ def drive(
     res = RunResult()
     batch = todo if limit is None else todo[:limit]
     res.left = len(todo) - len(batch)
-    for seed in batch:
-        try:
-            problem = work(seed)
-        except StopRun as e:
+    with Progress(len(batch)) as bar:
+        for seed in batch:
+            bar.start(f"{seed.seed_id} ({seed.spec.writer})")
+            try:
+                problem = work(seed)
+            except StopRun as e:
+                bar.stopped()  # the command prints why, once
+                save(version, seeds)
+                res.stopped = str(e)
+                res.left += len(batch) - res.done - len(res.failed)
+                return res
+            if problem is None:
+                res.done += 1
+            else:
+                res.failed.append((seed.seed_id, problem))
             save(version, seeds)
-            res.stopped = str(e)
-            res.left += len(batch) - res.done - len(res.failed)
-            return res
-        if problem is None:
-            res.done += 1
-        else:
-            res.failed.append((seed.seed_id, problem))
-        save(version, seeds)
+            # Only after the save, so "saved" is never printed for a seed that wasn't.
+            if problem is None:
+                bar.done("saved")
+            else:
+                bar.failed(problem)
     return res
 
 
