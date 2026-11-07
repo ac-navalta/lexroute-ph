@@ -416,6 +416,7 @@ Built 2026-11-06 on branch `claude/hopeful-ride-01hryp`, after the decision brie
   - [ ] All three members agree (the boxes at the end of the file).
 - [x] `ETHICS.md` (P0.5) is drafted.
   - [ ] A person fills in the **TO CHECK** cells (robots.txt and terms for each M0 source) and agrees the Filipino disclaimer.
+    Partly done (Anthony Cedric Navalta, 2026-11-07): the rate limit is confirmed against robots.txt, the Filipino disclaimer is agreed, and both hosted-provider rows are confirmed. Still open: the RA 9653 and Rule 70 rows (full scale).
 - [ ] Reviewer requests sent (P0.4).
 - [ ] Tag `gate-P0`.
 
