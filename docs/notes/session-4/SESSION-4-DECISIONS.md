@@ -31,3 +31,9 @@ Tested in a throwaway environment with wordfreq 3.1.1 and lingua 2.1.1, on the f
 - **The third rater settles in their own `rate_` tab** rather than in the `review` tab, so the settling vote is blind too.
 - **`--backend stub` and `--limit N`** on `stage-a`, `stage-b` and `check`. They are for rehearsing a run sheet with no network, and for doing the first few seeds before spending on the rest.
 - **One more run sheet, RS-08,** for pulling the ratings and writing the writer report, so RS-07 stays about sheet setup.
+
+## Later decisions (2026-11-07)
+
+- **N4, MiniMax's use of inputs:** its terms let it use API inputs to improve its services, with no opt-out. Accepted (option A): everything sent is public or synthetic, and MiniMax plays no other role. Recorded in ETHICS.md and Design.
+- **The route to MiniMax M3:** MiniMax's own API needs a US$25 minimum top-up the team can't make now. Its M Plan subscription covers only MiniMax-M3.1-Flash and is meant for interactive use, so it was ruled out. Decided: OpenRouter ($5 minimum), pinned to MiniMax as the provider with fallbacks off; the backend refuses a reply served by anyone else and logs `openrouter.ai/<provider>`. Key name `OPENROUTER_API_KEY` (replaces `MINIMAX_API_KEY`). Thinking through OpenRouter is its medium effort.
+- **Z.ai:** the GLM Coding Plan is ruled out (its terms forbid "directly invoking model APIs from your own applications", and it reroutes GLM-5.2 to GLM-5.3); the pay-as-you-go minimum top-up is shown only on Z.ai's billing page.
