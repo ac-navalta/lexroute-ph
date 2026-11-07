@@ -390,6 +390,7 @@ Each choice below names its basis: **L** = literature, **B** = benchmark data (t
 | Two writers, not one | Synthetic test collections can be biased toward LLM-based systems (Rahmani et al., 2024). Two writers keep one model's style out of the whole set, and the results are checked on each writer's half (P8.5) | L, D |
 | Hosted, open weights | Writing all seeds costs about ₱700–1,400. Open weights let others rerun the writer later; a hosted closed model can change behaviour under the same name within months (Chen et al., 2023) | J, L |
 | Each writer checks the other's seeds | No writer passes its own work (the self-preference evidence above) | L |
+| What the writers receive | Public Civil Code text, published decision passages and synthetic situations, no personal data of ours. Z.ai's terms rule out using API content to improve its models unless we agree; MiniMax's terms allow it, with no opt-out (both read 2026-11-06/07). Accepted (2026-11-07): MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results (ETHICS.md) | C, J |
 
 The writers must clear five bars on the M0-scale seeds (MS2, below) before full-scale generation starts.
 

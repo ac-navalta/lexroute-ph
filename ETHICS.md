@@ -39,7 +39,7 @@ The two question writers are called through their providers' official APIs, from
 - **Decision passages can name private parties.** They are sent exactly as published, never edited (decided 2026-11-06), only the passages an L3 seed needs (at most 3 per seed). Nothing else about the parties is extracted or sent.
 - **LawPhil's CC BY-NC notice.** Sending page text to a provider to write test questions is part of the study's non-commercial research use; the questions credit nothing to LawPhil because they quote nothing (the overlap and banned-term checks enforce that).
 - **Budget.** About ₱190–370 for the M0 scale (55 seeds); run sheet RS-05 computes it from the providers' price pages on the day.
-- **MiniMax may use what we send to improve its models** (its terms, above); Z.ai does not unless we agree. **Team decision, open:** whether that is acceptable for MiniMax's half of the seeds. Everything sent is public law text, published decision passages, or synthetic text with fake personas.
+- **MiniMax may use what we send to improve its models** (its terms, above); Z.ai does not unless we agree. **Accepted (Anthony Cedric Navalta, 2026-11-07):** everything sent is public law text, published decision passages (unedited, at most 3 per L3 seed) or synthetic text with fake personas, and MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results. The thesis states it in the ethics section and Methodology.
 
 ## Personal data
 
@@ -62,4 +62,5 @@ The abstention reply (when the sources don't cover the question) carries the sam
 - [ ] The RA 9653 and Rule 70 rows are complete.
 - [ ] The rate limit is confirmed against each site's robots.txt.
 - [ ] The Filipino disclaimer is agreed.
-- [ ] The Z.ai and MiniMax rows are complete: a person confirms both rows (read by Claude Code, 2026-11-06 and 2026-11-07), and the team decides whether MiniMax's use of inputs to improve its services is acceptable, before RS-05.
+- [x] MiniMax's use of inputs to improve its services is accepted (Anthony Cedric Navalta, 2026-11-07).
+- [ ] A person confirms the Z.ai and MiniMax rows (read by Claude Code, 2026-11-06 and 2026-11-07) before RS-05.
