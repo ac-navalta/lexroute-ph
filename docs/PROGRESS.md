@@ -398,7 +398,9 @@ Built 2026-11-06 on branch `claude/hopeful-ride-01hryp`, after the decision brie
 | `data/generation_plan_v0.csv` | `cf363862c1af19ead4fdaf5e27e033fa1a572c98e67841e6688bb74b68096c14` |
 | `data/questions_v0.jsonl` (as planned, before Stage A) | `33eb10403c62cbc797becdff77a16e6db058672d0c7ef0f522320e7a63e0e6a3` |
 
-Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of-scope hits) don't govern their topics; spot-check Book III and II personas.
+Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of-scope hits) don't govern their topics (**done 2026-11-07, Cedric: checked, the five topics stay**); spot-check Book III and II personas.
+
+**Hold (2026-11-07, Cedric):** RS-05 waits until MiniMax's route is paid, so both writers generate together; `--writer` stays available.
 
 **MiniMax through OpenRouter (2026-11-07, user decision).** MiniMax's API needs a US$25 minimum top-up; its M Plan covers only M3.1-Flash. So `minimax-m3` now goes through OpenRouter (`minimax/minimax-m3`, $5 minimum, same price), pinned to the MiniMax provider with fallbacks off and `require_parameters`; the backend refuses a reply that names any other provider (`served_by`). OpenRouter pages read 2026-11-07 (model page, provider routing, reasoning tokens, FAQ, pricing, privacy and logging, terms). Z.ai's Coding Plan is ruled out by its terms; its pay-as-you-go minimum is on the billing page only.
 
