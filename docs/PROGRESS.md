@@ -408,7 +408,9 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 **Progress on screen (2026-11-07, user request).** `progress.py` (`rich`): a moving bar with a ✓ or ✗ per item and the time left on a live terminal, plain lines on Colab, in logs and tests, or with `LEXROUTE_PLAIN=1`. Used by `questions stage-a`, `stage-b`, `check` and `scrape decisions` (which now reads all listing pages before fetching, so the total is known). RS-06 moves to tag `m0-p2.4c` for it. Also: peso figures at ₱63 per US$; Z.ai does report thinking tokens.
 
-**Next (the user's real runs, in order):** a person confirms the OpenRouter row in ETHICS.md and checks Z.ai's minimum top-up; OpenRouter setup (RS-05 step 1); RS-05; tag `m0-p2.4b` (after this merge; never move a tag) and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
+**Run fixes (2026-11-09).** From the MiniMax Stage A run: the API backend shows a provider's error message in full (it cut at 300 characters), and a reply cut off at `max_output_tokens` (`finish_reason` `length`) stops the run with its token counts (Build specs, Models). RS-05's top-up cost corrected to US$6.50 ($5 + $0.80 fee + $0.70 VAT). Recording `finish_reason` in the call log was set aside (a schema change; the guard covers it). RS-06 and the notebook move to tag `m0-p2.4d`.
+
+**Next (the user's real runs, in order):** RS-05 Stage B (Stage A is done for all 55 seeds; OpenRouter's card payments are still failing, see the support thread); tag `m0-p2.4d` after this merge (never move a tag) and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 

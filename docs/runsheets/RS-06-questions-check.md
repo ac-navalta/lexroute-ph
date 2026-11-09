@@ -7,7 +7,7 @@
 | **Who** | Cedric, or any member with Colab and the two API keys |
 | **Time** | About 30–45 minutes per round: install 3 min, bge-m3 load 2 min, then about 230 check calls. Usually 2–3 rounds |
 | **Cost** | Part of RS-05's ₱210–400 estimate |
-| **Written for** | Tag `m0-p2.4c` (see *Before you start*) |
+| **Written for** | Tag `m0-p2.4d` (see *Before you start*) |
 | **You need** | RS-05 done and its files on Drive; Colab with a GPU; the two API keys |
 
 ## What this run does
@@ -34,7 +34,7 @@ Each seed gets a status:
 
 ## Before you start
 
-The notebook installs the code at a tag. It must be `m0-p2.4c`, which adds the progress lines to the check (2026-11-07) on top of `m0-p2.4b` (the OpenRouter route to MiniMax). Leave `m0-p2.4` and `m0-p2.4b` as they are: a tag is never moved or reused. On your laptop, after that change is merged:
+The notebook installs the code at a tag. It must be `m0-p2.4d`, which adds two fixes (2026-11-09) on top of `m0-p2.4c` (the progress lines): a check call whose reply was cut off at the token limit stops the run instead of being used, and a provider's error message is shown in full. Leave `m0-p2.4`, `m0-p2.4b` and `m0-p2.4c` as they are: a tag is never moved or reused. On your laptop, after that change is merged:
 
 ```powershell
 git checkout main
@@ -45,11 +45,11 @@ git pull
 ```
 
 ```powershell
-git tag m0-p2.4c
+git tag m0-p2.4d
 ```
 
 ```powershell
-git push origin m0-p2.4c
+git push origin m0-p2.4d
 ```
 
 On Drive, the folder `lexroute-ph/` must hold, at the same paths as the repository:
@@ -65,13 +65,13 @@ In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and `OPENROUTER
 
 ### 1. Open the notebook
 
-In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4c"`.
+In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4d"`.
 
 ### 2. Run cells 1–5
 
 **Expect:**
 
-- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4c <commit>`. **Check the tag before going on.**
+- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4d <commit>`. **Check the tag before going on.**
 - cell 5 prints `ZAI_API_KEY is set` and `OPENROUTER_API_KEY is set`, never the keys themselves.
 
 ### 3. Run cell 6, the check
