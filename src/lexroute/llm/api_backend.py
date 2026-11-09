@@ -4,7 +4,8 @@ Calls a provider's official OpenAI-compatible chat endpoint (`base_url` + `/chat
 with the model ID in `api_model`, both copied from the provider's page into
 `configs/models.yaml`. The key comes from the environment variable named by `key_env`
 (read from `.env`), never from git. Every response records the provider (the endpoint's
-host) and the thinking tokens.
+host) and the thinking tokens. A reply cut off at `max_output_tokens` (`finish_reason`
+`length`) stops the run instead of being used.
 
 The HTTP call itself is a `Transport` function, so tests pass a fake one and nothing in CI
 touches the network. Transient failures (a network error, HTTP 429 or 5xx) are retried with
@@ -161,6 +162,13 @@ class ApiBackend(LLMBackend):
         details = usage.get("completion_tokens_details") or {}
         thinking = int(details.get("reasoning_tokens") or usage.get("reasoning_tokens") or 0)
         completion = int(usage.get("completion_tokens") or 0)
+        if data["choices"][0].get("finish_reason") == "length":
+            raise LLMError(
+                f"{self.model} ({provider}): the reply was cut off at the "
+                f"{self.max_output_tokens:,}-token limit (finish_reason length; tokens in "
+                f"{int(usage.get('prompt_tokens') or 0):,}, out {max(completion - thinking, 0):,}, "
+                f"thinking {thinking:,}); stopping so no cut-off reply enters the data"
+            )
         return LLMResponse(
             text=clean_reply(text),
             model=self.model,

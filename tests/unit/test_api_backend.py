@@ -132,6 +132,32 @@ def test_error_text_reads_the_message_or_the_raw_body():
     assert error_text(b"abcdefg", limit=6) == "abcde\u2026"
 
 
+def finished(reason, prompt=1200, completion=600, reasoning=500):
+    body = json.loads(ok_body('{"question": "FAKE?"}', prompt, completion, reasoning))
+    body["choices"][0]["finish_reason"] = reason
+    return json.dumps(body).encode()
+
+
+def test_a_cut_off_reply_stops_with_its_token_counts():
+    b, _ = backend([(200, finished("length"))])
+    with pytest.raises(LLMError) as e:
+        b.complete("qgen_a_v1", "P")
+    # ENTRY's limit is 512; out = 600 completion - 500 thinking = 100.
+    assert str(e.value) == (
+        "glm-5.2 (api.example.invalid): the reply was cut off at the 512-token limit "
+        "(finish_reason length; tokens in 1,200, out 100, thinking 500); stopping so no "
+        "cut-off reply enters the data"
+    )
+    assert b.calls == []
+
+
+def test_a_finished_or_unmarked_reply_is_used():
+    b, _ = backend([(200, finished("stop")), (200, ok_body('{"question": "FAKE?"}'))])
+    assert b.complete("qgen_a_v1", "P").text == '{"question": "FAKE?"}'
+    assert b.complete("qgen_a_v1", "P").text == '{"question": "FAKE?"}'
+    assert len(b.calls) == 2
+
+
 def test_bad_reply_shape():
     b, _ = backend([(200, b'{"nothing": 1}')])
     with pytest.raises(LLMError, match="unexpected reply shape"):
