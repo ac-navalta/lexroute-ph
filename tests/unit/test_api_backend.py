@@ -5,7 +5,13 @@ import json
 import pytest
 
 from lexroute.llm import LLMError, call_json
-from lexroute.llm.api_backend import ApiBackend, clean_reply, make_api_backend, read_dotenv
+from lexroute.llm.api_backend import (
+    ApiBackend,
+    clean_reply,
+    error_text,
+    make_api_backend,
+    read_dotenv,
+)
 from lexroute.llm.families import ModelEntry
 
 ENTRY = ModelEntry(
@@ -100,6 +106,56 @@ def test_a_hard_error_stops_without_the_key():
     with pytest.raises(LLMError, match="HTTP 401") as e:
         b.complete("check_v1", "P")
     assert "sk-FAKE" not in str(e.value)
+
+
+def test_a_long_error_message_is_shown_in_full():
+    # A made-up 402 shaped like a router's, longer than the old 300-character cut.
+    msg = "This request requires more credits, or fewer max_tokens. " + "FAKE detail. " * 30
+    msg = msg.strip() + " END-OF-MESSAGE"
+    body = json.dumps({"error": {"message": msg, "code": 402}}).encode()
+    b, _ = backend([(402, body)])
+    with pytest.raises(LLMError) as e:
+        b.complete("check_v1", "P")
+    assert str(e.value) == f"glm-5.2 (api.example.invalid): HTTP 402: {msg}"
+    assert "sk-FAKE" not in str(e.value)
+
+
+def test_error_text_reads_the_message_or_the_raw_body():
+    assert error_text(b'{"error": {"message": "no credit", "code": 402}}') == "no credit"
+    assert error_text(b'{"error": "bad key"}') == "bad key"
+    assert error_text(b'{"detail": "x"}') == '{"detail": "x"}'
+    assert error_text(b"<html>\n  Bad   Gateway\n</html>") == "<html> Bad Gateway </html>"
+    assert error_text(b'{"error": {"message": 5}}') == '{"error": {"message": 5}}'
+    assert error_text(b"[1, 2]") == "[1, 2]"
+    # Only a body longer than the limit is cut, and the cut is marked.
+    assert error_text(b"abcdef", limit=6) == "abcdef"
+    assert error_text(b"abcdefg", limit=6) == "abcde\u2026"
+
+
+def finished(reason, prompt=1200, completion=600, reasoning=500):
+    body = json.loads(ok_body('{"question": "FAKE?"}', prompt, completion, reasoning))
+    body["choices"][0]["finish_reason"] = reason
+    return json.dumps(body).encode()
+
+
+def test_a_cut_off_reply_stops_with_its_token_counts():
+    b, _ = backend([(200, finished("length"))])
+    with pytest.raises(LLMError) as e:
+        b.complete("qgen_a_v1", "P")
+    # ENTRY's limit is 512; out = 600 completion - 500 thinking = 100.
+    assert str(e.value) == (
+        "glm-5.2 (api.example.invalid): the reply was cut off at the 512-token limit "
+        "(finish_reason length; tokens in 1,200, out 100, thinking 500); stopping so no "
+        "cut-off reply enters the data"
+    )
+    assert b.calls == []
+
+
+def test_a_finished_or_unmarked_reply_is_used():
+    b, _ = backend([(200, finished("stop")), (200, ok_body('{"question": "FAKE?"}'))])
+    assert b.complete("qgen_a_v1", "P").text == '{"question": "FAKE?"}'
+    assert b.complete("qgen_a_v1", "P").text == '{"question": "FAKE?"}'
+    assert len(b.calls) == 2
 
 
 def test_bad_reply_shape():
