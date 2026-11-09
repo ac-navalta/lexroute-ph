@@ -34,6 +34,7 @@ Transport = Callable[[str, dict[str, str], bytes, float], tuple[int, bytes]]
 TRANSIENT = frozenset({429, 500, 502, 503, 504})
 BACKOFF_S = (2.0, 4.0, 8.0)
 TIMEOUT_S = 300.0
+ERROR_LIMIT = 2000  # most characters of a provider's error message to show
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _FENCE = re.compile(r"^```(?:json)?\s*\n(.*)\n```$", re.DOTALL)
 
@@ -69,6 +70,25 @@ def read_dotenv(path: str | Path = ".env", environ: dict[str, str] | None = None
             env[name] = value
             names.append(name)
     return names
+
+
+def error_text(body: bytes, limit: int = ERROR_LIMIT) -> str:
+    """The provider's error message in full: `error.message` (or a plain-string `error`) from
+    a JSON body, otherwise the raw body. Only a body longer than `limit` is cut, marked `…`."""
+    raw = body.decode("utf-8", "replace").strip()
+    text = raw
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        err = data.get("error")
+        if isinstance(err, dict) and isinstance(err.get("message"), str):
+            text = err["message"]
+        elif isinstance(err, str):
+            text = err
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def clean_reply(text: str) -> str:
@@ -122,8 +142,7 @@ class ApiBackend(LLMBackend):
             if 200 <= status < 300:
                 return body, ms
             if status and status not in TRANSIENT:
-                snippet = body.decode("utf-8", "replace")[:300]
-                raise LLMError(f"{self.model} ({self.provider}): HTTP {status}: {snippet}")
+                raise LLMError(f"{self.model} ({self.provider}): HTTP {status}: {error_text(body)}")
             problem = problem if not status else f"HTTP {status}"
             if attempt < len(BACKOFF_S):
                 self.sleep(BACKOFF_S[attempt])
