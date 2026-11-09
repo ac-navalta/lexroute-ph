@@ -48,7 +48,7 @@ Also confirm the ETHICS.md *Hosted model providers* rows are complete, the new O
 
 **MiniMax goes through OpenRouter** (decided 2026-11-07): MiniMax's own API needs a US$25 top-up, OpenRouter's minimum is $5. It's the same model, served by MiniMax itself, at the same price. Set it up once:
 
-1. Create an account at openrouter.ai and buy **$5** of credit (OpenRouter adds a 5.5% fee, so about $5.28). Credits may expire after 365 days.
+1. Create an account at openrouter.ai and buy **$5** of credit. The checkout adds OpenRouter's card fee and 12% Philippine VAT: on 2026-11-08 a $5 top-up came to **US$6.50** ($5.00 + $0.80 fee + $0.70 VAT), or ₱426.49 if you pick pesos. Credits may expire after 365 days.
 2. **Settings → Privacy:** switch on routing to providers that **may train on your data** for **paid** models. MiniMax's terms let it use inputs to improve its services (accepted 2026-11-07, ETHICS.md), so OpenRouter refuses to route to it otherwise. Leave prompt logging **off**.
 3. Open `https://openrouter.ai/minimax/minimax-m3`, find the **MiniMax** provider, and copy its slug with the copy button. If it is anything other than `minimax`, stop and send it to Claude: `configs/models.yaml` pins `minimax`.
 4. **Keys → Create key.** Name it `lexroute-ph`, and set a credit limit of **$5** on the key, so a mistake can't spend more.
@@ -127,7 +127,7 @@ Both seeds can belong to the same writer, as here. Both writers report their thi
 
 ₱ = (tokens in × price in + (out + thinking) × price out) ÷ 1,000,000 × 63
 
-Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20 (the same through OpenRouter's MiniMax provider; OpenRouter's 5.5% fee is charged when you buy credit, not per call). In the tokens lines, MiniMax's calls show the provider OpenRouter reported in the call log (`openrouter.ai/MiniMax`); a reply from any other provider stops the run. With the example above:
+Use the prices on the provider's page today. On 2026-11-06 they were GLM 5.2 US$1.40 in / $4.40 out per million tokens, and MiniMax M3 $0.30 / $1.20 (the same through OpenRouter's MiniMax provider; OpenRouter's fee and the VAT are charged when you buy credit, not per call). In the tokens lines, MiniMax's calls show the provider OpenRouter reported in the call log (`openrouter.ai/MiniMax`); a reply from any other provider stops the run. With the example above:
 
 (1,612 × 1.40 + 2,444 × 4.40) ÷ 1,000,000 × 63 = ₱0.82 for 2 calls, about ₱0.41 per Stage A call.
 
