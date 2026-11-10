@@ -84,7 +84,7 @@ lexroute-ph/
 | Configs | YAML, validated on load; a bad key stops the run |
 | Dense index (Colab only) | The optional extra `dense` (sentence-transformers, faiss-cpu): `pip install "lexroute[dense] @ git+…"`. CI never installs it, so torch stays out of CI |
 | Command line | one `lexroute` command with subcommands (see Commands by step) |
-| Screen output | `rich` (MIT): long loops (`questions stage-a`, `stage-b`, `check`, `scrape decisions`, and later `run`, `score`, `judge`) use `progress.py`. On a live terminal, a tick or cross per finished item and a moving line with the count, the time so far and an estimate of the time left (the mean time of the finished items × the items left). Anywhere else (Colab's `!lexroute`, a log, the tests), or with `LEXROUTE_PLAIN=1`, two plain lines per item: `[7/26] S0008 (glm-5.2) working ...`, then `… done in 21 s; saved; about 9 min left` or `… FAILED in 21 s: <why>`. Screen only: no data file depends on it |
+| Screen output | `rich` (MIT): long loops (`questions stage-a`, `stage-b`, `check`, `scrape decisions`, and later `run`, `score`, `judge`) use `progress.py`. On a live terminal, a tick or cross per finished item and a moving line with the count, the time so far and an estimate of the time left (the mean time of the finished items × the items left). Colab's `!lexroute` counts as a live terminal and shows the bar (seen 2026-11-10). Anywhere else (a log, the tests), or with `LEXROUTE_PLAIN=1`, two plain lines per item: `[7/26] S0008 (glm-5.2) working ...`, then `… done in 21 s; saved; about 9 min left` or `… FAILED in 21 s: <why>`. Screen only: no data file depends on it |
 
 **Conventions**
 

@@ -5,8 +5,8 @@
 | **Step** | P2.4 (Run the automatic checks), at M0 scale. `v0b` has one writer, so GLM 5.2 checks its own seeds (`--checker own`, decided 2026-11-10) |
 | **Produces** | The `checks` fields in `data/questions_v0b.jsonl` (on Drive); `docs/cards/check_report_v0b.md` (committed, step 6) |
 | **Who** | Cedric, or any member with Colab and the Z.ai API key |
-| **Time** | About 20–30 minutes per round: install 3 min, bge-m3 load 2 min, then about 115 check calls. Usually 2–3 rounds |
-| **Cost** | Part of RS-05's ₱210–400 estimate |
+| **Time** | First round about 45 minutes: install 3 min, bge-m3 download and load 2 min, then 119 check calls in 38 min on 2026-11-10 (GLM thinks before every call, so an L2 or L3 seed takes 1–4 minutes). Later rounds are shorter: only regenerated seeds get new LLM calls. Usually 2–3 rounds |
+| **Cost** | First round about ₱60 (US$0.95): 119 calls, tokens in 50,522, out 18,303, thinking 180,759 on 2026-11-10, at Z.ai's 2026-11-06 prices. Thinking is most of it. Later rounds cost in proportion to the seeds regenerated |
 | **Written for** | Tag `m0-p2.4e` (see *Before you start*) |
 | **You need** | [RS-05b](RS-05b-questions-v0b-one-writer.md) done and its `v0b` files on Drive; Colab with a GPU; the Z.ai API key |
 
@@ -84,15 +84,15 @@ In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`,
 check: 55 of 55 seeds to check; this run: 55; LLM checks for 50 (checker own, backend api)
 ```
 
-There are 50 seeds with LLM checks, because out-of-scope seeds have none. Then two lines per seed, so you can see it working (Colab shows plain lines, not a bar; your times will differ):
+There are 50 seeds with LLM checks, because out-of-scope seeds have none. Then one line per finished seed, with a moving bar under it for the seed being checked (Colab shows the bar, as a terminal does; your times will differ):
 
 ```
-[1/55] S0001 (glm-5.2) checking ...
-[1/55] S0001 (glm-5.2) done in 34 s; band mid (hit); votes in; about 20 min left
-[2/55] S0002 (glm-5.2) checking ...
+ ✓ S0001 (glm-5.2)  5 s  band mid (hit); votes in
+ ✓ S0002 (glm-5.2)  42 s  band low (hit); votes in
+ ⠴ S0003 (glm-5.2)  checking… ━━━━━━━  2/55   4% • 0:00:47 • about 40 min left
 ```
 
-A seed whose vote call failed shows a line like `[2/55] S0002 (glm-5.2) FAILED in 41 s: band low (hit); a vote call failed (rerun to retry it); about 20 min left`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
+`band low (hit)` names the band the counter measured; `hit` means it is the seed's target, `miss` that it isn't (the seed will be regenerated, Stage B only). A seed whose vote call failed shows a red ✗ with `a vote call failed (rerun to retry it)`, and the run carries on. The time left is the bar's own estimate from the seeds so far; it shrinks once the run reaches the L1 seeds, which need one call. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
 
 ```
 checked 55; 0 left. Status: PASS N, REGENERATE N, RELABEL N, DROP N, not checked 0
@@ -196,5 +196,5 @@ Stop and file a Run report if:
 
 <details><summary>Q1</summary>
 
-Three: 1 answerability call with all its sources, then up to 2 necessity calls (the article alone, then the decision's passages alone). An L1 seed costs 1 (answerability only), an out-of-scope seed none. So about 115 calls in all: 17 L1 seeds × 1 and 33 L2 and L3 seeds × 3. Necessity stops early when the first source alone is enough. With two writers and `--checker all` it would have been twice that, because each writer would also check the other's seeds.
+Three: 1 answerability call with all its sources, then up to 2 necessity calls (the article alone, then the decision's passages alone). An L1 seed costs 1 (answerability only), an out-of-scope seed none. So about 115 calls in all (the first round on 2026-11-10 made 119: a reply that fails the format check is retried): 17 L1 seeds × 1 and 33 L2 and L3 seeds × 3. Necessity stops early when the first source alone is enough. With two writers and `--checker all` it would have been twice that, because each writer would also check the other's seeds.
 </details>
