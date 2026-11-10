@@ -40,6 +40,7 @@ The two question writers are called through their providers' APIs (GLM 5.2 throu
 - **Decision passages can name private parties.** They are sent exactly as published, never edited (decided 2026-11-06), only the passages an L3 seed needs (at most 3 per seed). Nothing else about the parties is extracted or sent.
 - **LawPhil's CC BY-NC notice.** Sending page text to a provider to write test questions is part of the study's non-commercial research use; the questions credit nothing to LawPhil because they quote nothing (the overlap and banned-term checks enforce that).
 - **Budget.** About ₱210–400 for the M0 scale (55 seeds), at ₱63 per US$; run sheet RS-05 computes it from the providers' price pages on the day.
+- **From 2026-11-10, only Z.ai receives text at M0 scale.** OpenRouter declined every card, so GLM 5.2 writes and checks all 55 M0 seeds (questions `v0b`). Before that, 27 Stage A prompts (public Civil Code text and published decision passages) went to MiniMax through OpenRouter on 2026-11-08 and 2026-11-09; their replies are kept in `v0` and used nowhere in `v0b`.
 - **MiniMax may use what we send to improve its models** (its terms, above); Z.ai does not unless we agree. **Accepted (Anthony Cedric Navalta, 2026-11-07):** everything sent is public law text, published decision passages (unedited, at most 3 per L3 seed) or synthetic text with fake personas, and MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results. The thesis states it in the ethics section and Methodology.
 
 ## Personal data

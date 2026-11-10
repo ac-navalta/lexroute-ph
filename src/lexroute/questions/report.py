@@ -188,8 +188,8 @@ def writer_bars(seeds: list[Seed], writer: str) -> WriterBars:
 
 def decision(bars: list[WriterBars]) -> str:
     """The MS2 rule's decision, in words. Only accepted (PASS) seeds go to raters, so the rule
-    waits for every accepted seed's settled ratings."""
-    a, b = bars
+    waits for every accepted seed's settled ratings. With one writer (a one-writer version)
+    the same bars apply to it alone."""
     accepted = sum(x.n_accepted for x in bars)
     missing = sum(x.n_accepted - x.n_rated for x in bars)
     if missing or not accepted or any(x.clears is None for x in bars):
@@ -197,6 +197,19 @@ def decision(bars: list[WriterBars]) -> str:
             f"Not decided yet: {missing} of {accepted} accepted seeds still need settled "
             "ratings, or a check has not run. Rerun this report when they are in."
         )
+    if len(bars) == 1:
+        (only,) = bars
+        if only.clears:
+            return (
+                f"{only.writer} clears all five bars: it writes the full-scale seeds. It is "
+                "the only writer in this version, so any second writer must clear the same "
+                "bars on its own seeds before it writes any."
+            )
+        return (
+            f"{only.writer} misses a bar: revise the Stage A and B prompts once (new _v2 "
+            "files), rerun on 20 new seeds, and the team decides."
+        )
+    a, b = bars
     if a.clears and b.clears:
         return "Both writers clear all five bars: they write the full-scale seeds half each."
     if a.clears or b.clears:
@@ -225,6 +238,16 @@ def band_table(seeds: list[Seed], writer: str) -> list[str]:
     return rows
 
 
+def who_checks(writers: list[str]) -> str:
+    """One sentence on whose LLM checks count, for the reports' headers."""
+    if len(writers) == 1:
+        return (
+            f"This version has one writer, so the LLM checks that count are {writers[0]}'s "
+            "own (`--checker own`): no other model checked its seeds."
+        )
+    return "The LLM checks that count are the other writer's."
+
+
 def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
     bars = [writer_bars(seeds, w) for w in writers]
     lines = [
@@ -233,7 +256,7 @@ def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
         f"Written by `lexroute questions report --version {version} --by writer` on {now()}, "
         f"from `data/questions_{version}.jsonl` alone. The rule (Design, *How the models are "
         "chosen*, MS2) was fixed before any seed was generated. Each writer is measured on its "
-        "own seeds; the LLM checks that count are the other writer's.",
+        "own seeds. " + who_checks(writers),
         "",
         "## The five bars",
         "",
@@ -301,7 +324,14 @@ def leniency_lines(seeds: list[Seed], writers: list[str]) -> list[str]:
         if n:
             any_rows = True
             rows.append(f"| {w} | {n} | {lenient_a} | {lenient_n} | {pct(share(agree, n))} |")
-    return rows if any_rows else ["No own-writer votes recorded (run `check --checker all`)."]
+    if any_rows:
+        return rows
+    if len(writers) == 1:
+        return [
+            f"Not measured: {writers[0]} is the only writer, so there is no other writer's "
+            "vote to compare its own with."
+        ]
+    return ["No own-writer votes recorded (run `check --checker all`)."]
 
 
 # The check report -----------------------------------------------------------------------
@@ -321,8 +351,7 @@ def check_report(
         "",
         f"Written by `lexroute questions check --version {version} --checker {checker}` on "
         f"{now()}. Corpus {seeds[0].provenance.corpus_version if seeds else '?'}. "
-        f"{len(checked)} of {len(seeds)} seeds have a status. The LLM checks that count are "
-        "the other writer's.",
+        f"{len(checked)} of {len(seeds)} seeds have a status. " + who_checks(writers),
         "",
         "## Status",
         "",

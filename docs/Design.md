@@ -294,6 +294,8 @@ Every question is generated, then checked by machines and by people. None is han
 
 Two question writers, GLM 5.2 and MiniMax M3, each write half the seeds, assigned within level × band × Code book. Their families are used nowhere else in the study. Each seed's LLM checks are run by the other writer, so no writer passes its own work.
 
+**At M0 scale, one writer (decided 2026-11-10).** OpenRouter, the only route to MiniMax M3 the team can pay for, declined every card from 2026-11-07, and support had not answered by 2026-11-10. So GLM 5.2 writes all 55 M0 seeds (questions `v0b`) and runs the LLM checks on its own seeds. Two things are lost, and both are stated: no other model checks GLM's seeds at M0 scale, so the automatic answerability and necessity results may be lenient (self-preference); and MiniMax M3 is not qualified by this pass. Two blind raters still rate every M0 seed, and M0 results are design evidence, never thesis results. The first M0 files (`v0`: GLM's 28 seeds, and MiniMax's 27 with Stage A only) are kept unchanged. If MiniMax M3 becomes reachable, it must clear the same writer bars on its own seeds before it writes any full-scale seed, and its check of GLM's M0 seeds would measure how lenient GLM was. If it never does, GLM 5.2 writes every full-scale seed, the whole set carries one model's style, the per-writer check of the results (P8.5) cannot be run, and that is a limitation of the thesis.
+
 **Six automatic checks** (a failure means regenerate, relabel or drop)
 
 | Check | Passes when |
@@ -413,7 +415,7 @@ The writers must clear five bars on the M0-scale seeds (MS2, below) before full-
 
 | ID | Check | Data | Rule | When |
 | --- | --- | --- | --- | --- |
-| MS2 | Writers | The M0-scale seeds (about 50 on v0c), half per writer; LLM checks run by the other writer; two blind raters per seed | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes all full-scale seeds and rewrites the other's M0 seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a (M0 scale) |
+| MS2 | Writers | The M0-scale seeds (about 50 on v0c), half per writer; LLM checks run by the other writer; two blind raters per seed. From 2026-11-10: GLM 5.2 writes all of them and runs its own LLM checks (questions `v0b`); the same five bars apply to it alone | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes all full-scale seeds and rewrites the other's M0 seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a (M0 scale) |
 | MS4 | Decoding | The M0 run (C1–C5 × three generators) | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | M0.1 |
 | MS11 | Test size | The M0 run: how often conditions disagree, and how often a seed's two language versions flip together | The smallest size, in steps of 25 seeds, at which H1 can detect an 8-point gain (Holm α 0.025, 80% power); at least 150, at most 200 | M0.3 |
 | MS5 | Answer gates | The dev answer round, each generator | Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. A generator that fails a gate is not swapped out: the cause is found and fixed, the team decides, and it is reported | P4.3 |
@@ -560,7 +562,7 @@ The design is locked except for a few small items, and none of them blocks the w
 | Code-switch bands | Fixed at 0.10 and 0.30; confirmed at M0 scale, then frozen |
 | Split | By primary source article, with an overlap report |
 | Generators | Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B on the G4, tested as a co-equal set, thinking off, one router each; chosen from the literature and benchmark data, no selection pilot (changed 2026-11-06) |
-| Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the M0-scale pass qualifies them (2026-11-06) |
+| Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the M0-scale pass qualifies them (2026-11-06). At M0 scale GLM 5.2 writes and checks every seed, because MiniMax M3 could not be paid for (2026-11-10) |
 | Judge | Muse Glimmer 30B on the G4, checked against human grades at P4.4; fallbacks in order: gpt-oss-120b, the pair, DeepSeek V4 Pro (changed 2026-11-06) |
 | Reviewers | A practicing lawyer adjudicates; UC College of Law students annotate, if they agree |
 | Delivery | Two passes through one runbook: M0 scale on the v0 corpus (about 50 seeds, a C1–C5 run with the three generators, dry runs of scoring and judging), then full scale on v1 (changed 2026-11-06) |

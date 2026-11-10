@@ -41,7 +41,8 @@ flowchart LR
 | `data/scrape_log_v0b.csv` | One row per page fetched: when, from where, OK or failed (v0c's is a copy) | Laptop |
 | `index/bm25_v0c/`, `index/dense_v0c/` | The keyword index (laptop) and the meaning index (Drive, built on Colab) | Laptop, Drive |
 | `corpus_v0b_2026-11-03.tar.gz` | One bundle of v0, v0b and every saved page, so the library can be restored; v0c is rebuilt from it in seconds (RS-02) | Drive `archives/` |
-| `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` | The M0-scale question plan (55 seeds) and the seed file every P2 command fills in: spec, Stage A, both questions, checks, ratings (RS-04 to RS-08) | Laptop; Drive for Colab |
+| `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` | The first M0-scale question plan (55 seeds) and seed file, with two writers. Kept unchanged as the archive since 2026-11-10: GLM's 28 seeds with Stage A and B, MiniMax's 27 with Stage A only (RS-04, RS-05) | Laptop; Drive |
+| `data/generation_plan_v0b.csv`, `data/questions_v0b.jsonl`, `data/qgen_calls_v0b.jsonl` | The M0-scale questions in use: the same 55 seeds with GLM 5.2 as the only writer, made from `v0` by `questions reassign` (RS-05b). The seed file every later P2 command fills in: checks, ratings (RS-06 to RS-08) | Laptop; Drive for Colab |
 | `data/qgen_calls_v0.jsonl` | Every prompt sent to the two question writers and every reply, with token counts | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
@@ -55,7 +56,7 @@ Almost every code file belongs to one station:
 | 1 Download | Fetch LawPhil pages politely and save copies | `scrape/` | ✅ |
 | 2 Cut into cards | Turn pages into article cards and labelled decision passages | `ingest/` | ✅ |
 | 3 Index | Build keyword and meaning search over the cards | `index/` | ✅ |
-| Q Questions | Plan the seeds, have two AI writers draft situations and questions, check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 |
+| Q Questions | Plan the seeds, have the AI writers draft situations and questions (at M0 scale one writer, GLM 5.2), check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 and RS-05b |
 | 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py` | 🔲 mostly not built |
 | 5 Grade | Score retrieval and citations; run the statistics | `eval/` | ✅ partly |
 
@@ -114,7 +115,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `Repo-tour.md` | ✅ | This page |
 | `runsheets/` | ✅ | Run sheets `RS-NN`: exact steps for each real run, written before it runs. Start with `README.md` |
 | `review-guides/` | ✅ | Review guides `RG-NN`: checklists for human checks. Start with `README.md` |
-| `cards/check_report_v0.md`, `cards/writer_check_v0.md` | 👥 | Written by RS-06 and RS-08: the M0-scale questions' check results, and the writer bars with the decision the rule gives (gate G2a) |
+| `cards/check_report_v0b.md`, `cards/writer_check_v0b.md` | 👥 | Written by RS-06 and RS-08: the M0-scale questions' check results, and the writer bars with the decision the rule gives (gate G2a) |
 | `cards/corpus_card_v0c.md` | 👥 | The M0 library's ID card: counts, months, gaps, fingerprints. Your Methodology's corpus description. Written by RS-02; needs all three members' review (RG-01) |
 | `cards/corpus_card_v0b.md` | ✅ | The card of v0b, kept as written; compare it with v0c's to see what the parser fixes changed |
 | `cards/corpus_notes_v0b.md`, `corpus_notes_v0c.md` | ✅ | The team's notes on each version, copied word for word into its card. v0c's says what v0c is and what changed |
@@ -171,10 +172,11 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `llm/api_backend.py` | ✅ | The door to the hosted writers (GLM 5.2, MiniMax M3): sends a prompt, logs the provider and the thinking tokens, retries when the provider is busy, never prints the key |
 | `llm/families.py` | ✅ | The role-family rule in code: reads `models.yaml` and stops a job before any call if a family would play two roles |
 | `questions/plan.py` | ✅ | P2.1. Draws the 55 seeds on the M0 grid: levels, bands, books, personas by Title, the writers alternating, the five out-of-scope topics. Same seed, same files (RS-04) |
+| `questions/reassign.py` | ✅ | P2.1. Makes a new question version with one writer from an older one, without changing the older one: that writer's seeds are kept whole, the others are emptied to be written again (RS-05b) |
 | `questions/stage_a.py` | ✅ | P2.2. Gives each seed's writer its sources and banned terms (the article's most distinctive words, by TF-IDF); checks the reply |
 | `questions/stage_b.py` | ✅ | P2.3. Asks for the English and the Filipino question from the situation alone, never the law (CLAUDE.md rule 7) |
 | `questions/writers.py` | ✅ | One backend per writer, every call logged, the other writer as checker, resume after a stop |
-| `questions/checks.py` | ✅ | P2.4. The six checks and each seed's status: PASS, REGENERATE, RELABEL or DROP (RS-06) |
+| `questions/checks.py` | ✅ | P2.4. The six checks and each seed's status: PASS, REGENERATE, RELABEL or DROP. The other writer runs the LLM checks, or the seed's own writer in a one-writer version (RS-06) |
 | `questions/codeswitch.py` | ✅ | Counts English vs Tagalog words in a Filipino question: the band (low / mid / high). Rules in CONVENTIONS |
 | `questions/overlap.py` | ✅ | How much of a question copies its source's words (ROUGE-L); flags the top 10% |
 | `questions/report.py` | ✅ | The check report and the writer report: the five bars and the decision the MS2 rule gives (RS-08) |
@@ -201,7 +203,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | File | | What it is |
 | --- | --- | --- |
 | `colab_index.ipynb` | ✅ | Built and checked the meaning index on Colab |
-| `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writers' keys from Colab's Secrets): RS-06 |
+| `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writer's key from Colab's Secrets): RS-06 |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 
 ### `runs/`
@@ -273,7 +275,7 @@ fingerprints come back to GitHub.
 | Corpus construction and description | `ingest/`, `corpus_card_v0c.md`, RG-01, RG-02 | 👥 RS-02, RS-03, then review |
 | Retrieval design | `index/`, `assemble.py`, `base.yaml` | ✅ half done |
 | Router and routes (the core contribution) | `features.py`, `routes/`, `router.py` | 🔲 |
-| Question set | `questions/`, the shared sheet, `check_report_v0.md`, `writer_check_v0.md` | ✅ code; 👥 RS-04 to RS-08, RG-03 |
+| Question set | `questions/`, the shared sheet, `check_report_v0b.md`, `writer_check_v0b.md` | ✅ code; 👥 RS-04 to RS-08, RS-05b, RG-03 |
 | Evaluation metrics and statistics | `eval/`, Design *What we test and how* | ✅ half done |
 | Reproducibility and validity | tags, fingerprints, `registry.csv`, CI, tests, run and review reports | ✅ in place |
 | Model choices (methodology) | Design *How the models are chosen*, `docs/notes/model-selection/`, then the pilot report | ✅ rules written; pilots 🔲 |

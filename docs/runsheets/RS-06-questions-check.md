@@ -2,13 +2,13 @@
 
 | | |
 | --- | --- |
-| **Step** | P2.4 (Run the automatic checks), at M0 scale with both writers checking (`--checker all`, P2.4a) |
-| **Produces** | The `checks` fields in `data/questions_v0.jsonl` (on Drive); `docs/cards/check_report_v0.md` (committed, step 6) |
-| **Who** | Cedric, or any member with Colab and the two API keys |
-| **Time** | About 30–45 minutes per round: install 3 min, bge-m3 load 2 min, then about 230 check calls. Usually 2–3 rounds |
+| **Step** | P2.4 (Run the automatic checks), at M0 scale. `v0b` has one writer, so GLM 5.2 checks its own seeds (`--checker own`, decided 2026-11-10) |
+| **Produces** | The `checks` fields in `data/questions_v0b.jsonl` (on Drive); `docs/cards/check_report_v0b.md` (committed, step 6) |
+| **Who** | Cedric, or any member with Colab and the Z.ai API key |
+| **Time** | About 20–30 minutes per round: install 3 min, bge-m3 load 2 min, then about 115 check calls. Usually 2–3 rounds |
 | **Cost** | Part of RS-05's ₱210–400 estimate |
-| **Written for** | Tag `m0-p2.4d` (see *Before you start*) |
-| **You need** | RS-05 done and its files on Drive; Colab with a GPU; the two API keys |
+| **Written for** | Tag `m0-p2.4e` (see *Before you start*) |
+| **You need** | [RS-05b](RS-05b-questions-v0b-one-writer.md) done and its `v0b` files on Drive; Colab with a GPU; the Z.ai API key |
 
 ## What this run does
 
@@ -23,7 +23,7 @@ It runs the six automatic checks on every seed:
 | Answerability | All the seed's sources together support every answer point | An LLM check |
 | Necessity (L2, L3) | No single source on its own supports every point | An LLM check, once per source |
 
-The LLM checks are run by the **other** writer, and that verdict counts. With `--checker all` the seed's own writer is also asked, for the record, so the writer report can show how lenient each is with its own work.
+The plan was for the **other** writer to run the LLM checks, so no writer passes its own work. `v0b` has one writer: MiniMax M3 could not be paid for, so GLM 5.2 wrote every seed (decided 2026-11-10). There is no other writer to ask, so GLM checks its own seeds (`--checker own`). A model tends to go easy on its own work, so answerability and necessity may pass more often here than they should. The check report says so in its first paragraph, and the two blind raters (RG-03) are the independent check.
 
 Each seed gets a status:
 
@@ -34,7 +34,7 @@ Each seed gets a status:
 
 ## Before you start
 
-The notebook installs the code at a tag. It must be `m0-p2.4d`, which adds two fixes (2026-11-09) on top of `m0-p2.4c` (the progress lines): a check call whose reply was cut off at the token limit stops the run instead of being used, and a provider's error message is shown in full. Leave `m0-p2.4`, `m0-p2.4b` and `m0-p2.4c` as they are: a tag is never moved or reused. On your laptop, after that change is merged:
+The notebook installs the code at a tag. It must be `m0-p2.4e`, which adds the one-writer version (`questions reassign` and `check --checker own`, 2026-11-10) on top of `m0-p2.4d` (the cut-off guard and full error messages). Leave `m0-p2.4`, `m0-p2.4b`, `m0-p2.4c` and `m0-p2.4d` as they are: a tag is never moved or reused. On your laptop, after that change is merged:
 
 ```powershell
 git checkout main
@@ -45,66 +45,64 @@ git pull
 ```
 
 ```powershell
-git tag m0-p2.4d
+git tag m0-p2.4e
 ```
 
 ```powershell
-git push origin m0-p2.4d
+git push origin m0-p2.4e
 ```
 
 On Drive, the folder `lexroute-ph/` must hold, at the same paths as the repository:
 
-- `data/questions_v0.jsonl` and `data/qgen_calls_v0.jsonl`, the latest from RS-05. Check the SHA-256 matches your RS-05 report.
+- `data/questions_v0b.jsonl` and `data/qgen_calls_v0b.jsonl`, the latest from RS-05b. Check the SHA-256 matches your RS-05b report.
 - `data/statutes_v0c.jsonl` and `data/decisions_v0c.jsonl`.
 - `index/bm25_v0c/` (optional: it gives the out-of-scope hits in the report).
 - `configs/` copied from the repository at the tag, with the writers' `api_model` and `base_url` filled in.
 
-In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and `OPENROUTER_API_KEY` (MiniMax M3 goes through OpenRouter) and switch on notebook access. (`GH_TOKEN` too, if the repository is private.)
+In Colab's sidebar → **Secrets** (key icon), add `ZAI_API_KEY` and switch on notebook access. No OpenRouter key is needed: `v0b` has no MiniMax seeds. (`GH_TOKEN` too, if the repository is private.)
 
 ## Steps
 
 ### 1. Open the notebook
 
-In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4d"`.
+In Colab, **File → Open notebook → GitHub**, paste `ac-navalta/lexroute-ph`, pick `notebooks/colab_questions.ipynb`. Choose a GPU runtime (**Runtime → Change runtime type**). In cell 2, check `TAG = "m0-p2.4e"` and `VERSION = "v0b"`.
 
 ### 2. Run cells 1–5
 
 **Expect:**
 
-- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4d <commit>`. **Check the tag before going on.**
-- cell 5 prints `ZAI_API_KEY is set` and `OPENROUTER_API_KEY is set`, never the keys themselves.
+- cell 4 prints the GPU name, then `lexroute 0.1.0 at m0-p2.4e <commit>`. **Check the tag before going on.**
+- cell 5 prints `ZAI_API_KEY is set`, never the key itself.
 
 ### 3. Run cell 6, the check
 
-> **Predict first (Q1):** about how many check calls does one L3 seed cost with `--checker all`?
+> **Predict first (Q1):** about how many check calls does one L3 seed cost with `--checker own`?
 
 **Expect**, first the plan:
 
 ```
-check: 55 of 55 seeds to check; this run: 55; LLM checks for 50 (checker all, backend api)
+check: 55 of 55 seeds to check; this run: 55; LLM checks for 50 (checker own, backend api)
 ```
 
 There are 50 seeds with LLM checks, because out-of-scope seeds have none. Then two lines per seed, so you can see it working (Colab shows plain lines, not a bar; your times will differ):
 
 ```
 [1/55] S0001 (glm-5.2) checking ...
-[1/55] S0001 (glm-5.2) done in 34 s; band mid (hit); votes in; about 30 min left
-[2/55] S0002 (minimax-m3) checking ...
+[1/55] S0001 (glm-5.2) done in 34 s; band mid (hit); votes in; about 20 min left
+[2/55] S0002 (glm-5.2) checking ...
 ```
 
-A seed whose vote call failed shows a line like `[2/55] S0002 (minimax-m3) FAILED in 41 s: band low (hit); a vote call failed (rerun to retry it); about 33 min left`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
+A seed whose vote call failed shows a line like `[2/55] S0002 (glm-5.2) FAILED in 41 s: band low (hit); a vote call failed (rerun to retry it); about 20 min left`, and the run carries on. After the last seed, `near-duplicates: comparing every pair of questions ...` (a minute or two on the GPU), then:
 
 ```
 checked 55; 0 left. Status: PASS N, REGENERATE N, RELABEL N, DROP N, not checked 0
   glm-5.2: PASS N, REGENERATE N, RELABEL N, DROP N
-  minimax-m3: PASS N, REGENERATE N, RELABEL N, DROP N
 calls and tokens this run:
   glm-5.2: N calls; tokens in N, out N, thinking N
-  minimax-m3: N calls; tokens in N, out N, thinking N
-wrote docs/cards/check_report_v0.md
+wrote docs/cards/check_report_v0b.md
 ```
 
-Each writer makes the same number of calls, because each checks both writers' seeds. If a call fails three times you'll see `LLM check failed: S00NN: …`. That seed stays unchecked (`not checked 1`). Rerun cell 6: it only redoes what's missing.
+Only `glm-5.2` appears. A `minimax-m3` line means the wrong version is on Drive: stop and report. If you see `error: this version has one writer (glm-5.2), so no other writer can run the checks; use --checker own`, cell 2's `COMMAND` is missing `--checker own`. If a call fails three times you'll see `LLM check failed: S00NN: …`. That seed stays unchecked (`not checked 1`). Rerun cell 6: it only redoes what's missing.
 
 ### 4. Regenerate, then check again (repeat until nothing is left to redo)
 
@@ -112,15 +110,15 @@ Each writer makes the same number of calls, because each checks both writers' se
 
 1. **RELABEL only:** rerun cell 6. A relabelled seed needs no new generation; the next check decides it.
 2. **REGENERATE:**
-   - Copy `data/questions_v0.jsonl` and `data/qgen_calls_v0.jsonl` from Drive back to your laptop's `data\`. The check changed them, so use these copies, not your old ones.
+   - Copy `data/questions_v0b.jsonl` and `data/qgen_calls_v0b.jsonl` from Drive back to your laptop's `data\`. The check changed them, so use these copies, not your old ones.
    - On the laptop:
 
      ```powershell
-     uv run lexroute questions stage-a --version v0
+     uv run lexroute questions stage-a --version v0b
      ```
 
      ```powershell
-     uv run lexroute questions stage-b --version v0
+     uv run lexroute questions stage-b --version v0b
      ```
 
      Stage A redoes only the seeds whose answerability failed; Stage B redoes every REGENERATE seed. Each prints `… N of 55 seeds to do …`.
@@ -130,7 +128,7 @@ The file moves one way at a time: laptop → Drive → Colab → Drive → lapto
 
 ### 5. Look at the report
 
-Open `docs/cards/check_report_v0.md` on Drive. It has:
+Open `docs/cards/check_report_v0b.md` on Drive. Its first paragraph says `This version has one writer, so the LLM checks that count are glm-5.2's own`. It has:
 
 - the status and pass rate per writer;
 - the target × measured band table;
@@ -142,14 +140,14 @@ Open `docs/cards/check_report_v0.md` on Drive. It has:
 
 ### 6. Commit the report
 
-Copy `check_report_v0.md` into the repository's `docs\cards\`, then:
+Copy `check_report_v0b.md` into the repository's `docs\cards\`, then:
 
 ```powershell
-git switch -c rs-06-check-v0
+git switch -c rs-06-check-v0b
 ```
 
 ```powershell
-git add docs/cards/check_report_v0.md
+git add docs/cards/check_report_v0b.md
 ```
 
 ```powershell
@@ -157,10 +155,10 @@ git commit -m "P2.4: M0-scale check report (RS-06)"
 ```
 
 ```powershell
-git push -u origin rs-06-check-v0
+git push -u origin rs-06-check-v0b
 ```
 
-Open a PR. Copy the final `data/questions_v0.jsonl` to your laptop too, because RS-07 pushes it to the sheet.
+Open a PR. Copy the final `data/questions_v0b.jsonl` to your laptop too, because RS-07 pushes it to the sheet.
 
 ## Checks
 
@@ -198,5 +196,5 @@ Stop and file a Run report if:
 
 <details><summary>Q1</summary>
 
-Six. Per writer: 1 answerability call with all its sources, then up to 2 necessity calls (the article alone, then the decision's passages alone). With `--checker all` both writers do this: 2 × 3 = 6. An L1 seed costs 2 (answerability only), an out-of-scope seed none. So about 230 calls in all. Necessity stops early when the first source alone is enough.
+Three: 1 answerability call with all its sources, then up to 2 necessity calls (the article alone, then the decision's passages alone). An L1 seed costs 1 (answerability only), an out-of-scope seed none. So about 115 calls in all: 17 L1 seeds × 1 and 33 L2 and L3 seeds × 3. Necessity stops early when the first source alone is enough. With two writers and `--checker all` it would have been twice that, because each writer would also check the other's seeds.
 </details>
