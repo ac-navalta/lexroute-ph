@@ -7,7 +7,7 @@
 | **Who** | Cedric (setup, once); then the three members rate with review guide RG-03 |
 | **Time** | About 30 minutes the first time; a push takes seconds |
 | **Written for** | `main` with Session 4 merged, or later |
-| **You need** | RS-06 finished, so every seed is PASS or DROP, and its final `data\questions_v0.jsonl` on your laptop; a Google account |
+| **You need** | RS-06 finished, so every seed is PASS or DROP, and its final `data\questions_v0b.jsonl` on your laptop; a Google account |
 
 ## What this run does
 
@@ -31,7 +31,7 @@ The code reaches the sheet through a **service account**: a robot Google account
 
 ### 2. Create the sheet and share it
 
-1. In Google Sheets, create a blank sheet named `LexRoute-PH questions v0`.
+1. In Google Sheets, create a blank sheet named `LexRoute-PH questions v0b`.
 2. **Share** it with the service account's email as **Editor** (untick "Notify").
 3. Copy the sheet's ID from its URL: the long part between `/d/` and `/edit`.
 
@@ -57,7 +57,7 @@ uv sync --extra sheets
 ### 4. Push the questions tab, twice
 
 ```powershell
-uv run lexroute sheet push --version v0
+uv run lexroute sheet push --version v0b
 ```
 
 **Expect:** `changed: questions`. Open the sheet:
@@ -69,7 +69,7 @@ uv run lexroute sheet push --version v0
 Push again:
 
 ```powershell
-uv run lexroute sheet push --version v0
+uv run lexroute sheet push --version v0b
 ```
 
 **Expect:** `changed: nothing (the sheet was up to date)`. Pushing twice changes nothing.
@@ -79,7 +79,7 @@ uv run lexroute sheet push --version v0
 > **Predict first (Q1):** with 55 PASS seeds and two raters each, about how many seeds does each member rate?
 
 ```powershell
-uv run lexroute sheet push --version v0 --tab rate --raters CN,LC,EE
+uv run lexroute sheet push --version v0b --tab rate --raters CN,LC,EE
 ```
 
 **Expect** (if every seed is PASS):
@@ -125,5 +125,5 @@ Stop and file a Run report if:
 
 <details><summary>Q1</summary>
 
-55 × 2 ÷ 3 ≈ 37. The pairs cycle (CN+LC, LC+EE, EE+CN) over each writer's seeds, so each member also gets about half GLM and half MiniMax seeds, without knowing which is which. At about 1.5 minutes a seed, that is about an hour each (RG-03).
+55 × 2 ÷ 3 ≈ 37. The pairs cycle (CN+LC, LC+EE, EE+CN) over each writer's seeds in seed-ID order. `v0b` has one writer, GLM 5.2 (decided 2026-11-10), so the cycle simply runs over all 55 seeds. At about 1.5 minutes a seed, that is about an hour each (RG-03).
 </details>

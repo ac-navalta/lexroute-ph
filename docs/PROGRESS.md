@@ -375,6 +375,7 @@ Built 2026-11-06 on branch `claude/hopeful-ride-01hryp`, after the decision brie
 - [x] `sheet push` and `sheet pull`, tested against a fake sheet client.
   `questions/sheet.py` (`FakeSheet`; `GspreadClient` behind the optional extra `sheets`, first used live in RS-07); `tests/unit/test_questions_sheet.py`.
 - [x] A writer per seed, each seed's calls sent to its writer, and cross-checks (`check --checker other|all`), tested with two stub writers.
+- [x] A version with one writer: `questions reassign`, `check --checker own` and the one-writer writer report, tested with stub writers (added 2026-11-10).
 - [x] The hosted API backend for the writers, with the provider pinned and logged (moved up from Session 5).
   `llm/api_backend.py`, tested with a fake transport (`tests/unit/test_api_backend.py`). It refuses a writer whose `api_model` or `base_url` is still null: **these come from the providers' pages (RS-05 step 1)**.
 - [x] `configs/models.yaml` and the family check (`llm/families.py`).
@@ -410,7 +411,9 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 **Run fixes (2026-11-09).** From the MiniMax Stage A run: the API backend shows a provider's error message in full (it cut at 300 characters), and a reply cut off at `max_output_tokens` (`finish_reason` `length`) stops the run with its token counts (Build specs, Models). RS-05's top-up cost corrected to US$6.50 ($5 + $0.80 fee + $0.70 VAT). Recording `finish_reason` in the call log was set aside (a schema change; the guard covers it). RS-06 and the notebook move to tag `m0-p2.4d`.
 
-**Next (the user's real runs, in order):** RS-05 Stage B (Stage A is done for all 55 seeds; OpenRouter's card payments are still failing, see the support thread); tag `m0-p2.4d` after this merge (never move a tag) and RS-06; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a.
+**One writer at M0 scale (2026-11-10, user decision).** OpenRouter declined every card from 2026-11-07 and support did not answer, so GLM 5.2 writes all 55 M0 seeds in a new questions version, `v0b`; `v0` (GLM's 28 seeds, MiniMax's 27 with Stage A only) is kept unchanged. `questions reassign --from v0 --to v0b --writer glm-5.2` keeps GLM's seeds whole with their call-log lines and empties the other 27 (`questions/reassign.py`, `test_questions_reassign.py`). `check --checker own` lets the one writer give the verdict; the check report and the writer report say so, and the writer rule's decision covers one writer. Spec first: Build specs, Design (*At M0 scale, one writer*), Evidence, Runbook. Run sheets: RS-10 (new), RS-06 to RS-08 and RG-03 moved to `v0b`; the notebook to tag `m0-p2.4e`. Stated costs: no cross-check at M0 scale, and MiniMax M3 is not qualified; it must clear the writer bars on its own seeds before it writes at full scale. `questions plan` still needs two writers, so a one-writer full-scale plan would need a spec change first.
+
+**Next (the user's real runs, in order):** RS-10 (make `v0b`, then Stage A and B for the 27 reassigned seeds); tag `m0-p2.4e` after this merge (never move a tag) and RS-06 with `--checker own`; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a. Still open: about US$0.12 owed to OpenRouter for MiniMax's Stage A calls.
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 

@@ -10,12 +10,12 @@
 
 ## Why this check matters
 
-Two AI models wrote the questions (half each), and the thesis uses a writer only if its questions read like a real Filipino would ask them. Your ratings decide two of the five bars (Design, *How the models are chosen*, MS2):
+An AI model wrote the questions, and the thesis uses a writer only if its questions read like a real Filipino would ask them. (The plan was two writers, half each. The second could not be paid for in time, so one model, GLM 5.2, wrote all of this batch; decided 2026-11-10. It also ran the automatic checks on its own questions, which makes your rating the only independent check.) Your ratings decide two of the five bars (Design, *How the models are chosen*, MS2):
 
 - **No more than 15% rejected as unnatural**, in English and in Filipino separately.
 - **At least 85% of pairs equivalent**: the English and Filipino ask the same thing.
 
-That's why the rating is **blind**. Your tab doesn't show which model wrote a question, and the seed IDs are numbered in a random order, so they don't give it away either. Please keep it blind:
+That's why the rating is **blind**. Your tab doesn't show the writer, the level, the target band or any check result, and the seed IDs are numbered in a random order, so nothing tells you what to expect from a question. Please keep it blind:
 
 - Open **only your own `rate_` tab**: not the `questions` tab, not anyone else's tab.
 - Don't discuss questions with the others until all three have finished.
