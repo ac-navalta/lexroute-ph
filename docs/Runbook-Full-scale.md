@@ -185,7 +185,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book.
   4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus, split across the writers. **At M0 scale:** the five topics in Build specs (*Out-of-scope topics*), which nothing in v0c governs; v0c holds labour, tax and criminal decisions, so those topics are not used.
   5. Use the fixed random seed, and write each seed as a row in the question sheet.
-- **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from Books IV, III and II of v0c (`--version v0 --corpus v0c`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall. Run sheet: [RS-04](runsheets/RS-04-questions-plan.md).
+- **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from Books IV, III and II of v0c (`--version v0 --corpus v0c`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall. Run sheet: [RS-04](runsheets/RS-04-questions-plan.md). **From 2026-11-10 the M0 questions are version `v0b`, with GLM 5.2 as the only writer** (MiniMax M3 could not be paid for; Design, *At M0 scale, one writer*): `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` keeps GLM's 28 seeds and marks the other 27 to be written again; `v0` stays as it is. Run sheet: [RS-10](runsheets/RS-10-questions-v0b-one-writer.md).
 - **Level mix:** a third per level in every split, at both scales. It is fixed now and is never changed because of which routes win (decided 2026-11-06).
 - **Output:** `generation_plan_v1.csv` (`_v0` at M0 scale); the sheet's questions tab.
 - **Done when:** every quota is met, or each shortfall is noted.
@@ -198,7 +198,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. For out-of-scope seeds, it gets the outside topic instead of a provision.
   4. Log every prompt and output.
 - **Output:** the situation, issue and answer-point columns; `prompts/qgen_a_v1.txt`.
-- **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop).
+- **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop) for `v0`; from 2026-11-10, [RS-10](runsheets/RS-10-questions-v0b-one-writer.md) for `v0b`.
 - **Done when:** every seed has all three.
 
 ### P2.3 Stage B: situation to questions
@@ -216,28 +216,28 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. For out-of-scope seeds, retrieve with R1 and flag the top results for a reviewer.
   4. Regenerate, relabel (an L2/L3 seed failing necessity becomes L1) or drop each failure. Rerun the checks on changed rows.
 - **Output:** check columns and a status column; `check_report_v1.md` (pass rates per check).
-- **At M0 scale:** run sheet [RS-06](runsheets/RS-06-questions-check.md) (on Colab, `--checker all`).
+- **At M0 scale:** run sheet [RS-06](runsheets/RS-06-questions-check.md) (on Colab). `v0b` has one writer, so the check runs with `--checker own`: GLM 5.2 gives the verdict on its own seeds (a stated limitation; decided 2026-11-10).
 - **Done when:** every remaining seed shows PASS.
 
 ### P2.4a Writer and band check (gate G2a)
 
 - **At M0 scale only.** This step runs on the M0-scale seeds; full scale skips it.
 - **Do:**
-  1. Generate and check the M0-scale seeds (about 50 plus about 5 out-of-scope, on v0c, half per writer) with P2.1–P2.4. LLM checks run with `--checker all`, so each writer also checks its own seeds for the record.
+  1. Generate and check the M0-scale seeds (about 50 plus about 5 out-of-scope, on v0c, half per writer) with P2.1–P2.4. LLM checks run with `--checker all`, so each writer also checks its own seeds for the record. **From 2026-11-10 (`v0b`):** GLM 5.2 writes every seed and the checks run with `--checker own`.
   2. Rate every seed blind: two of the three members each, in their own `rate_<initials>` tab (writer hidden, rows shuffled), logging minutes per seed. The third member settles any disagreement on a reject or on equivalence, in their own tab, so they stay blind too (review guide [RG-03](review-guides/RG-03-blind-rating.md)).
-  3. Run `lexroute questions report --version v0 --by writer` and apply the writer rule (Design, *How the models are chosen*, MS2): a writer is used if it clears all five bars.
+  3. Run `lexroute questions report --version v0b --by writer` and apply the writer rule (Design, *How the models are chosen*, MS2): a writer is used if it clears all five bars. With one writer, only the first and third outcomes below apply; MiniMax M3 is not decided here and must clear the same bars on its own seeds before it writes any full-scale seed.
      - Both clear: they write the full-scale seeds half each.
      - One clears: it writes all full-scale seeds, and it rewrites the other writer's M0 seeds.
      - Neither: revise the Stage A and B prompts once (new `_v2` files), rerun on 20 new seeds, and the team decides.
   4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why.
   5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new version (`v0b` of the questions); never edit a version in place.
-- **Output:** `docs/cards/writer_check_v0.md`; `check_report_v0.md`; `questions_v0.jsonl`; a run report.
+- **Output:** `docs/cards/writer_check_v0b.md`; `check_report_v0b.md`; `questions_v0b.jsonl`; a run report.
 - **Run sheets:** [RS-07](runsheets/RS-07-question-sheet.md) (the sheet and the rating tabs), review guide [RG-03](review-guides/RG-03-blind-rating.md) (the blind rating), [RS-08](runsheets/RS-08-ratings-and-writer-report.md) (the ratings and the writer report).
 - **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked.
 
 **Gate G2a (M0-scale questions)**
 
-- [ ] About 50 M0-scale seeds generated, checked by both writers, and rated blind by two members each.
+- [ ] About 50 M0-scale seeds generated, checked (by GLM 5.2 alone from 2026-11-10; planned: by both writers), and rated blind by two members each.
 - [ ] Writer decision recorded by the MS2 rule.
 - [ ] Band cut-offs confirmed or adjusted once, with the reason.
 - [ ] Every bug found is fixed, with a new prompt or data version where needed.
