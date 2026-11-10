@@ -8,7 +8,7 @@
 | **Time** | About 20–30 minutes per round: install 3 min, bge-m3 load 2 min, then about 115 check calls. Usually 2–3 rounds |
 | **Cost** | Part of RS-05's ₱210–400 estimate |
 | **Written for** | Tag `m0-p2.4e` (see *Before you start*) |
-| **You need** | [RS-10](RS-10-questions-v0b-one-writer.md) done and its `v0b` files on Drive; Colab with a GPU; the Z.ai API key |
+| **You need** | [RS-05b](RS-05b-questions-v0b-one-writer.md) done and its `v0b` files on Drive; Colab with a GPU; the Z.ai API key |
 
 ## What this run does
 
@@ -54,7 +54,7 @@ git push origin m0-p2.4e
 
 On Drive, the folder `lexroute-ph/` must hold, at the same paths as the repository:
 
-- `data/questions_v0b.jsonl` and `data/qgen_calls_v0b.jsonl`, the latest from RS-10. Check the SHA-256 matches your RS-10 report.
+- `data/questions_v0b.jsonl` and `data/qgen_calls_v0b.jsonl`, the latest from RS-05b. Check the SHA-256 matches your RS-05b report.
 - `data/statutes_v0c.jsonl` and `data/decisions_v0c.jsonl`.
 - `index/bm25_v0c/` (optional: it gives the out-of-scope hits in the report).
 - `configs/` copied from the repository at the tag, with the writers' `api_model` and `base_url` filled in.

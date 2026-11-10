@@ -1,6 +1,6 @@
 # RS-05: Generate the M0-scale questions (Stage A and B) on your laptop
 
-> **From 2026-11-10, [RS-10](RS-10-questions-v0b-one-writer.md) continues this run.** GLM 5.2's 28 seeds were generated with this sheet (version `v0`). MiniMax M3 could not be paid for (OpenRouter declined every card), so its 27 seeds are written again by GLM 5.2 in a new version, `v0b`. Don't run this sheet's MiniMax steps.
+> **From 2026-11-10, [RS-05b](RS-05b-questions-v0b-one-writer.md) continues this run.** GLM 5.2's 28 seeds were generated with this sheet (version `v0`). MiniMax M3 could not be paid for (OpenRouter declined every card), so its 27 seeds are written again by GLM 5.2 in a new version, `v0b`. Don't run this sheet's MiniMax steps.
 
 | | |
 | --- | --- |

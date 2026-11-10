@@ -1,4 +1,4 @@
-# RS-10: Move the M0-scale questions to `v0b`, with GLM 5.2 as the only writer
+# RS-05b: Move the M0-scale questions to `v0b`, with GLM 5.2 as the only writer
 
 | | |
 | --- | --- |

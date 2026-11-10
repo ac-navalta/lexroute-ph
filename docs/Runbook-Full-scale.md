@@ -185,7 +185,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book.
   4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus, split across the writers. **At M0 scale:** the five topics in Build specs (*Out-of-scope topics*), which nothing in v0c governs; v0c holds labour, tax and criminal decisions, so those topics are not used.
   5. Use the fixed random seed, and write each seed as a row in the question sheet.
-- **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from Books IV, III and II of v0c (`--version v0 --corpus v0c`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall. Run sheet: [RS-04](runsheets/RS-04-questions-plan.md). **From 2026-11-10 the M0 questions are version `v0b`, with GLM 5.2 as the only writer** (MiniMax M3 could not be paid for; Design, *At M0 scale, one writer*): `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` keeps GLM's 28 seeds and marks the other 27 to be written again; `v0` stays as it is. Run sheet: [RS-10](runsheets/RS-10-questions-v0b-one-writer.md).
+- **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from Books IV, III and II of v0c (`--version v0 --corpus v0c`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall. Run sheet: [RS-04](runsheets/RS-04-questions-plan.md). **From 2026-11-10 the M0 questions are version `v0b`, with GLM 5.2 as the only writer** (MiniMax M3 could not be paid for; Design, *At M0 scale, one writer*): `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` keeps GLM's 28 seeds and marks the other 27 to be written again; `v0` stays as it is. Run sheet: [RS-05b](runsheets/RS-05b-questions-v0b-one-writer.md).
 - **Level mix:** a third per level in every split, at both scales. It is fixed now and is never changed because of which routes win (decided 2026-11-06).
 - **Output:** `generation_plan_v1.csv` (`_v0` at M0 scale); the sheet's questions tab.
 - **Done when:** every quota is met, or each shortfall is noted.
@@ -198,7 +198,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   3. For out-of-scope seeds, it gets the outside topic instead of a provision.
   4. Log every prompt and output.
 - **Output:** the situation, issue and answer-point columns; `prompts/qgen_a_v1.txt`.
-- **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop) for `v0`; from 2026-11-10, [RS-10](runsheets/RS-10-questions-v0b-one-writer.md) for `v0b`.
+- **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop) for `v0`; from 2026-11-10, [RS-05b](runsheets/RS-05b-questions-v0b-one-writer.md) for `v0b`.
 - **Done when:** every seed has all three.
 
 ### P2.3 Stage B: situation to questions
