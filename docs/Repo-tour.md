@@ -153,7 +153,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `io.py` | ✅ | Reads and writes files with two locks: never overwrite a data version; refuse to open `test_` files |
 | `registry.py` | ✅ | Keeps the run logbook `runs/registry.csv`: every run gets a row before it starts |
 | `cards.py` | ✅ | Writes the corpus card |
-| `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, or plain lines on Colab (`LEXROUTE_PLAIN=1` forces plain) |
+| `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, also on Colab; or plain lines in a log (`LEXROUTE_PLAIN=1` forces plain) |
 | `assemble.py` | ✅ | End of station 4, built early: merges result lists (a card ranked high in several lists rises; "RRF"), removes duplicates, keeps within budget, labels cards `[CC-1673]` for citing, and abstains when evidence is weak |
 | `scrape/cache.py` | ✅ | Station 1. The polite downloader: robots.txt first, 5 s between requests, one retry, saves every page, never overwrites |
 | `scrape/statutes.py` | ✅ | Downloads the Civil Code and Family Code pages; records them in `sources.csv` |

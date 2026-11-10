@@ -2,9 +2,9 @@
 
 One `Progress` per loop over items (seeds, decisions). On a live terminal it draws a `rich`
 bar: a line with a green tick or red cross for each finished item, and a moving line for the
-current one with the count, the time so far and an estimate of the time left. Anywhere else
-(Colab's `!lexroute`, a log file, the tests), or with `LEXROUTE_PLAIN=1`, it prints two plain
-lines per item instead:
+current one with the count, the time so far and an estimate of the time left. Colab's
+`!lexroute` counts as a live terminal and shows the bar (seen 2026-11-10). Anywhere else (a log
+file, the tests), or with `LEXROUTE_PLAIN=1`, it prints two plain lines per item instead:
 
     [7/26] S0008 (glm-5.2) working ...
     [7/26] S0008 (glm-5.2) done in 21 s; saved; about 9 min left
