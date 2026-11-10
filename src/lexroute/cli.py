@@ -174,6 +174,20 @@ COMMANDS: tuple[Command, ...] = (
         handler="questions_plan",
     ),
     Command(
+        ("questions", "reassign"),
+        "P2.1",
+        "start a new version with one writer, keeping that writer's finished seeds",
+        (
+            Arg(("--from",), {"dest": "from_version", "required": True, "help": "e.g. v0"}),
+            Arg(("--to",), {"dest": "to_version", "required": True, "help": "e.g. v0b"}),
+            Arg(
+                ("--writer",),
+                {"required": True, "help": "the one writer's key in configs/models.yaml"},
+            ),
+        ),
+        handler="questions_reassign",
+    ),
+    Command(
         ("questions", "stage-a"),
         "P2.2",
         "Stage A: provision to situation",
@@ -196,10 +210,11 @@ COMMANDS: tuple[Command, ...] = (
             Arg(
                 ("--checker",),
                 {
-                    "choices": ("other", "all"),
+                    "choices": ("other", "all", "own"),
                     "default": "other",
                     "help": "other: the other writer runs the LLM checks (default); all: "
-                    "both writers, for the record (M0 scale)",
+                    "both writers, for the record (M0 scale); own: the seed's own writer, "
+                    "for a version with one writer",
                 },
             ),
             Arg(("--changed-only",), {"action": "store_true", "help": "only edited rows"}),
@@ -908,6 +923,60 @@ def _questions_plan(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _questions_reassign(ns: argparse.Namespace) -> int:
+    from lexroute import io
+    from lexroute.llm.families import FamilyError, check_job
+    from lexroute.questions import calls_path, load_seeds, plan_path, seeds_path
+    from lexroute.questions import plan as qp
+    from lexroute.questions import reassign as qr
+
+    src, dst = ns.from_version, ns.to_version
+    for v in (src, dst):
+        if err := _version_error(v):
+            return _fail(err)
+    if src == dst:
+        return _fail("--from and --to are the same version; versions are never overwritten")
+    log_in = calls_path(src)
+    try:
+        check_job("writing", [ns.writer])
+        seeds = load_seeds(src)
+        # Bytes, split on "\n" only: a reply may hold other line-break characters.
+        lines = [x + b"\n" for x in log_in.read_bytes().split(b"\n") if x.strip()]
+        res = qr.reassign(seeds, ns.writer, src, dst)
+        kept_lines = qr.kept_log_lines(lines, res.kept)
+    except FileNotFoundError as e:
+        return _fail(f"{e.filename} not found" if e.filename else str(e))
+    except (FamilyError, qr.ReassignError) as e:
+        return _fail(str(e))
+    outs = (plan_path(dst), seeds_path(dst), calls_path(dst))
+    exists = [str(p) for p in outs if p.exists()]
+    if exists and not ns.dry_run:
+        return _fail(f"{', '.join(exists)} already exists; versions are never overwritten")
+    before = {p: io.sha256_file(p) for p in (plan_path(src), seeds_path(src), log_in) if p.exists()}
+    for line in qr.summary(res, src, dst, ns.writer):
+        print(line)
+    print(f"  call log: {len(kept_lines)} of {len(lines)} lines copied (the kept seeds' calls)")
+    if ns.dry_run:
+        for p in outs:
+            print(f"would write {p}" + (" (error: it already exists)" if p.exists() else ""))
+        return 1 if exists else 0
+    try:
+        io.guard_new(outs[0]).write_bytes(qp.plan_csv(res.seeds).encode("utf-8"))
+        io.write_jsonl(outs[1], res.seeds)
+        io.guard_new(outs[2]).write_bytes(b"".join(kept_lines))
+    except OSError as e:
+        for p in outs:
+            p.unlink(missing_ok=True)
+        return _fail(f"writing {dst} failed: {e}; nothing kept")
+    for p in outs:
+        print(f"wrote {p} (sha256 {io.sha256_file(p)})")
+    changed = [str(p) for p, h in before.items() if io.sha256_file(p) != h]
+    if changed:  # pragma: no cover - a safety net: this command only reads the old version
+        return _fail(f"{', '.join(changed)} changed during the run; report this")
+    print(f"{src} is unchanged")
+    return 0
+
+
 def _questions_stage(ns: argparse.Namespace, stage: str) -> int:
     from lexroute.llm.families import FamilyError
     from lexroute.questions import calls_path, load_seeds, save_seeds, seeds_path, stage_a, stage_b
@@ -1022,6 +1091,8 @@ def _questions_check(ns: argparse.Namespace) -> int:
     except (ConfigError, FileNotFoundError, ValueError) as e:
         return _fail(str(e))
     writers = sorted({s.spec.writer for s in seeds})
+    if err := checks.checker_problem(writers, ns.checker):
+        return _fail(err)
     targets = [s for s in seeds if checks.is_target(s, ns.changed_only)]
     batch = targets if ns.limit is None else targets[: ns.limit]
     llm = [s for s in batch if checks.needs_votes(s, writers, ns.checker)]
@@ -1217,6 +1288,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "index_sanity": _index_sanity,
     "card_corpus": _card_corpus,
     "questions_plan": _questions_plan,
+    "questions_reassign": _questions_reassign,
     "questions_stage_a": _questions_stage_a,
     "questions_stage_b": _questions_stage_b,
     "questions_check": _questions_check,

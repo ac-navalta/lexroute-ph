@@ -4,8 +4,9 @@ checks; The generation loop; Necessity and answerability check).
 Cheap checks run on every target seed: banned terms, language ID, band match (the code-switch
 counter) and overlap. The near-duplicate check embeds every question with bge-m3 (on Colab).
 The LLM checks (answerability, and necessity for L2/L3) run on the English question only, by
-the other writer; with `--checker all` the seed's own writer is also run, for the record. They
-run only where the current try has no votes yet, so a recheck after a sheet edit makes no call.
+the other writer; with `--checker all` the seed's own writer is also run, for the record. In a
+version with one writer (`--checker own`) the seed's own writer gives the verdict. They run only
+where the current try has no votes yet, so a recheck after a sheet edit makes no call.
 """
 
 from __future__ import annotations
@@ -64,7 +65,7 @@ class Context:
     passages: dict[str, DecisionPassage]
     backends: dict[str, LLMBackend]
     writers: list[str]
-    checker: str  # "other" or "all"
+    checker: str  # "other", "all" or "own" (a version with one writer)
     log: CallLog
     encoder: Encoder
     llm_failures: list[tuple[str, str]] = field(default_factory=list)
@@ -143,12 +144,36 @@ def vote(seed: Seed, checker: str, ctx: Context) -> LlmVote | None:
     )
 
 
+def checkers_for(seed: Seed, writers: list[str], checker: str) -> list[str]:
+    """Who votes on a seed; the first one's vote is the verdict. `other`: the other writer.
+    `all`: the other writer, then the seed's own (for the record). `own`: the seed's own
+    writer, for a version with one writer, where there is no other writer to ask."""
+    own = seed.spec.writer
+    if checker == "own":
+        return [own]
+    return [other_writer(own, writers)] + ([own] if checker == "all" else [])
+
+
+def checker_problem(writers: list[str], checker: str) -> str | None:
+    """Why `--checker` doesn't fit the version's writers, or None if it does."""
+    if len(writers) == 1 and checker != "own":
+        return (
+            f"this version has one writer ({writers[0]}), so no other writer can run the "
+            "checks; use --checker own (the writer checks its own seeds)"
+        )
+    if len(writers) != 1 and checker == "own":
+        return (
+            f"--checker own is for a version with one writer; this one has "
+            f"{', '.join(writers)} (use other or all)"
+        )
+    return None
+
+
 def run_llm_checks(seed: Seed, ctx: Context) -> bool:
     """Votes for the current try (only those missing); False if a call failed."""
     if seed.out_of_scope:
         return True
-    own = seed.spec.writer
-    checkers = [other_writer(own, ctx.writers)] + ([own] if ctx.checker == "all" else [])
+    checkers = checkers_for(seed, ctx.writers, ctx.checker)
     have = {(v.checker, v.try_) for v in seed.checks.llm_votes}
     ok = True
     for c in checkers:
@@ -162,11 +187,12 @@ def run_llm_checks(seed: Seed, ctx: Context) -> bool:
     return ok
 
 
-def verdict(seed: Seed, writers: list[str]) -> LlmVote | None:
-    """The other writer's vote on the current try: the one that counts."""
-    other = other_writer(seed.spec.writer, writers)
+def verdict(seed: Seed, writers: list[str], checker: str = "other") -> LlmVote | None:
+    """The vote that counts on the current try: the other writer's, or with `own` (a version
+    with one writer) the seed's own writer's."""
+    judge = checkers_for(seed, writers, checker)[0]
     for v in seed.checks.llm_votes:
-        if v.checker == other and v.try_ == seed.provenance.try_:
+        if v.checker == judge and v.try_ == seed.provenance.try_:
             return v
     return None
 
@@ -228,7 +254,7 @@ def decide(seed: Seed, ctx: Context, dup_of: str | None) -> None:
     """Set the status for the current try (Build specs: The generation loop, Status)."""
     ch = seed.checks
     ch.near_duplicate_of = dup_of
-    v = None if seed.out_of_scope else verdict(seed, ctx.writers)
+    v = None if seed.out_of_scope else verdict(seed, ctx.writers, ctx.checker)
     ch.answerable = None if seed.out_of_scope else (v.answerable if v else None)
     ch.necessity = (
         "n/a" if seed.out_of_scope or seed.spec.level == "L1" else (v.necessity if v else None)
@@ -319,8 +345,7 @@ class CheckRun:
 def needs_votes(seed: Seed, ctx_writers: list[str], checker: str) -> bool:
     if seed.out_of_scope:
         return False
-    own = seed.spec.writer
-    want = [other_writer(own, ctx_writers)] + ([own] if checker == "all" else [])
+    want = checkers_for(seed, ctx_writers, checker)
     have = {(v.checker, v.try_) for v in seed.checks.llm_votes}
     return any((c, seed.provenance.try_) not in have for c in want)
 
@@ -341,7 +366,7 @@ def run(seeds: list[Seed], ctx: Context, changed_only: bool, limit: int | None, 
             except StopRun:
                 bar.stopped()  # the command prints why, once
                 raise
-            if voted and (seed.out_of_scope or verdict(seed, ctx.writers)):
+            if voted and (seed.out_of_scope or verdict(seed, ctx.writers, ctx.checker)):
                 ready.append(seed)
             save(seeds)
             band = seed.questions.FIL.cs_band
