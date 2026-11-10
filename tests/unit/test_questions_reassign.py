@@ -100,7 +100,8 @@ def test_reassign_keeps_the_writers_seeds_and_empties_the_rest(half_done, capsys
     ) in out
     assert "  call log: 84 of 111 lines copied (the kept seeds' calls)" in out
     for name in V0B:
-        assert f"wrote data/{name} (sha256 {io.sha256_file(Path('data') / name)})" in out
+        path = Path("data") / name  # printed with the OS's own separator
+        assert f"wrote {path} (sha256 {io.sha256_file(path)})" in out
     assert out.rstrip().endswith("v0 is unchanged")
     assert hashes(V0) == before
 
@@ -172,7 +173,8 @@ def test_dry_run_writes_nothing(half_done, capsys):
     capsys.readouterr()
     assert cli.main([*REASSIGN, "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "kept as they are: 28 seeds" in out and "would write data/questions_v0b.jsonl" in out
+    assert "kept as they are: 28 seeds" in out
+    assert f"would write {Path('data') / 'questions_v0b.jsonl'}" in out
     assert not any((Path("data") / n).exists() for n in V0B)
 
 
