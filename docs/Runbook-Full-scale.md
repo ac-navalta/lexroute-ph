@@ -197,14 +197,14 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
   2. Give it the article's banned-terms list (its most distinctive words, extracted automatically) and forbid them.
   3. For out-of-scope seeds, it gets the outside topic instead of a provision.
   4. Log every prompt and output.
-- **Output:** the situation, issue and answer-point columns; `prompts/qgen_a_v1.txt`.
+- **Output:** the situation, issue and answer-point columns (from prompt set `v2`, also `ask` and `key_facts`); `prompts/qgen_a_v1.txt`, `qgen_a_v2.txt`.
 - **At M0 scale:** run sheet [RS-05](runsheets/RS-05-questions-stage-ab.md) (Stage A and B, on a laptop) for `v0`; from 2026-11-10, [RS-05b](runsheets/RS-05b-questions-v0b-one-writer.md) for `v0b`.
 - **Done when:** every seed has all three.
 
 ### P2.3 Stage B: situation to questions
 
-- **Do:** a separate call sees only the situation, persona, question type and target band, never the provision. It writes the English question, then, in another call, the Filipino one at the target band. Log both.
-- **Output:** the English and Filipino columns; `prompts/qgen_b_v1.txt`.
+- **Do:** a separate call sees only the situation, persona, question type and target band, never the provision. It writes the English question, then, in another call, the Filipino one at the target band. Log both. From prompt set `v2`, both calls also receive Stage A's brief (`ask`, `key_facts`), so the two versions ask the same thing.
+- **Output:** the English and Filipino columns; `prompts/qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` (set `v2`: the `_v2` files).
 - **Done when:** every seed has both questions.
 - **Why:** Stage B cannot copy wording it never saw (Zheng et al., 2025).
 
@@ -229,16 +229,17 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
      - Both clear: they write the full-scale seeds half each.
      - One clears: it writes all full-scale seeds, and it rewrites the other writer's M0 seeds.
      - Neither: revise the Stage A and B prompts once (new `_v2` files), rerun on 20 new seeds, and the team decides.
-  4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why.
+     - **`v0b` (2026-11-11, RS-08): GLM 5.2 missed two bars**, first-try pass (53%) and equivalence (64%). Revision: prompt set `v2` (Build specs, *Prompt set v2*). Stage A also writes a brief, `ask` and `key_facts`, that both Stage B calls receive. The banned terms keep only legal words and multi-word terms. L3 passages that quote their article are left out, and Stage A must give an L3 point on how the court applied the rule. The rerun is questions `v0d`: 20 new seeds (`questions plan --after v0b --prompts v2`), through P2.2–P2.4 and steps 2–3 again, rated with RG-03, on the same five bars. The team then decides; there is no second revision.
+  4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why. **`v0b` (2026-11-11): kept.** Every band was hit (95 / 79 / 88%) and none is nearly empty; the four mid misses split two above, two below. The rerun reports its band hits too, but the cut-offs are not adjusted again.
   5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new version (`v0b` of the questions); never edit a version in place.
-- **Output:** `docs/cards/writer_check_v0b.md`; `check_report_v0b.md`; `questions_v0b.jsonl`; a run report.
+- **Output:** `docs/cards/writer_check_v0b.md`; `check_report_v0b.md`; `questions_v0b.jsonl`; a run report. For the rerun, the same files for `v0d`.
 - **Run sheets:** [RS-07](runsheets/RS-07-question-sheet.md) (the sheet and the rating tabs), review guide [RG-03](review-guides/RG-03-blind-rating.md) (the blind rating), [RS-08](runsheets/RS-08-ratings-and-writer-report.md) (the ratings and the writer report).
-- **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked.
+- **Done when:** the writer decision and the band decision are recorded, and gate G2a is ticked. With a rerun, the writer decision is the team's decision after it.
 
 **Gate G2a (M0-scale questions)**
 
 - [ ] About 50 M0-scale seeds generated, checked (by GLM 5.2 alone from 2026-11-10; planned: by both writers), and rated blind by two members each.
-- [ ] Writer decision recorded by the MS2 rule.
+- [ ] Writer decision recorded by the MS2 rule (`v0b`: two bars missed, 2026-11-11), and after the `v0d` rerun, the team's decision.
 - [ ] Band cut-offs confirmed or adjusted once, with the reason.
 - [ ] Every bug found is fixed, with a new prompt or data version where needed.
 

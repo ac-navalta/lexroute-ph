@@ -189,6 +189,7 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `spec.topic` | string or null | `passport renewal` | P2.1; out-of-scope seeds only (their `level` is `L1` and is not counted in the level quotas) |
 | `spec.fil_band_target` | string | `low`, `mid`, `high` | P2.1 |
 | `stage_a.situation`, `stage_a.legal_issue` | strings |  | P2.2 |
+| `stage_a.ask`, `stage_a.key_facts` | string; list of strings | `"Can my landlord keep my deposit?"`; 2–3 short phrases, e.g. `["the crack was there before I moved in"]` | P2.2, prompt set `v2` only (null and empty in `v1`). The brief both Stage B calls receive: what the person wants to know, and the facts every question must mention (added 2026-11-12) |
 | `stage_a.answer_points` | list of `{point, source}` | 2–4 points, e.g. `{"point": "...", "source": "CC-1670"}` | P2.2; `source` is the `cite_id` the point rests on (`null` for the out-of-scope point). In the sheet: `point [CC-1670]; point [CC-1687]` |
 | `stage_a.banned_terms` | list of strings | `["lessee", "implied new lease"]` | P2.2 |
 | `questions.EN.question_id`, `questions.EN.text` | strings | `S0142-EN` | P2.3 |
@@ -203,7 +204,7 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `gold.statutes` | list of `cite_id` |  | P2.1; validated at P2.8 on test |
 | `gold.decisions` | list of `cite_id` |  | P7.2 (test only) |
 | `reference.answer`, `reference.rubric_points`, `reference.signed_off` |  |  | P2.9 (test only) |
-| `provenance` | object | `corpus_version` (e.g. `v0c`, set by `questions plan --corpus`; later commands refuse other corpus files); `segmentation` (L3: the decision's `cues` or `fallback`); `stage_a_units` (the `unit_id`s Stage A read); `try` (the generation try the current Stage A and B output belongs to, from 1); `calls`: a list of `{at, step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
+| `provenance` | object | `corpus_version` (e.g. `v0c`, set by `questions plan --corpus`; later commands refuse other corpus files); `prompts` (the prompt set, `v1` or `v2`, set by `questions plan --prompts`; `v1` when absent); `segmentation` (L3: the decision's `cues` or `fallback`); `stage_a_units` (the `unit_id`s Stage A read); `try` (the generation try the current Stage A and B output belongs to, from 1); `calls`: a list of `{at, step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
 | `history` | list | `{at, step, change}` | every change |
 
 The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`). `llm_votes` is a list of `{checker, try, answerable, necessity, sufficient_unit}`: the verdict comes from the other writer; the seed's own writer is also run at M0 scale and recorded, to show how lenient each writer is with its own work. In a version with one writer (`check --checker own`), the verdict is the seed's own writer's vote, and the check report says so. `sufficient_unit` is the single unit that covered every answer point when necessity fails. `by_try` is a list of `{try, status, failed, band_match, fil_sha256}`, one entry per generation try, written by that try's first check so it describes the writer's own output (a recheck after a reviewer's edit updates `status` and the check fields, not `by_try`): `failed` lists the checks that failed, and `fil_sha256` is the hash of the Filipino text that was checked. The writer report (P2.4a) reads it. `checked_fil_sha256` is the hash of the Filipino text the check fields describe; `check --changed-only` rechecks the seeds whose text differs from it.
@@ -262,7 +263,7 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 | Group | Columns | Filled by |
 | --- | --- | --- |
 | Spec | seed\_id, writer, level, source\_units, primary\_article, persona, question\_type, book, topic, fil\_band\_target, out\_of\_scope | `lexroute questions plan` |
-| Stage A | situation, legal\_issue, answer\_points, banned\_terms | `lexroute questions stage-a` |
+| Stage A | situation, ask, key\_facts, legal\_issue, answer\_points, banned\_terms (`ask` and `key_facts` are empty for prompt set `v1`) | `lexroute questions stage-a` |
 | Stage B | en\_text, fil\_text, fil\_generated (hidden copy) | `lexroute questions stage-b` |
 | Checks | banned\_terms\_ok, necessity, answerable, near\_duplicate\_of, language\_ok, cs\_ratio, cs\_band, band\_match, overlap\_en, overlap\_fil, overlap\_top10, status | `lexroute questions check` |
 | Split | split | `lexroute questions split` |
@@ -416,10 +417,13 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | M0 Code books (D1) | Book IV (Obligations and Contracts), Book III (Different Modes of Acquiring Ownership: succession, donation), Book II (Property, Ownership and Its Modifications). Seeds per book: L1 7 / 5 / 5, L2 7 / 5 / 5, L3 10 / 3 / 3 (IV / III / II), totals 24 / 13 / 13; a different primary article for every seed. Reason: the v0c card counts citing decisions per book as IV 57, III 15, II 9, preliminary title 9, Book I 5; Book I is mostly repealed (269 of 377 articles) | default | P2.1 (M0 scale) |
 | Personas (D5) | Chosen by the primary article's Title, so a persona always fits its article. Book IV: Title VI (Sales) buyer, seller · Title VIII (Lease) tenant, landlord · Title XI (Loan) borrower, lender · any other Title: small-business owner, tenant, landlord, buyer, seller, borrower, lender. Book II: Title II (Ownership) landowner · Title III (Co-ownership) co-owner · Titles VII and VIII (Easements, Nuisance) neighbour · any other Title: neighbour, landowner, co-owner, farmer. Book III: Title III (Donation) gift recipient · Title IV (Succession) relative of someone who died, widow or widower · Title V (Prescription) long-time occupant · any other Title: the four Book III personas. The plan rotates through the list for each Title. A persona is never a legal role word (*Banned terms*), and a seed's persona words are never among its banned terms | default | P2.1 |
 | Out-of-scope topics (D7, M0 scale) | passport renewal (traveller), driver's licence renewal (driver), voter registration (first-time voter), barangay clearance (job applicant), national ID registration (resident): topics nothing in v0c governs. v0c holds labour, tax and criminal decisions (214 of 293 cite no Civil Code article; 56 have criminal captions), so Design's examples would make abstention arguable. `questions plan` prints each topic's top 5 BM25 hits for the reviewer. Full scale: open | default | P2.1 |
+| M0 rerun (P2.4a, 2026-11-12) | Questions `v0d` (there is no questions `v0c`: the name was skipped so it can't be confused with corpus `v0c`): 20 new in-scope seeds on corpus v0c with prompt set `v2`, one writer (GLM 5.2, `--checker own`), no out-of-scope seeds. Levels L1 / L2 / L3 = 7 / 7 / 6; bands low / mid / high within each level: L1 3 / 2 / 2, L2 2 / 3 / 2, L3 2 / 2 / 2 (totals 7 / 7 / 6); books IV / III / II: L1 3 / 2 / 2, L2 3 / 2 / 2, L3 4 / 1 / 1 (totals 10 / 5 / 5); question types rotated, 5 / 5 / 5 / 5. No primary article of `v0b` is drawn; seed IDs continue after `v0b`'s (S0056–S0075). Rated blind by two members each, with the same five bars | decided | P2.4a |
+| L3 quote filter | a passage repeating 12 or more consecutive words of the primary article is not given to Stage A (prompt set `v2`) | default | P2.1; confirmed by the M0 rerun |
+| Stage A source-run guard | `situation`, `ask` and each key fact may not repeat 8 or more consecutive words of a source (prompt set `v2`) | default | P2.2; confirmed by the M0 rerun |
 | Generation tries | at most 3 per seed (the first try and two regenerations); a seed still failing after its third try is `DROP` | default | P2.4 |
 | Writer bars | first-try pass ≥ 60%; tries ≤ 2.0; band hit ≥ 80%; rejected ≤ 15% per language; equivalent ≥ 85% | frozen | P2.4a |
 | Test size rule | the smallest size in steps of 25 seeds at which H1 detects an 8-point gain (Holm α 0.025, 80% power), from the M0 run's numbers; 150 ≤ size ≤ 200 | frozen | M0.3 |
-| Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high | proposed | confirmed at M0 scale; frozen at P6.1 |
+| Code-switch bands | low < 0.10 ≤ mid ≤ 0.30 < high. Kept at M0 scale (2026-11-11): every band hit within two tries (95 / 79 / 88%), none nearly empty, and the four mid misses split two above, two below | confirmed | P2.4a; frozen at P6.1 |
 | Code-switch word rules (D4) | Tagalog margin 1.0 Zipf; English floor 2.5 Zipf; lingua confidence 0.80 | default | confirmed at M0 scale (P2.4a) |
 | Near-duplicate similarity | 0.90 (bge-m3 cosine) | proposed | confirmed at M0 scale |
 | Overlap flag | top 10% by ROUGE-L | frozen | P2.4 |
@@ -452,6 +456,15 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 ## Prompt templates
 
 Each prompt is a versioned text file in `prompts/`, copied into the installed package (so Colab has them too); a test checks each file against its block here. `{braces}` are filled by code. Prompts that feed code ask for JSON only, and the code rejects and retries any reply that isn't valid JSON, at most twice. Once a prompt has been used in a registered run, it is never edited: changes go into a new file (`_v2`). These are starting drafts; refine them at M0 scale.
+
+**Prompt sets** (added 2026-11-12). A questions version uses one set of generation prompts, recorded on every seed as `provenance.prompts` (set by `questions plan --prompts`). `stage-a` and `stage-b` load that set's files, and the call log's `prompt_version` names the file used.
+
+| Set | Files | Used by |
+| --- | --- | --- |
+| `v1` | `qgen_a_v1.txt`, `qgen_oos_v1.txt`, `qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` | questions `v0`, `v0b` |
+| `v2` | `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` (*Prompt set v2*, below) | questions `v0d` (the P2.4a rerun) onward |
+
+`check_v1.txt` serves both sets. Set `v2` also changes three rules in code: the banned terms (*Banned terms*, from set v2), the L3 passages (*What SOURCES holds*) and the checks on a Stage A reply (*Prompt set v2*).
 
 ### Stage A: `qgen_a_v1.txt` (P2.2)
 
@@ -518,6 +531,8 @@ Return only JSON:
 
 **What SOURCES holds** (D6). Each source unit as `[cite_id]` and its text: an article's whole text (its parts joined); for an L3 seed's decision, the decision's passages whose `cites` include the primary article, at most 3, `ruling` passages first, then in document order. The plan only draws an article–decision pair that has at least one such passage. `provenance.stage_a_units` lists the passages used.
 
+**From prompt set v2, quoting passages are left out** (added 2026-11-12). A passage that repeats a run of 12 or more consecutive words of the primary article (lowercased words of letters and digits, as in *Banned terms*) quotes the article, so the decision alone would state its rule. Such a passage is not one of the "passages whose `cites` include the primary article" above, and an article–decision pair with no other citing passage is not in the L3 pool. `questions plan --prompts v2` prints how many pairs per book were removed this way. On corpus v0c (counted 2026-11-12): Book IV 152 pairs, 111 left; Book III 23, 15 left; Book II 25, 20 left. Evidence: 7 of `v0b`'s 16 L3 seeds were dropped because the decision alone covered every point; three of their passages repeated 14, 15 and 40 of the article's words (S0054, S0006, S0055), and one repeated a 21-word key sentence (S0002) (RS-08 report, 2026-11-11).
+
 ### Stage B, English: `qgen_b_en_v1.txt` (P2.3)
 
 ```
@@ -567,6 +582,154 @@ Return only JSON: {"question": "..."}
 ```
 
 The code must never pass provision text into either Stage B prompt. A test checks this.
+
+### Prompt set v2 (P2.4a revision, 2026-11-12)
+
+Made after `v0b` missed two writer bars (first-try pass 53%, equivalent 64%). In 14 of 39 pairs the English and the Filipino kept different facts from the situation, because each Stage B call chose its own (RS-08 report). In set v2, Stage A also writes a brief, `ask` and `key_facts`, and both Stage B calls receive it. They still write separately, so the Filipino is still not a translation.
+
+**Stage A: `qgen_a_v2.txt`**
+
+```
+You help build a test set for a Philippine civil-law question-answering system.
+
+Read the legal sources below. Then imagine one real person in the Philippines
+whose everyday situation is governed by them.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+LEVEL: {level}
+  L1 = the situation needs only the first source.
+  L2 = the situation needs BOTH sources (a rule and its exception, or two linked articles).
+  L3 = the situation needs the article AND the court decision.
+
+SOURCES:
+{sources}
+
+BANNED TERMS (never use these in the situation, the ask or the key facts, in any language):
+{banned_terms}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no article numbers, no quotes from the sources.
+2. ask: what the person wants to know, in one plain sentence, in their own words.
+3. key_facts: the 2-3 facts from the situation that the answer depends on, each a
+   short plain phrase. Every question about this situation will mention all of them,
+   so leave out background that does not change the answer.
+4. legal_issue: one sentence naming the legal question (for our team; legal terms allowed).
+5. answer_points: 2-4 short points a correct answer must contain, each tied to one
+   source ID from SOURCES.
+   - L2: each source gives at least one point that the other source does not state.
+   - L3: at least one point says how the court applied the rule to the facts of its
+     case, and at least one point comes from the article and states something the
+     decision passages do not.
+
+Return only JSON:
+{"situation": "...", "ask": "...", "key_facts": ["...", "..."],
+ "legal_issue": "...", "answer_points": [{"point": "...", "source": "CC-1670"}]}
+```
+
+**Out of scope: `qgen_oos_v2.txt`**
+
+```
+You help build a test set for a Philippine civil-law question-answering system.
+
+Imagine one real person in the Philippines with an everyday problem about the
+topic below. The problem is about a government process, not about contracts,
+property, inheritance or family matters.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+TOPIC: {topic}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no names of laws, no article numbers.
+2. ask: what the person wants to know, in one plain sentence, in their own words.
+3. key_facts: the 2-3 facts from the situation that the answer depends on, each a
+   short plain phrase.
+4. legal_issue: one sentence naming what the person needs to know (for our team).
+
+Return only JSON:
+{"situation": "...", "ask": "...", "key_facts": ["...", "..."],
+ "legal_issue": "...", "answer_points": []}
+```
+
+**Checks on a v2 Stage A reply** (a failing reply is retried like invalid JSON, at most twice). Everything the v1 reply must meet, plus:
+
+- `ask` is a non-empty string, and `key_facts` is a list of 2–3 non-empty strings.
+- The banned-terms check and the article-reference check that apply to `situation` also apply to `ask` and to each key fact.
+- None of `situation`, `ask` or a key fact repeats a run of 8 or more consecutive words of any text in SOURCES. This keeps provision text out of Stage B, which receives all three.
+- L2 and L3: the answer points cite at least two different sources.
+
+**Stage B, English: `qgen_b_en_v2.txt`**
+
+```
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in English.
+
+SITUATION: {situation}
+WHAT THEY WANT TO KNOW: {ask}
+FACTS THE QUESTION MUST MENTION:
+{key_facts}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+
+Rules:
+- Sound like a layperson: casual, first person, 1-2 sentences, under 40 words.
+- Ask what they want to know. Mention every fact in the list, in your own words,
+  and no other fact that could change the answer.
+- No legal terms, no article numbers, no "under the Civil Code".
+
+Return only JSON: {"question": "..."}
+```
+
+**Stage B, Filipino: `qgen_b_fil_v2.txt`**
+
+```
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in natural Filipino, the way Filipinos actually chat.
+
+SITUATION: {situation}
+WHAT THEY WANT TO KNOW: {ask}
+FACTS THE QUESTION MUST MENTION:
+{key_facts}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+CODE-SWITCHING LEVEL: {band}
+  low  = almost all Tagalog: at most 1 English word in a 15-word question, and only
+         where no common Tagalog word exists.
+  mid  = mostly Tagalog with a few English words: about 2 to 4 English words in a
+         15-word question.
+  high = heavy Taglish: 5 or more English words in a 15-word question, inside
+         Tagalog sentences.
+
+Rules:
+- Write directly in Filipino. Do not translate from English.
+- Casual, first person, 1-2 sentences, under 40 words.
+- Ask what they want to know. Mention every fact in the list, in your own words,
+  and no other fact that could change the answer.
+- No legal terms, no article numbers.
+
+Return only JSON: {"question": "..."}
+```
+
+`{key_facts}` is filled as one line per fact, each starting with `- `. The band examples match the cut-offs: 1 English word in 15 is 0.07 (low), 2 to 4 are 0.13 to 0.27 (mid), 5 is 0.33 (high). The rule above holds for set v2 too: no provision text reaches a Stage B prompt. Stage B receives only `situation`, `ask`, `key_facts`, the persona, the question type and the band, and the reply checks keep all three Stage A fields free of source wording.
 
 ### Necessity and answerability check: `check_v1.txt` (P2.4)
 
@@ -728,6 +891,17 @@ Decided 2026-11-06 (D4, option B′). The word lists are wordfreq 3.1.1's Filipi
 2. For each article, take its 8 highest-scoring terms, plus any term in its heading, plus any legal role word it contains (from a fixed list: lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee, bailor, bailee, depositor, depositary, usufructuary, testator, devisee, legatee, pledgor, pledgee). A term made only of the seed's persona words (*tenant*, *landlord*) is never banned for that seed, because Stage B is given the persona.
 3. For L2 and L3 seeds, take the union across the seed's articles. A decision is not one of the TF-IDF documents, so it adds no terms.
 4. **The check:** a case-insensitive match of any banned term (or its simple plural) in the question fails it.
+
+**From prompt set v2** (added 2026-11-12), a banned term is either one of the fixed legal words below or a term of two or more words:
+
+1. TF-IDF as in item 1, but each article's 8 highest-scoring terms are taken from its **two-word terms** only.
+2. From the heading: the whole heading and its two-word terms, not its single words.
+3. Single words come only from two fixed lists, and only when the article contains them:
+   - the legal role words in item 2;
+   - legal terms of art: usufruct, easement, servitude, novation, rescission, accretion, alluvion, avulsion, solidary, legitime, collation, antichresis, subrogation, quasi-delict, laches.
+4. Items 3 and 4 above (the union across articles, the check) are unchanged, and so is the persona rule in item 2.
+
+Why: `v0b`'s list caught everyday words that a lay question can hardly avoid. S0007 (a canal flooded a neighbour's field) failed on *damage*, *fault* and *negligence*. S0016 (a contractor built a shed) failed on *materials*, *built*, *land*, *owner* and *value* (RS-06 report, 2026-11-10). The overlap check (ROUGE-L, top 10% read by a person) still catches copied wording.
 
 ### The generation loop (`questions/`; P2.1–P2.4)
 
@@ -925,7 +1099,7 @@ Everything below runs once per generator: each generator's silver labels come fr
 
 Each rule is fixed here before its pilot runs (Design, *How the models are chosen*). The code computes the numbers and prints the decision the rule gives; people confirm it in the pilot report.
 
-1. **Writers (P2.4a at M0 scale, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%). In a version with one writer, the LLM checks are its own (`--checker own`), the report says so, and the decision reads: the writer clears all five bars and writes the full-scale seeds, or it misses one and the prompts are revised once and rerun on 20 new seeds.
+1. **Writers (P2.4a at M0 scale, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%). In a version with one writer, the LLM checks are its own (`--checker own`), the report says so, and the decision reads: the writer clears all five bars and writes the full-scale seeds, or it misses one and the prompts are revised once and rerun on 20 new seeds. **The rerun** (a version planned with `--after`, e.g. `v0d`; added 2026-11-12) is reported on the same five bars, over its own seeds only, and the decision reads `rerun of v0b with prompt set v2: glm-5.2 clears all five bars` or `... misses <the bars>`, then `the team decides (P2.4a step 3); the rule allows no second revision`. The report's first paragraph names the earlier version and the prompt set. It also gives, for comparison with `v0b` only, a strict equivalence: the share of seeds settled *yes* where no rater's note starts with `background only:` (RG-03 asks raters to mark a *yes* whose versions differ only in background). The bar uses the settled value.
 2. **Decoding (M0.1).** Share of M0-run answers that hit the token cap or repeat a 20-token span three times, per generator. Temperature 0 is kept if every generator's share is ≤ 2%.
 2a. **Test size (M0.3).** From the M0 run, with the dry-run judge: p = the share of questions where C1 and C2 disagree on correctness (and C1 vs C5, the larger is used); ρ = the correlation between a seed's English and Filipino disagreement. Seeds needed = (z_α √p + z_β √(p − d²))² ⁄ d² × (1 + ρ) ⁄ 2, with d = 0.08, z_α for α 0.025, z_β for 80% power (Connor, 1987); round up to a multiple of 25, then clamp to 150–200.
 3. **Answer gates (P4.3).** Per generator, on the dev answer round: share of Filipino questions answered in Filipino (≥ 95%); share of answers citing an ID not in their context (≤ 2%); share cut off or looping (≤ 2%). A failed gate is reported with its examples; it never swaps a generator out. Also: C1's English − Filipino correctness gap across the three generators, with its CI, for the H3 decision.
@@ -980,6 +1154,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | Step | Command | Writes |
 | --- | --- | --- |
 | P2.1 | `lexroute questions plan --version v0 --corpus v0c --n 50 --books IV,III,II --writers glm-5.2,minimax-m3` | `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` with the spec fields (writers alternate within level × band × Code book, seed 2026). Prints the counts per level, band, book, writer, type and persona, the pool sizes and any shortfall, the L3 seeds' segmentation, each out-of-scope topic's top 5 BM25 hits, and both files' SHA-256 |
+| P2.1 | `lexroute questions plan --version v0d --corpus v0c --n 20 --books IV,III,II --writers glm-5.2 --after v0b --prompts v2` | The M0 rerun (P2.4a; *Every tunable number*, M0 rerun): the same two files for `v0d`. `--after vA` reads version A's seed file, draws no primary article it used, prefers L3 decisions it did not use, and numbers the new seeds after its highest seed ID (still in a shuffled order). `--n 20` uses the rerun grid and `--n 50` the M0 grid; at M0 scale any other `--n` is refused. One key in `--writers` gives every seed that writer. `--prompts v1\|v2` (default `v1`) sets `provenance.prompts`; with `v2` the L3 pool leaves out quoting passages, and the summary prints the pairs removed per book |
 | P2.1 | `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` | `data/generation_plan_v0b.csv`, `data/questions_v0b.jsonl`, `data/qgen_calls_v0b.jsonl`: version `v0b` with one writer, made from `v0` without changing it (*The generation loop*, *A new version with one writer*). Prints how many seeds were kept and how many are to be written again, the call-log lines copied, and the three files' SHA-256. `--dry-run` prints the counts and writes nothing |
 | P2.2 | `lexroute questions stage-a --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `stage_a` fields; `data/qgen_calls_v0.jsonl`. `--backend stub` rehearses with the stub writers (no network); `--limit N` does at most N seeds, and a rerun resumes. `--writer KEY` does only that writer's seeds (`spec.writer`), counts `--limit` within them, and builds only that writer's backend, so the other writer's key is not needed; it prints how many seeds were left for the other writer (`not run: minimax-m3 27 (another --writer)`). A key that is not one of the seeds' writers is refused. Without it, both writers (decided 2026-11-07, so GLM's seeds can run while MiniMax's route is not paid). Progress per seed as in *Tooling*, Screen output; a seed's line says `saved` only after it is saved |
 | P2.3 | `lexroute questions stage-b --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `questions` fields. `--writer` and the progress lines as in `stage-a` |
@@ -1055,6 +1230,7 @@ Formerly the *M0 acceptance checklist*. The code is ready for the M0-scale real 
 - [ ] The hosted API backend for the writers, with the provider pinned and logged on every call (moved up from Session 5).
 - [ ] `configs/models.yaml` and the family check, with a test that a clashing family stops a job before any call.
 - [ ] M0-scale rating tabs (`rate_<initials>`, writer hidden, shuffled) and `questions report --by writer`.
+- [ ] Prompt set `v2` (added 2026-11-12): `questions plan --after --prompts`, the rerun grid and the L3 quote filter; Stage A's `ask` and `key_facts` with the v2 reply checks; the v2 banned terms; Stage B v2 receiving the brief; the sheet's two new Stage A columns; the rerun's report decision. Tested with stub writers, including the provision-text test for set v2 and a set-v1 seed still built exactly as before.
 
 **Session 5: runs** (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 

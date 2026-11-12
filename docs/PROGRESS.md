@@ -415,6 +415,14 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 **Next (the user's real runs, in order):** RS-05b (make `v0b`, then Stage A and B for the 27 reassigned seeds); tag `m0-p2.4e` after this merge (never move a tag) and RS-06 with `--checker own`; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a. Still open: about US$0.12 owed to OpenRouter for MiniMax's Stage A calls.
 
+**Writer check (2026-11-11, RS-07 and RS-08; reports ac-navalta/lexroute-ph#31 and ac-navalta/lexroute-ph#32).** 39 PASS seeds rated blind, two raters each, with one settling round of 15. GLM 5.2 missed first-try pass (53%) and equivalence (64%); band cut-offs kept. Team decisions (2026-11-12): prompt set `v2` (a shared brief from Stage A, banned terms limited to legal and multi-word terms, an L3 quote filter and an L3 answer-point rule), RG-03 examples, and a 20-seed rerun as questions `v0d`. The raters' fix suggestions in `notes` are applied in the sheet after the rerun decision. Spec first: this PR (Build specs, Runbook P2.2–P2.4a, Design, Evidence, RG-03); code, the `_v2` prompt files and the run sheets follow.
+
+- [ ] Prompt set `v2` and `questions plan --after --prompts` (Build specs, *Code acceptance checklist*, Session 4).
+- [ ] Run sheets for the rerun (plan, Stage A and B, check, sheet, report), tested on fixtures.
+- [ ] The rerun: `v0d` planned, generated, checked, rated (RG-03), reported; the team's decision; gate G2a.
+
+**Next:** approve this spec PR; then Claude builds set `v2` on fixtures; then the rerun run sheets.
+
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
@@ -495,6 +503,7 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 | 2026-11-07 | Build specs, *Tooling*: `rich` for screen output and `progress.py` (layout); `LEXROUTE_PLAIN=1`; `scrape decisions` reads the listing pages before the first decision page | User request: long runs looked idle |
 | 2026-11-06 | M0 becomes a scale inside the one runbook: *At M0 scale* lines, steps M0.1–M0.3 and the M0 gate in `Runbook-Full-scale.md`; `Runbook-M0.md` kept as the record of the v0 corpus; test size 150–200 by the power rule at the M0 gate; command `questions carry`; split `m0` and `gate-M0` kept | The user chose a small pass first (briefly replaced the same day by full scale from the start, then restored) |
 | 2026-11-05 | Build specs, *Repository layout* and *Conventions*: `docs/Getting-started.md`, `docs/Repo-tour.md`, `docs/runsheets/` (`RS-NN`), `docs/review-guides/` (`RG-NN`), and the *Run report* / *Review report* issue forms under `.github/ISSUE_TEMPLATE/`. Every real run gets a run sheet before it runs | Two team members don't use Claude Code; they need to run steps, check outputs and record results on their own (user decision). CLAUDE.md has a matching *Working agreement* |
+| 2026-11-12 | Build specs: prompt sets (`provenance.prompts`), *Prompt set v2* (Stage A brief `ask` and `key_facts`, its reply checks, Stage B v2, band wording by English words per 15), the v2 banned terms, the L3 quote filter (12 words) and source-run guard (8 words), the M0 rerun grid, `questions plan --after --prompts`, the rerun's report decision and strict equivalence; band cut-offs confirmed. Runbook P2.2–P2.4a and gate G2a; Design (*The brief*); Evidence (*Writer check and prompt set v2*); RG-03 (real examples, `background only:`) | `v0b` missed two writer bars (RS-08, ac-navalta/lexroute-ph#32); team decisions 2026-11-12 |
 
 ## Small choices made in code (veto any of them)
 
