@@ -5,8 +5,10 @@
 | **Step** | P2.4a (Writer and band check), step 2: two blind raters per seed |
 | **Reviewed** | Your own `rate_<initials>` tab in the question sheet (`rate_CN`, `rate_LC` or `rate_EE`), set up by run sheet [RS-07](../runsheets/RS-07-question-sheet.md) |
 | **Who** | Each of the three members, alone |
-| **Time** | About an hour: about 37 seeds at 1–2 minutes each. A second, short round (a few seeds) if your ratings are needed to settle a disagreement |
+| **Time** | First round (`v0b`): about an hour, about 37 seeds at 1–2 minutes each. Rerun (`v0c`, 20 seeds): about 13–14 seeds each, 20–30 minutes. Either way, a second, short round (a few seeds) if your ratings are needed to settle a disagreement |
 | **You need** | A browser and the sheet link. No code |
+
+**Two rounds.** The first round rated `v0b` (2026-11-11). The writer missed the equivalence bar, so its prompts were revised and 20 new seeds were written (questions `v0c`). The rerun is rated the same way, in a new sheet with its own `rate_` tabs. The rules below are unchanged; the equivalence section now has real examples from the first round.
 
 ## Why this check matters
 
@@ -67,10 +69,22 @@ Examples (made up for this guide, marked FAKE):
 
 The Filipino was written separately, not translated, so they won't match word for word. That's expected.
 
+**Ask:** would a lawyer give the same answer to both? Background that doesn't change the answer (*he died last month*, *I was working abroad*) can be in one version and missing from the other: that's still **yes**. Then write `background only:` and what's missing in `notes` (e.g. `background only: FIL has no "died last month"`), so the report can count these pairs.
+
 | English | Filipino | Equivalent? |
 | --- | --- | --- |
 | "Can my landlord make me leave right away?" (FAKE) | "Pwede ba akong paalisin agad ng may-ari ng bahay?" (FAKE) | yes |
 | "Can my landlord make me leave right away?" (FAKE) | "Pwede ba akong paalisin kahit may kontrata pa ako ng isang taon?" (FAKE) | no: the one-year contract is a new fact that changes the answer |
+
+Real pairs from the first round (`v0b`), as settled by the rule:
+
+| English | Filipino | Equivalent? |
+| --- | --- | --- |
+| S0001: "Can my brother's wife really claim the same share of his estate as each of his two kids?" | "Pwede bang ipilit ng asawa ng brother ko na equal share siya sa bawat anak nila sa estate? Namatay kasi siya last month at yun ang sinasabi niya." | **yes**: only the Filipino says he died last month, but "his estate" already means he died, and the answer is the same |
+| S0004: "Can the buyer hold all of us responsible for a trademark ruling that only one of my co-owners went through before we even formed our group?" | "Pwede ba kaming idamay ng mamimili sa kaso ng kasama ko na nangyari noong hindi pa kami magkakasama?" | **no**: the Filipino drops the trademark ruling, which is what the question is about |
+| S0034: "The actual owner won a court case and wants my restaurant space back. Can I refuse to leave until I get paid for fixing the water pipe and installing new display counters and lighting?" | "Pwede po bang 'wag muna ko umalis sa eatery ko hanggang mabayaran yung pipe na inayos ko at yung mga counter at lighting na ginastos ko?" | **no**: the Filipino drops the court case and that the owner wants the place back, which decide whether you can stay |
+
+In the first round, both raters marked S0001 *no*; the rule says *yes*. The first-round ratings stay as they were, and the writer's miss holds either way: even if every background-only pair had been *yes*, equivalence would be 77%, under the 85% bar. The `background only:` notes let the rerun's report give equivalence both ways, so the two rounds can still be compared.
 
 ### Minutes
 
