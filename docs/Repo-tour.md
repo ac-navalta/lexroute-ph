@@ -43,6 +43,7 @@ flowchart LR
 | `corpus_v0b_2026-11-03.tar.gz` | One bundle of v0, v0b and every saved page, so the library can be restored; v0c is rebuilt from it in seconds (RS-02) | Drive `archives/` |
 | `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` | The first M0-scale question plan (55 seeds) and seed file, with two writers. Kept unchanged as the archive since 2026-11-10: GLM's 28 seeds with Stage A and B, MiniMax's 27 with Stage A only (RS-04, RS-05) | Laptop; Drive |
 | `data/generation_plan_v0b.csv`, `data/questions_v0b.jsonl`, `data/qgen_calls_v0b.jsonl` | The M0-scale questions in use: the same 55 seeds with GLM 5.2 as the only writer, made from `v0` by `questions reassign` (RS-05b). The seed file every later P2 command fills in: checks, ratings (RS-06 to RS-08) | Laptop; Drive for Colab |
+| `data/generation_plan_v0d.csv`, `data/questions_v0d.jsonl`, `data/qgen_calls_v0d.jsonl` | The M0 rerun: 20 new seeds (S0056–S0075) written with prompt set v2 after `v0b` missed two writer bars (RS-10). There is no questions `v0c`: the name was skipped so it can't be confused with corpus `v0c` | Laptop; Drive for Colab |
 | `data/qgen_calls_v0.jsonl` | Every prompt sent to the two question writers and every reply, with token counts | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
@@ -56,7 +57,7 @@ Almost every code file belongs to one station:
 | 1 Download | Fetch LawPhil pages politely and save copies | `scrape/` | ✅ |
 | 2 Cut into cards | Turn pages into article cards and labelled decision passages | `ingest/` | ✅ |
 | 3 Index | Build keyword and meaning search over the cards | `index/` | ✅ |
-| Q Questions | Plan the seeds, have the AI writers draft situations and questions (at M0 scale one writer, GLM 5.2), check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 and RS-05b |
+| Q Questions | Plan the seeds, have the AI writers draft situations and questions (at M0 scale one writer, GLM 5.2), check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 and RS-05b; the rerun RS-10 |
 | 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py` | 🔲 mostly not built |
 | 5 Grade | Score retrieval and citations; run the statistics | `eval/` | ✅ partly |
 
@@ -139,6 +140,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `qgen_a_v1.txt` | ✅ | Stage A: read the law, write a lay situation, the legal issue and 2–4 answer points; avoid the banned terms |
 | `qgen_oos_v1.txt` | ✅ | Stage A for the five out-of-scope seeds: a situation about the topic (passport, licence, …), no law |
 | `qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` | ✅ | Stage B: the English question, then the Filipino one at its band, from the situation alone |
+| `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` | ✅ | Prompt set v2 (from questions `v0d`): Stage A also writes a brief (`ask`, 2–3 `key_facts`), and both Stage B calls get it so the two versions ask the same thing. A seed's `provenance.prompts` says which set it uses |
 | `check_v1.txt` | ✅ | The answerability and necessity check: do these sources alone support each answer point? |
 
 Each file is the matching block in Build specs, word for word (a test checks it), and ships inside the installed package so Colab has it. A prompt used in a real run is never edited; a change is a new `_v2` file.
@@ -275,7 +277,7 @@ fingerprints come back to GitHub.
 | Corpus construction and description | `ingest/`, `corpus_card_v0c.md`, RG-01, RG-02 | 👥 RS-02, RS-03, then review |
 | Retrieval design | `index/`, `assemble.py`, `base.yaml` | ✅ half done |
 | Router and routes (the core contribution) | `features.py`, `routes/`, `router.py` | 🔲 |
-| Question set | `questions/`, the shared sheet, `check_report_v0b.md`, `writer_check_v0b.md` | ✅ code; 👥 RS-04 to RS-08, RS-05b, RG-03 |
+| Question set | `questions/`, the shared sheet, `check_report_v0b.md`, `writer_check_v0b.md` | ✅ code; 👥 RS-04 to RS-08, RS-05b, RS-10, RG-03 |
 | Evaluation metrics and statistics | `eval/`, Design *What we test and how* | ✅ half done |
 | Reproducibility and validity | tags, fingerprints, `registry.csv`, CI, tests, run and review reports | ✅ in place |
 | Model choices (methodology) | Design *How the models are chosen*, `docs/notes/model-selection/`, then the pilot report | ✅ rules written; pilots 🔲 |
