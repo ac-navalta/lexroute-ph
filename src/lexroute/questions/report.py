@@ -112,6 +112,7 @@ class WriterBars:
     rejected_fil: float | None
     equivalent: float | None
     n_rated: int
+    strict_equivalent: float | None = None  # the M0 rerun's comparison with v0b (RG-03)
 
     def results(self) -> list[tuple[str, str, bool | None]]:
         """(bar, value, cleared) for the five bars; cleared is None when not measured yet."""
@@ -172,6 +173,11 @@ def writer_bars(seeds: list[Seed], writer: str) -> WriterBars:
     en = [x.naturalness_en for x in settled if x.naturalness_en]
     fil = [x.naturalness_fil for x in settled if x.naturalness_fil]
     eq = [x.equivalent for x in settled if x.equivalent is not None]
+    strict = [
+        x.equivalent and not any(_background_only(r.notes) for r in s.review.ratings)
+        for s, x in zip(mine, settled, strict=True)
+        if x.equivalent is not None
+    ]
     return WriterBars(
         writer=writer,
         n_seeds=len(mine),
@@ -183,19 +189,58 @@ def writer_bars(seeds: list[Seed], writer: str) -> WriterBars:
         rejected_fil=share(sum(v == "reject" for v in fil), len(fil)),
         equivalent=share(sum(eq), len(eq)),
         n_rated=min(len(en), len(fil), len(eq)),
+        strict_equivalent=share(sum(strict), len(strict)),
     )
 
 
-def decision(bars: list[WriterBars]) -> str:
+BAR_NAMES = (
+    "first-try pass",
+    "tries per accepted seed",
+    "Filipino in band",
+    "rejected as unnatural",
+    "pairs equivalent",
+)
+BACKGROUND_ONLY = "background only:"
+
+
+def _background_only(note: str | None) -> bool:
+    """RG-03: a rater's *yes* whose two versions differ only in background."""
+    return bool(note) and note.strip().casefold().startswith(BACKGROUND_ONLY)
+
+
+def rerun_of(seeds: list[Seed]) -> tuple[str, str] | None:
+    """(the earlier version, the prompt set) when this version is the M0 rerun."""
+    for s in seeds:
+        if s.provenance.planned_after:
+            return s.provenance.planned_after, s.provenance.prompts
+    return None
+
+
+def decision(bars: list[WriterBars], rerun: tuple[str, str] | None = None) -> str:
     """The MS2 rule's decision, in words. Only accepted (PASS) seeds go to raters, so the rule
     waits for every accepted seed's settled ratings. With one writer (a one-writer version)
-    the same bars apply to it alone."""
+    the same bars apply to it alone. On the M0 rerun (`rerun`), the rule has no further step:
+    the bars are reported and the team decides."""
     accepted = sum(x.n_accepted for x in bars)
     missing = sum(x.n_accepted - x.n_rated for x in bars)
     if missing or not accepted or any(x.clears is None for x in bars):
         return (
             f"Not decided yet: {missing} of {accepted} accepted seeds still need settled "
             "ratings, or a check has not run. Rerun this report when they are in."
+        )
+    if rerun is not None:
+        before, prompts = rerun
+        verdicts = []
+        for b in bars:
+            missed = [n for n, (_, _, c) in zip(BAR_NAMES, b.results(), strict=True) if not c]
+            verdicts.append(
+                f"{b.writer} clears all five bars"
+                if not missed
+                else f"{b.writer} misses {', '.join(missed)}"
+            )
+        return (
+            f"rerun of {before} with prompt set {prompts}: {'; '.join(verdicts)}. "
+            "The team decides (P2.4a step 3); the rule allows no second revision."
         )
     if len(bars) == 1:
         (only,) = bars
@@ -250,9 +295,20 @@ def who_checks(writers: list[str]) -> str:
 
 def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
     bars = [writer_bars(seeds, w) for w in writers]
+    rerun = rerun_of(seeds)
     lines = [
         f"# Writer check: questions {version} (P2.4a, gate G2a)",
         "",
+    ]
+    if rerun:
+        lines += [
+            f"**The M0 rerun.** This version was planned after `{rerun[0]}` (`questions plan "
+            f"--after {rerun[0]}`) with prompt set `{rerun[1]}`, the one prompt revision the "
+            f"rule allows. It is measured on its own {len(seeds)} seeds only, on the same "
+            "five bars.",
+            "",
+        ]
+    lines += [
         f"Written by `lexroute questions report --version {version} --by writer` on {now()}, "
         f"from `data/questions_{version}.jsonl` alone. The rule (Design, *How the models are "
         "chosen*, MS2) was fixed before any seed was generated. Each writer is measured on its "
@@ -275,10 +331,19 @@ def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
         "| Seeds / accepted / rated | "
         + " | ".join(f"{b.n_seeds} / {b.n_accepted} / {b.n_rated}" for b in bars)
         + " |",
+    ]
+    if rerun:
+        lines += [
+            "",
+            f"For comparison with `{rerun[0]}` only (not a bar): "
+            + "; ".join(f"{b.writer} {strict_line(b)}" for b in bars)
+            + ".",
+        ]
+    lines += [
         "",
         "## Decision the rule gives",
         "",
-        decision(bars),
+        decision(bars, rerun),
         "",
         "People confirm it in the run report; the code only applies the rule.",
         "",
@@ -295,6 +360,13 @@ def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
     lines += ["", "## How lenient each writer is with its own seeds", ""]
     lines += leniency_lines(seeds, writers)
     return "\n".join(lines) + "\n"
+
+
+def strict_line(b: WriterBars) -> str:
+    return (
+        f"pairs equivalent, strict, {pct(b.strict_equivalent)}: a *yes* with a rater's "
+        f"`{BACKGROUND_ONLY}` note counted as *no* (RG-03)"
+    )
 
 
 def leniency_lines(seeds: list[Seed], writers: list[str]) -> list[str]:

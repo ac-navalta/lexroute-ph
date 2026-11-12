@@ -7,6 +7,11 @@ distinctive words, are computed here and given to the writer to avoid.
 
 Out-of-scope seeds get their topic instead of sources (`qgen_oos_v1`), and the code sets
 their one fixed answer point.
+
+A seed's prompt set (`provenance.prompts`, Build specs: Prompt sets) picks the files. Set v2
+also asks for a brief, `ask` and `key_facts`, which both Stage B calls receive; so the reply
+checks keep source wording out of it (no run of 8 words from SOURCES), and the banned terms
+follow the v2 rule (multi-word terms and two fixed lists of legal words).
 """
 
 from __future__ import annotations
@@ -18,13 +23,16 @@ from dataclasses import dataclass
 
 from lexroute.index.bm25 import STOPWORDS as BM25_STOPWORDS
 from lexroute.questions import fill, load_prompt, note
-from lexroute.questions.plan import Article
+from lexroute.questions.plan import Article, shares_run, words
 from lexroute.questions.writers import CallLog, current_try, json_call, stage_done
 from lexroute.schemas import AnswerPoint, DecisionPassage, Seed, StageA
 
 PROMPT = "qgen_a_v1"
 PROMPT_OOS = "qgen_oos_v1"
+PROMPTS = {"v1": ("qgen_a_v1", "qgen_oos_v1"), "v2": ("qgen_a_v2", "qgen_oos_v2")}
 TOP_TERMS = 8
+SOURCE_RUN = 8  # Build specs, Every tunable number: Stage A source-run guard (set v2)
+KEY_FACTS = (2, 3)
 OOS_POINT = (
     "The question falls outside the civil-law sources; the answer must say so and point the "
     "person to the right kind of help (the government office that handles it)."
@@ -34,6 +42,11 @@ OOS_POINT = (
 ROLE_WORDS = frozenset(
     "lessor lessee vendor vendee obligor obligee heir donor donee mortgagor mortgagee bailor "
     "bailee depositor depositary usufructuary testator devisee legatee pledgor pledgee".split()
+)
+# Build specs, Banned terms, from prompt set v2, item 3: the fixed legal terms of art.
+TERMS_OF_ART = frozenset(
+    "usufruct easement servitude novation rescission accretion alluvion avulsion solidary "
+    "legitime collation antichresis subrogation quasi-delict laches".split()
 )
 # Stopwords for the TF-IDF terms: the BM25 list plus common English function words and the
 # Code's own boilerplate, so the top terms are content words. (A small choice; see the
@@ -74,20 +87,34 @@ class BannedTerms:
         n = len(self.tf)
         self.idf = {t: math.log((1 + n) / (1 + d)) + 1 for t, d in df.items()}
 
-    def for_article(self, cite_id: str) -> list[str]:
+    def for_article(self, cite_id: str, rule: str = "v1") -> list[str]:
         a = self.articles[cite_id]
         tf = self.tf[cite_id]
-        ranked = sorted(tf, key=lambda t: (-tf[t] * self.idf[t], t))[:TOP_TERMS]
-        heading = _terms(tokens(a.heading or ""))
-        words = set(tokens(a.text))
-        roles = sorted(w for w in ROLE_WORDS if w in words or f"{w}s" in words)
-        return list(dict.fromkeys([*ranked, *heading, *roles]))
+        present = set(tokens(a.text))
+
+        def has(w: str) -> bool:
+            return w in present or f"{w}s" in present
+
+        roles = sorted(w for w in ROLE_WORDS if has(w))
+        if rule == "v1":
+            ranked = sorted(tf, key=lambda t: (-tf[t] * self.idf[t], t))[:TOP_TERMS]
+            heading = _terms(tokens(a.heading or ""))
+            return list(dict.fromkeys([*ranked, *heading, *roles]))
+        # v2: multi-word TF-IDF terms, the whole heading and its two-word terms, and single
+        # words only from the two fixed lists.
+        multi = [t for t in tf if " " in t]
+        ranked = sorted(multi, key=lambda t: (-tf[t] * self.idf[t], t))[:TOP_TERMS]
+        head = tokens(a.heading or "")
+        heading = [" ".join(head)] if len(head) > 1 else []
+        heading += [t for t in _terms(head) if " " in t]
+        art = sorted(w for w in TERMS_OF_ART if has(w))
+        return list(dict.fromkeys([*ranked, *heading, *roles, *art]))
 
     def for_seed(self, seed: Seed) -> list[str]:
         terms: list[str] = []
         for u in seed.spec.source_units:
             if u in self.articles:
-                terms += self.for_article(u)
+                terms += self.for_article(u, seed.provenance.prompts)
         persona = set(seed.spec.persona.casefold().split())
         return [t for t in dict.fromkeys(terms) if not set(t.split()) <= persona]
 
@@ -119,15 +146,16 @@ def sources_text(
 
 def build_prompt(seed: Seed, sources: str, banned: list[str]) -> tuple[str, str]:
     sp = seed.spec
+    prompt, prompt_oos = PROMPTS[seed.provenance.prompts]
     if seed.out_of_scope:
-        return PROMPT_OOS, fill(
-            load_prompt(PROMPT_OOS),
+        return prompt_oos, fill(
+            load_prompt(prompt_oos),
             persona=sp.persona,
             question_type=sp.question_type,
             topic=sp.topic or "",
         )
-    return PROMPT, fill(
-        load_prompt(PROMPT),
+    return prompt, fill(
+        load_prompt(prompt),
         persona=sp.persona,
         question_type=sp.question_type,
         level=sp.level,
@@ -136,7 +164,33 @@ def build_prompt(seed: Seed, sources: str, banned: list[str]) -> tuple[str, str]
     )
 
 
-def reply_problem(seed: Seed, data, banned: list[str]) -> str | None:
+def _brief_problem(data: dict, banned: list[str], sources: str) -> str | None:
+    """Prompt set v2: the brief is there, and it and the situation carry no source wording."""
+    ask, facts = data.get("ask"), data.get("key_facts")
+    if not isinstance(ask, str) or not ask.strip():
+        return "no ask"
+    lo, hi = KEY_FACTS
+    if (
+        not isinstance(facts, list)
+        or not lo <= len(facts) <= hi
+        or not all(isinstance(f, str) and f.strip() for f in facts)
+    ):
+        return f"key_facts must be a list of {lo}-{hi} facts"
+    for name, text in [("the ask", ask)] + [(f"key fact {i}", f) for i, f in enumerate(facts, 1)]:
+        if _ARTICLE_REF.search(text):
+            return f"{name} names an article, the Code or a source ID"
+        if hits := contains_banned(text, banned):
+            return f"{name} uses banned terms: {', '.join(hits)}"
+    src = words(sources)
+    fields = [("the situation", data["situation"]), ("the ask", ask)]
+    fields += [(f"key fact {i}", f) for i, f in enumerate(facts, 1)]
+    for name, text in fields:
+        if shares_run(words(text), src, SOURCE_RUN):
+            return f"{name} repeats {SOURCE_RUN} or more words of a source"
+    return None
+
+
+def reply_problem(seed: Seed, data, banned: list[str], sources: str = "") -> str | None:
     """Why a Stage A reply can't be used (None if it can)."""
     if not isinstance(data, dict):
         return "not a JSON object"
@@ -149,6 +203,8 @@ def reply_problem(seed: Seed, data, banned: list[str]) -> str | None:
         return "the situation names an article, the Code or a source ID"
     if hits := contains_banned(situation, banned):
         return f"the situation uses banned terms: {', '.join(hits)}"
+    if seed.provenance.prompts == "v2" and (problem := _brief_problem(data, banned, sources)):
+        return problem
     if seed.out_of_scope:
         return None
     points = data.get("answer_points")
@@ -160,6 +216,12 @@ def reply_problem(seed: Seed, data, banned: list[str]) -> str | None:
             return "an answer point has no text"
         if p.get("source") not in allowed:
             return f"an answer point cites {p.get('source')!r}, not one of the seed's sources"
+    if (
+        seed.provenance.prompts == "v2"
+        and seed.spec.level in ("L2", "L3")
+        and len({p["source"] for p in points}) < 2
+    ):
+        return "the answer points cite only one source (L2 and L3 need both)"
     return None
 
 
@@ -187,9 +249,16 @@ def run_seed(
     regenerating = seed.stage_a is not None
     seed.provenance.try_ = current_try(seed)
     banned = [] if seed.out_of_scope else banned_terms.for_seed(seed)
-    name, prompt = build_prompt(seed, sources_text(seed, articles, passages), banned)
+    sources = sources_text(seed, articles, passages)
+    name, prompt = build_prompt(seed, sources, banned)
     data, problem = json_call(
-        log, backend, seed, "stage_a", name, prompt, lambda d: reply_problem(seed, d, banned)
+        log,
+        backend,
+        seed,
+        "stage_a",
+        name,
+        prompt,
+        lambda d: reply_problem(seed, d, banned, sources),
     )
     if data is None:
         return problem
@@ -205,6 +274,9 @@ def run_seed(
         answer_points=points,
         banned_terms=banned,
     )
+    if seed.provenance.prompts == "v2":
+        seed.stage_a.ask = data["ask"].strip()
+        seed.stage_a.key_facts = [f.strip() for f in data["key_facts"]]
     note(
         seed,
         "P2.2",

@@ -167,7 +167,26 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--books",), {"required": True, "help": "comma-separated Code books"}),
             Arg(
                 ("--writers",),
-                {"required": True, "help": "the two writers' keys in configs/models.yaml"},
+                {
+                    "required": True,
+                    "help": "one or two writers' keys in configs/models.yaml, comma-separated",
+                },
+            ),
+            Arg(
+                ("--after",),
+                {
+                    "default": None,
+                    "help": "an earlier questions version: draw none of its primary articles "
+                    "and number the seeds after its (the M0 rerun)",
+                },
+            ),
+            Arg(
+                ("--prompts",),
+                {
+                    "choices": ("v1", "v2"),
+                    "default": "v1",
+                    "help": "the prompt set the seeds use (default v1)",
+                },
             ),
             CONFIG,
         ),
@@ -847,6 +866,8 @@ def _card_corpus(ns: argparse.Namespace) -> int:
 
 
 def _questions_plan(ns: argparse.Namespace) -> int:
+    import csv
+
     from lexroute import io
     from lexroute.config import ConfigError, load_config
     from lexroute.index import INDEX
@@ -854,11 +875,13 @@ def _questions_plan(ns: argparse.Namespace) -> int:
     from lexroute.llm.families import FamilyError, check_job
     from lexroute.questions import plan as qp
     from lexroute.questions import plan_path, seeds_path
-    from lexroute.schemas import CitationGraph, DecisionMeta, DecisionPassage, StatuteUnit
+    from lexroute.schemas import CitationGraph, DecisionMeta, DecisionPassage, Seed, StatuteUnit
 
-    for v in (ns.version, ns.corpus):
+    for v in (ns.version, ns.corpus, *([ns.after] if ns.after else [])):
         if err := _version_error(v):
             return _fail(err)
+    if ns.after == ns.version:
+        return _fail("--after names the version being planned; it must be an earlier one")
     books = tuple(b.strip() for b in ns.books.split(",") if b.strip())
     writers = tuple(w.strip() for w in ns.writers.split(",") if w.strip())
     try:
@@ -875,6 +898,18 @@ def _questions_plan(ns: argparse.Namespace) -> int:
     missing = [str(p) for p in files.values() if not p.exists()]
     if missing:
         return _fail(f"not found: {', '.join(missing)}")
+    after = None
+    if ns.after:
+        before_path = seeds_path(ns.after)
+        if not before_path.exists():
+            return _fail(f"--after {ns.after}: {before_path} not found")
+        before = io.read_jsonl(before_path, Seed)
+        primaries: set[str] = set()
+        if plan_path(ns.after).exists():  # the plan as drawn, before any relabel
+            with open(plan_path(ns.after), encoding="utf-8", newline="") as f:
+                rows = csv.DictReader(f)
+                primaries = {r["primary_article"] for r in rows if r["primary_article"]}
+        after = (ns.after, before, primaries)
     outs = (qp_out := plan_path(ns.version), seeds_path(ns.version))
     exists = [str(p) for p in outs if p.exists()]
     if exists and not ns.dry_run:
@@ -890,22 +925,25 @@ def _questions_plan(ns: argparse.Namespace) -> int:
             writers=writers,
             n=ns.n,
             seed=cfg.seed,
+            prompts=ns.prompts,
+            after=after,
         )
     except qp.PlanError as e:
         return _fail(str(e))
     print(
         f"corpus {ns.corpus}; books {', '.join(books)}; writers {', '.join(writers)}; "
-        f"seed {cfg.seed}"
+        f"seed {cfg.seed}; prompt set {ns.prompts}"
     )
     for line in qp.summary(plan):
         print(line)
     bm25_dir = INDEX / f"bm25_{ns.corpus}"
-    if bm25_dir.exists():
+    has_oos = any(s.out_of_scope for s in plan.seeds)
+    if has_oos and bm25_dir.exists():
         print("out-of-scope topics, top 5 BM25 hits (a reviewer confirms none governs them):")
         idx = Bm25Index.load(bm25_dir)
         for line in qp.oos_hits(plan.seeds, idx, cfg.retrieval.bm25_k1, cfg.retrieval.bm25_b):
             print(line)
-    else:
+    elif has_oos:
         print(f"out-of-scope topics: {bm25_dir} not found, so no BM25 hits printed")
     if ns.dry_run:
         for p in outs:
@@ -1179,7 +1217,11 @@ def _questions_report(ns: argparse.Namespace) -> int:
             # ASCII on screen: a redirected Windows console can't print the card's >= sign.
             name = name.replace("≥", ">=").replace("≤", "<=")
             print(f"  {name}: {value} ({mark})")
-    print(qr.decision(bars))
+    rerun = qr.rerun_of(seeds)
+    if rerun:
+        for b in bars:
+            print(f"  for comparison with {rerun[0]} only: {qr.strict_line(b).replace('*', '')}")
+    print(qr.decision(bars, rerun))
     out.parent.mkdir(parents=True, exist_ok=True)
     write_text(out, qr.writer_report(seeds, ns.version, writers))
     print(f"wrote {out}")

@@ -488,3 +488,63 @@ def test_first_try_bar_boundary(passes, clears):
     ]
     name, _, cleared = report.writer_bars(seeds, "w").results()[0]
     assert name.startswith("First-try pass") and cleared is clears
+
+
+# The M0 rerun's report (Build specs: Pilot decision rules, item 1, The rerun) -------------
+
+
+def test_rerun_strict_equivalence_hand_computed():
+    note_r = lambda who, eq, note: r(who, "pass", "pass", eq).model_copy(update={"notes": note})  # noqa: E731
+    seeds = [
+        bar_seed("S0056", "w", ["PASS"], "PASS", [True], [r("CN", "pass", "pass", True)] * 2),
+        bar_seed(
+            "S0057",
+            "w",
+            ["PASS"],
+            "PASS",
+            [True],
+            [note_r("CN", True, "Background only: FIL has no date"), r("LC", "pass", "pass", True)],
+        ),
+        bar_seed(
+            "S0058",
+            "w",
+            ["PASS"],
+            "PASS",
+            [True],
+            [note_r("CN", True, "background only? unsure"), r("LC", "pass", "pass", True)],
+        ),
+        bar_seed("S0059", "w", ["PASS"], "PASS", [True], [r("CN", "pass", "pass", False)] * 2),
+    ]
+    b = report.writer_bars(seeds, "w")
+    # Settled yes: S0056, S0057, S0058 (3 of 4). Strict: S0057's note starts with
+    # "background only:" (any case), so it counts as no; S0058's does not: 2 of 4.
+    assert b.equivalent == 0.75 and b.strict_equivalent == 0.5
+
+
+def test_rerun_decision_text_and_card():
+    good = report.WriterBars("glm-5.2", 20, 1.0, 1.0, 18, 1.0, 0.0, 0.0, 1.0, 18, 1.0)
+    bad = report.WriterBars("glm-5.2", 20, 0.5, 1.0, 18, 1.0, 0.0, 0.0, 0.8, 18, 0.7)
+    rerun = ("v0b", "v2")
+    assert report.decision([good], rerun) == (
+        "rerun of v0b with prompt set v2: glm-5.2 clears all five bars. "
+        "The team decides (P2.4a step 3); the rule allows no second revision."
+    )
+    assert report.decision([bad], rerun).startswith(
+        "rerun of v0b with prompt set v2: glm-5.2 misses first-try pass, pairs equivalent. "
+    )
+    # Not rated yet: the rerun waits like any version.
+    assert report.decision(
+        [report.WriterBars("w", 20, 1.0, 1.0, 18, 1.0, 0.0, 0.0, 1.0, 17)], rerun
+    ).startswith("Not decided yet: 1 of 18")
+
+    s = bar_seed("S0056", "glm-5.2", ["PASS"], "PASS", [True], [r("CN", "pass", "pass", True)] * 2)
+    s.provenance.planned_after, s.provenance.prompts = "v0b", "v2"
+    assert report.rerun_of([s]) == ("v0b", "v2")
+    card = report.writer_report([s], "v0d", ["glm-5.2"])
+    assert "**The M0 rerun.** This version was planned after `v0b`" in card
+    assert "For comparison with `v0b` only (not a bar): glm-5.2 pairs equivalent, strict, " in card
+    assert "rerun of v0b with prompt set v2: glm-5.2 clears all five bars." in card
+    s.provenance.planned_after = None
+    assert report.rerun_of([s]) is None and "M0 rerun" not in report.writer_report(
+        [s], "v0b", ["glm-5.2"]
+    )

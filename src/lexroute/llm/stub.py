@@ -24,10 +24,15 @@ FIXED_JSON: dict[str, dict] = {
             {"point": "FAKE STUB point one", "source": "CC-9001"},
             {"point": "FAKE STUB point two", "source": "CC-9002"},
         ],
+        # Prompt set v2's brief (a v1 reply's extra keys are ignored).
+        "ask": "FAKE STUB ask: can the owner make me leave right away?",
+        "key_facts": ["FAKE STUB fact: I rent a room", "FAKE STUB fact: the owner wants me out"],
     },
     "qgen_oos": {
         "situation": "FAKE STUB out-of-scope situation.",
         "legal_issue": "FAKE STUB out-of-scope issue.",
+        "ask": "FAKE STUB ask: how do I get this done?",
+        "key_facts": ["FAKE STUB fact: it expired", "FAKE STUB fact: I need it next month"],
         "answer_points": [
             {
                 "point": "The question falls outside the civil-law sources; seek the right help.",

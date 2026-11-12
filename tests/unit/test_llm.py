@@ -9,8 +9,9 @@ from lexroute.schemas import AnswerPoint
 
 # The keys each prompt's "Return only JSON" line asks for (Build specs: Prompt templates).
 EXPECTED_KEYS = {
-    "qgen_a": {"situation", "legal_issue", "answer_points"},
-    "qgen_oos": {"situation", "legal_issue", "answer_points"},
+    # The stub answers both prompt sets with set v2's keys; a v1 reply ignores the brief.
+    "qgen_a": {"situation", "ask", "key_facts", "legal_issue", "answer_points"},
+    "qgen_oos": {"situation", "ask", "key_facts", "legal_issue", "answer_points"},
     "qgen_b_en": {"question"},
     "qgen_b_fil": {"question"},
     "check": {"points", "all_supported"},

@@ -1,0 +1,29 @@
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in natural Filipino, the way Filipinos actually chat.
+
+SITUATION: {situation}
+WHAT THEY WANT TO KNOW: {ask}
+FACTS THE QUESTION MUST MENTION:
+{key_facts}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+CODE-SWITCHING LEVEL: {band}
+  low  = almost all Tagalog: at most 1 English word in a 15-word question, and only
+         where no common Tagalog word exists.
+  mid  = mostly Tagalog with a few English words: about 2 to 4 English words in a
+         15-word question.
+  high = heavy Taglish: 5 or more English words in a 15-word question, inside
+         Tagalog sentences.
+
+Rules:
+- Write directly in Filipino. Do not translate from English.
+- Casual, first person, 1-2 sentences, under 40 words.
+- Ask what they want to know. Mention every fact in the list, in your own words,
+  and no other fact that could change the answer.
+- No legal terms, no article numbers.
+
+Return only JSON: {"question": "..."}

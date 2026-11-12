@@ -14,6 +14,10 @@ HEADS = {
     "qgen_oos_v1": "For out-of-scope seeds, `qgen_oos_v1.txt`",
     "qgen_b_en_v1": "### Stage B, English: `qgen_b_en_v1.txt`",
     "qgen_b_fil_v1": "### Stage B, Filipino: `qgen_b_fil_v1.txt`",
+    "qgen_a_v2": "**Stage A: `qgen_a_v2.txt`**",
+    "qgen_oos_v2": "**Out of scope: `qgen_oos_v2.txt`**",
+    "qgen_b_en_v2": "**Stage B, English: `qgen_b_en_v2.txt`**",
+    "qgen_b_fil_v2": "**Stage B, Filipino: `qgen_b_fil_v2.txt`**",
     "check_v1": "### Necessity and answerability check: `check_v1.txt`",
 }
 

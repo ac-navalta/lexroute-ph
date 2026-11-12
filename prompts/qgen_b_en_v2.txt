@@ -1,0 +1,21 @@
+Here is a real person's situation. Write the one question they would type into a
+legal help chat, in English.
+
+SITUATION: {situation}
+WHAT THEY WANT TO KNOW: {ask}
+FACTS THE QUESTION MUST MENTION:
+{key_facts}
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+
+Rules:
+- Sound like a layperson: casual, first person, 1-2 sentences, under 40 words.
+- Ask what they want to know. Mention every fact in the list, in your own words,
+  and no other fact that could change the answer.
+- No legal terms, no article numbers, no "under the Civil Code".
+
+Return only JSON: {"question": "..."}
