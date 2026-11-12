@@ -59,6 +59,16 @@ CHECKS = [
 SPLIT = ["split"]
 REVIEW = ["naturalness", "equivalent", "reviewer", "notes"]
 COLUMNS = SPEC + STAGE_A + STAGE_B + CHECKS + SPLIT + REVIEW
+# Prompt set v2 adds the brief after the situation. A version's columns follow its seeds'
+# prompt set, so a v1 version's sheet keeps the header it was first pushed with.
+STAGE_A_V2 = ["situation", "ask", "key_facts", "legal_issue", "answer_points", "banned_terms"]
+COLUMNS_V2 = SPEC + STAGE_A_V2 + STAGE_B + CHECKS + SPLIT + REVIEW
+
+
+def columns_for(seeds: list[Seed]) -> list[str]:
+    return COLUMNS_V2 if any(s.provenance.prompts == "v2" for s in seeds) else COLUMNS
+
+
 PEOPLE = set(REVIEW) | {"fil_text"}  # what people may change in the review tab
 RATE_COLUMNS = [
     "seed_id",
@@ -121,7 +131,7 @@ def _cell(v) -> str:
     return str(v)
 
 
-def seed_row(s: Seed) -> dict[str, str]:
+def seed_row(s: Seed, columns: list[str] | None = None) -> dict[str, str]:
     sp, a, q, c, r = s.spec, s.stage_a, s.questions, s.checks, s.review
     row = {
         "seed_id": s.seed_id,
@@ -136,6 +146,8 @@ def seed_row(s: Seed) -> dict[str, str]:
         "fil_band_target": sp.fil_band_target,
         "out_of_scope": s.out_of_scope,
         "situation": a.situation if a else None,
+        "ask": a.ask if a else None,
+        "key_facts": "; ".join(a.key_facts) if a else None,
         "legal_issue": a.legal_issue if a else None,
         "answer_points": "; ".join(
             f"{p.point} [{p.source}]" if p.source else p.point for p in a.answer_points
@@ -157,7 +169,7 @@ def seed_row(s: Seed) -> dict[str, str]:
     for k in CHECKS:
         if k not in row:
             row[k] = getattr(c, k)
-    return {k: _cell(row[k]) for k in COLUMNS}
+    return {k: _cell(row[k]) for k in (columns or columns_for([s]))}
 
 
 def _as_dicts(rows: list[list[str]], columns: list[str], tab: str) -> list[dict[str, str]]:
@@ -190,18 +202,20 @@ def _write_if_changed(client: SheetClient, tab: str, rows: list[list[str]], colu
 
 
 def push_questions(client: SheetClient, seeds: list[Seed]) -> bool:
+    cols = columns_for(seeds)
     return _write_if_changed(
-        client, "questions", _grid(COLUMNS, [seed_row(s) for s in seeds]), COLUMNS
+        client, "questions", _grid(cols, [seed_row(s, cols) for s in seeds]), cols
     )
 
 
 def push_review(client: SheetClient, seeds: list[Seed]) -> bool:
     """Command columns from the JSONL; review columns and fil_text kept from the sheet for a
     row whose generated Filipino is unchanged (a regenerated row takes the new text)."""
-    old = {d["seed_id"]: d for d in _as_dicts(client.read("review"), COLUMNS, "review")}
+    cols = columns_for(seeds)
+    old = {d["seed_id"]: d for d in _as_dicts(client.read("review"), cols, "review")}
     rows = []
     for s in seeds:
-        row = seed_row(s)
+        row = seed_row(s, cols)
         prev = old.get(s.seed_id)
         if prev:
             for k in REVIEW:
@@ -210,7 +224,7 @@ def push_review(client: SheetClient, seeds: list[Seed]) -> bool:
             if prev["fil_generated"] == row["fil_generated"] and prev["fil_text"]:
                 row["fil_text"] = prev["fil_text"]
         rows.append(row)
-    return _write_if_changed(client, "review", _grid(COLUMNS, rows), COLUMNS)
+    return _write_if_changed(client, "review", _grid(cols, rows), cols)
 
 
 def pairs(raters: list[str]) -> list[tuple[str, str]]:
@@ -388,7 +402,7 @@ def pull_rate(client: SheetClient, seeds: list[Seed], raters: list[str]) -> Pull
 def pull_review(client: SheetClient, seeds: list[Seed]) -> PullResult:
     res = PullResult()
     by_id = {s.seed_id: s for s in seeds}
-    for n, d in enumerate(_as_dicts(client.read("review"), COLUMNS, "review"), 2):
+    for n, d in enumerate(_as_dicts(client.read("review"), columns_for(seeds), "review"), 2):
         where = f"review row {n} ({d['seed_id']})"
         s = by_id.get(d["seed_id"])
         if s is None:

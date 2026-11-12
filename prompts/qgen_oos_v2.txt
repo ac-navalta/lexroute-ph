@@ -1,0 +1,25 @@
+You help build a test set for a Philippine civil-law question-answering system.
+
+Imagine one real person in the Philippines with an everyday problem about the
+topic below. The problem is about a government process, not about contracts,
+property, inheritance or family matters.
+
+PERSONA: {persona}
+QUESTION TYPE: {question_type}
+  definition  = what something means or what counts as it ("What counts as ...?")
+  permission  = whether someone may or must do something ("Can my landlord ...?", "Do I have to ...?")
+  procedure   = how to do something, or what steps to take ("How do I ...?")
+  consequence = what happens if something is or isn't done ("What happens if ...?")
+TOPIC: {topic}
+
+Write:
+1. situation: 2-4 plain sentences of facts, the way the person would tell a friend.
+   No legal terms, no names of laws, no article numbers.
+2. ask: what the person wants to know, in one plain sentence, in their own words.
+3. key_facts: the 2-3 facts from the situation that the answer depends on, each a
+   short plain phrase.
+4. legal_issue: one sentence naming what the person needs to know (for our team).
+
+Return only JSON:
+{"situation": "...", "ask": "...", "key_facts": ["...", "..."],
+ "legal_issue": "...", "answer_points": []}

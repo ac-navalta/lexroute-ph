@@ -13,7 +13,13 @@ from lexroute.llm.base import LLMError
 from lexroute.llm.stub import StubBackend
 from lexroute.questions import load_seeds, writers
 from lexroute.questions.plan import Article
-from lexroute.questions.stage_a import BannedTerms, contains_banned, reply_problem
+from lexroute.questions.stage_a import (
+    ROLE_WORDS,
+    TERMS_OF_ART,
+    BannedTerms,
+    contains_banned,
+    reply_problem,
+)
 from lexroute.schemas import CallLogLine, Seed, SeedSpec
 
 PLAN = [
@@ -430,10 +436,12 @@ def test_no_provision_text_reaches_stage_b(planned, monkeypatch):
     assert cli.main(STAGE_A) == 0 and cli.main(STAGE_B) == 0
     prompts = [p for b in made.values() for p in b.stage_b_prompts]
     assert len(prompts) == 55 * 2
+    _assert_no_provision_text(load_seeds("v0"), prompts)
 
+
+def _assert_no_provision_text(seeds, prompts):
     from lexroute.questions.stage_a import load_sources
 
-    seeds = load_seeds("v0")
     articles, passages, _ = load_sources(seeds)
     texts = [a.text for a in articles.values()] + [p.text for p in passages.values()]
     runs = set()
@@ -467,3 +475,180 @@ def test_stage_b_failures_are_reported(planned, monkeypatch, capsys):
         _use(monkeypatch, lambda k, p=prompt: StubBackend(model=k, responses={p: "{}"}))
         assert cli.main([*STAGE_B, "--limit", "1"]) == 1
         assert f"({lang}: no question)" in capsys.readouterr().out
+
+
+# Prompt set v2 (Build specs: Prompt set v2; Banned terms, from prompt set v2) -------------
+
+PLAN_V2 = [*PLAN[:3], "v0d", *PLAN[4:7], "20", *PLAN[8:-1], "glm-5.2"]
+PLAN_V2 += ["--after", "v0", "--prompts", "v2"]
+STAGE_A_V2 = ["questions", "stage-a", "--version", "v0d", "--backend", "stub"]
+STAGE_B_V2 = ["questions", "stage-b", "--version", "v0d", "--backend", "stub"]
+
+
+@pytest.fixture
+def planned_v2(planned):
+    assert cli.main(PLAN_V2) == 0
+    return planned
+
+
+def test_v2_banned_terms_are_legal_words_and_multi_word_terms():
+    bt = BannedTerms(
+        {
+            "CC-9001": art(
+                "CC-9001", "The lessee holds the usufruct of the kupa lomi kupa.", "Fake tenancy"
+            ),
+            "CC-9002": art("CC-9002", "fake"),
+            "CC-9003": art("CC-9003", "A quasi-delict and the damage done.", "Damage"),
+        }
+    )
+    # Every two-word term of CC-9001 has df 1, so they tie and sort by text; then the whole
+    # heading, the role word and the term of art. No single TF-IDF word (kupa, holds).
+    assert bt.for_article("CC-9001", "v2") == [
+        "holds usufruct",
+        "kupa lomi",
+        "lessee holds",
+        "lomi kupa",
+        "usufruct kupa",
+        "fake tenancy",
+        "lessee",
+        "usufruct",
+    ]
+    # A one-word heading adds nothing; a hyphenated term of art counts; "damage" is not banned.
+    terms = bt.for_article("CC-9003", "v2")
+    assert "quasi-delict" in terms and "damage" not in terms
+    assert all(" " in t for t in terms if t != "quasi-delict")
+    assert "kupa" in bt.for_article("CC-9001")  # v1 is unchanged
+
+
+def _v2_seed(level="L2", units=("CC-9001", "CC-9002")):
+    s = Seed(
+        seed_id="S0056",
+        spec=SeedSpec(
+            writer="glm-5.2",
+            level=level,
+            source_units=list(units),
+            persona="tenant",
+            question_type="permission",
+            fil_band_target="low",
+        ),
+    )
+    s.provenance.prompts = "v2"
+    return s
+
+
+V2_GOOD = {
+    "situation": "I rent a room and the owner kept my deposit.",
+    "ask": "Can the owner keep my deposit?",
+    "key_facts": ["the crack was there before I moved in", "I paid the deposit"],
+    "legal_issue": "FAKE",
+    "answer_points": [{"point": "a", "source": "CC-9001"}, {"point": "b", "source": "CC-9002"}],
+}
+SOURCES = "[CC-9001] FAKE the lessee must return the whole deposit when the lease ends here."
+
+
+def test_v2_stage_a_reply_checks():
+    seed = _v2_seed()
+    assert reply_problem(seed, V2_GOOD, ["lessee"], SOURCES) is None
+    copied = "they must return the whole deposit when the lease ends"
+    cases = [
+        ({**V2_GOOD, "ask": " "}, "no ask"),
+        ({**V2_GOOD, "key_facts": ["one"]}, "key_facts must be a list of 2-3 facts"),
+        ({**V2_GOOD, "key_facts": ["a", "b", "c", "d"]}, "2-3 facts"),
+        ({**V2_GOOD, "key_facts": ["a", ""]}, "2-3 facts"),
+        ({**V2_GOOD, "ask": "Can the lessee keep it?"}, "the ask uses banned terms: lessee"),
+        ({**V2_GOOD, "key_facts": ["a", "under Article 1670"]}, "key fact 2 names an article"),
+        ({**V2_GOOD, "key_facts": ["a", copied]}, "key fact 2 repeats 8 or more words"),
+        ({**V2_GOOD, "situation": f"FAKE: {copied}."}, "the situation repeats 8 or more"),
+        (
+            {**V2_GOOD, "answer_points": [{"point": "a", "source": "CC-9001"}] * 2},
+            "cite only one source",
+        ),
+    ]
+    for data, msg in cases:
+        assert msg in reply_problem(seed, data, ["lessee"], SOURCES)
+    # Seven words in a row from the source are allowed.
+    seven = {**V2_GOOD, "ask": "Must they return the whole deposit when the lease?"}
+    assert reply_problem(seed, seven, [], SOURCES) is None
+    # An L1 seed may cite one source; a v1 seed needs no brief.
+    l1 = _v2_seed("L1", ("CC-9001",))
+    one = {**V2_GOOD, "answer_points": [{"point": "a", "source": "CC-9001"}] * 2}
+    assert reply_problem(l1, one, [], SOURCES) is None
+    v1 = _v2_seed()
+    v1.provenance.prompts = "v1"
+    assert reply_problem(v1, {k: v for k, v in V2_GOOD.items() if k != "ask"}, []) is None
+
+
+def test_v2_stage_a_then_b_with_stub_writers(planned_v2):
+    assert cli.main(STAGE_A_V2) == 0 and cli.main(STAGE_B_V2) == 0
+    seeds = load_seeds("v0d")
+    assert len(seeds) == 20
+    for s in seeds:
+        assert s.stage_a.ask and len(s.stage_a.key_facts) == 2
+        assert all(" " in t or t in ROLE_WORDS | TERMS_OF_ART for t in s.stage_a.banned_terms)
+    log = io.read_jsonl("data/qgen_calls_v0d.jsonl", CallLogLine)
+    assert {(x.step, x.prompt_version) for x in log} == {
+        ("stage_a", "qgen_a_v2"),
+        ("stage_b_en", "qgen_b_en_v2"),
+        ("stage_b_fil", "qgen_b_fil_v2"),
+    }
+    b_en = next(x.prompt for x in log if x.step == "stage_b_en")
+    facts = load_seeds("v0d")[0].stage_a.key_facts
+    assert "WHAT THEY WANT TO KNOW: FAKE STUB ask" in b_en
+    assert f"FACTS THE QUESTION MUST MENTION:\n- {facts[0]}\n- {facts[1]}\nPERSONA:" in b_en
+    # The earlier v1 version is untouched by v2 and still uses the v1 files.
+    assert all(s.provenance.prompts == "v1" and s.stage_a is None for s in load_seeds("v0"))
+
+
+def test_v2_out_of_scope_uses_the_v2_file(tmp_path):
+    from lexroute.questions.stage_a import build_prompt
+
+    s = _v2_seed("L1", ())
+    s.out_of_scope, s.spec.topic = True, "passport renewal"
+    name, prompt = build_prompt(s, "", [])
+    assert name == "qgen_oos_v2" and '"ask": "...", "key_facts"' in prompt
+
+
+class LeakyBrief(Leaky):
+    """Leaks a run of the sources into a key fact as well, as a careless writer might."""
+
+    def reply_for(self, prompt_name, prompt):
+        reply = super().reply_for(prompt_name, prompt)
+        if not prompt_name.startswith("qgen_a"):
+            return reply
+        data = json.loads(reply)
+        sources = prompt.split("SOURCES:\n", 1)[1].split("\n\nBANNED TERMS", 1)[0]
+        body = sources.split("] ", 1)[1].split()
+        data["ask"] = "FAKE: can they do that?"
+        data["key_facts"] = ["FAKE: I rent", " ".join(body[:10])]
+        return json.dumps(data)
+
+
+def test_v2_no_provision_text_reaches_stage_b(planned_v2, monkeypatch, capsys):
+    """CLAUDE.md rule 7 for prompt set v2: a brief that copies the sources is refused, and
+    nothing of the sources, IDs, legal issue or answer points reaches a Stage B prompt."""
+    made = {}
+    _use(monkeypatch, lambda k: made.setdefault(k, LeakyBrief(model=k)))
+    assert cli.main(STAGE_A_V2) == 1
+    assert "key fact 2 repeats 8 or more words of a source" in capsys.readouterr().out
+    assert not any(s.stage_a for s in load_seeds("v0d"))
+
+    made.clear()
+    _use(monkeypatch, lambda k: made.setdefault(k, Leaky(model=k)))
+    monkeypatch.setattr(Leaky, "reply_for", _with_brief(Leaky.reply_for))
+    assert cli.main(STAGE_A_V2) == 0 and cli.main(STAGE_B_V2) == 0
+    prompts = [p for b in made.values() for p in b.stage_b_prompts]
+    assert len(prompts) == 20 * 2
+    _assert_no_provision_text(load_seeds("v0d"), prompts)
+
+
+def _with_brief(reply_for):
+    def wrapped(self, prompt_name, prompt):
+        reply = reply_for(self, prompt_name, prompt)
+        if prompt_name.startswith("qgen_a"):
+            data = json.loads(reply)
+            data["ask"] = "FAKE: can the owner make me leave?"
+            data["key_facts"] = ["FAKE: I rent a room", "FAKE: the owner wants me out"]
+            return json.dumps(data)
+        return reply
+
+    return wrapped

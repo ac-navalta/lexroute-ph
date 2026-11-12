@@ -259,3 +259,44 @@ def test_option_errors(fake, capsys):
     assert cli.main([*PULL, "--tab", "grading"]) == 1
     assert "not implemented yet" in capsys.readouterr().err
     assert cli.main([*PUSH, "--dry-run"]) == 0 and cli.main([*PULL, "--dry-run"]) == 0
+
+
+# Prompt set v2: the brief's two columns, only in a v2 version ------------------------------
+
+
+def _seed(prompts, ask=None, facts=()):
+    from lexroute.schemas import AnswerPoint, Seed, SeedSpec, StageA
+
+    s = Seed(
+        seed_id="S0056",
+        spec=SeedSpec(
+            writer="glm-5.2",
+            level="L1",
+            source_units=["CC-9101"],
+            persona="tenant",
+            question_type="permission",
+            fil_band_target="low",
+        ),
+        stage_a=StageA(
+            situation="FAKE situation.",
+            legal_issue="FAKE issue.",
+            answer_points=[AnswerPoint(point="FAKE", source="CC-9101")],
+            ask=ask,
+            key_facts=list(facts),
+        ),
+    )
+    s.provenance.prompts = prompts
+    return s
+
+
+def test_v2_columns_hold_the_brief_and_v1_columns_are_unchanged():
+    v2 = _seed("v2", "FAKE: can he?", ["FAKE fact one", "FAKE fact two"])
+    client = sh.FakeSheet()
+    assert sh.push_questions(client, [v2])
+    head, row = client.read("questions")
+    assert head == sh.COLUMNS_V2 and head.index("ask") == head.index("situation") + 1
+    got = dict(zip(head, row, strict=True))
+    assert got["ask"] == "FAKE: can he?" and got["key_facts"] == "FAKE fact one; FAKE fact two"
+    assert sh.columns_for([_seed("v1")]) == sh.COLUMNS and "ask" not in sh.COLUMNS
+    # The review tab round-trips with the v2 header.
+    assert sh.push_review(client, [v2]) and not sh.pull_review(client, [v2]).changed

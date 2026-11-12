@@ -153,6 +153,9 @@ class StageA(Record):
     legal_issue: str
     answer_points: list[AnswerPoint]
     banned_terms: list[str] = Field(default_factory=list)
+    # Prompt set v2 only (Build specs, Prompt set v2): the brief both Stage B calls receive.
+    ask: str | None = None
+    key_facts: list[str] = Field(default_factory=list)
 
 
 class QuestionEN(Record):
@@ -256,6 +259,8 @@ class GenCall(Record):
 
 class SeedProvenance(Record):
     corpus_version: str | None = None
+    prompts: Literal["v1", "v2"] = "v1"  # the prompt set (Build specs, Prompt sets)
+    planned_after: str | None = None  # `questions plan --after vA`: the M0 rerun (P2.4a)
     segmentation: Literal["cues", "fallback"] | None = None  # L3 seeds: the decision's
     stage_a_units: list[str] = Field(default_factory=list)
     try_: int = Field(default=1, alias="try", ge=1)

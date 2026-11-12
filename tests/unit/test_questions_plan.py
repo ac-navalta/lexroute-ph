@@ -193,8 +193,10 @@ def test_shortfall_is_reported_not_fatal():
     [
         ({"n": 40}, "only the M0 grid"),
         ({"books": ("IV", "III")}, "set for IV,III,II"),
-        ({"writers": ("glm-5.2",)}, "two different writers"),
-        ({"writers": ("glm-5.2", "glm-5.2")}, "two different writers"),
+        ({"writers": ()}, "one writer, or two different writers"),
+        ({"writers": ("glm-5.2", "glm-5.2")}, "one writer, or two different writers"),
+        ({"prompts": "v3"}, "the prompt sets are v1, v2"),
+        ({"n": 20}, "needs --after"),
     ],
 )
 def test_bad_inputs(kw, msg):
@@ -285,3 +287,131 @@ def test_command_reports_a_grid_error(tmp_path, repo_configs, capsys):
     write_plan_corpus(Path("data"), "vt")
     assert cli.main([*ARGS[:7], "40", *ARGS[8:]]) == 1
     assert "only the M0 grid" in capsys.readouterr().err
+
+
+# The M0 rerun (prompt set v2, --after; Build specs: Every tunable number, M0 rerun) ----------
+
+
+def test_shares_run_counts_consecutive_words():
+    a = qp.words("One two three four five six")
+    assert qp.shares_run(a, qp.words("zero ONE two three four, nine"), 4)
+    assert not qp.shares_run(a, qp.words("zero one two three nine four five six"), 4)
+    assert not qp.shares_run(a, qp.words("one two three"), 4)  # shorter than the run
+
+
+@pytest.fixture(scope="module")
+def rerun(plan):
+    return make(n=20, writers=("glm-5.2",), prompts="v2", after=("v0", plan.seeds, set()))
+
+
+def test_the_rerun_grid_is_met_exactly(rerun):
+    seeds = rerun.seeds
+    assert len(seeds) == 20 and not any(s.out_of_scope for s in seeds)
+    assert {s.spec.writer for s in seeds} == {"glm-5.2"}
+    for lv, bands in qp.RERUN_BANDS.items():
+        mine = [s for s in seeds if s.spec.level == lv]
+        assert Counter(s.spec.fil_band_target for s in mine) == Counter(bands)
+        assert Counter(s.spec.book for s in mine) == Counter(qp.RERUN_BOOKS[lv])
+    assert Counter(s.spec.question_type for s in seeds) == Counter(
+        {t: 5 for t in qp.QUESTION_TYPES}
+    )
+    assert all(s.provenance.prompts == "v2" and s.provenance.planned_after == "v0" for s in seeds)
+
+
+def test_the_rerun_draws_new_articles_and_numbers_after(plan, rerun):
+    before = {s.spec.primary_article for s in plan.seeds}
+    assert not before & {s.spec.primary_article for s in rerun.seeds}
+    assert sorted(s.seed_id for s in rerun.seeds) == [f"S{k:04d}" for k in range(56, 76)]
+    by_id = [s.spec.level for s in sorted(rerun.seeds, key=lambda s: s.seed_id)]
+    assert by_id != sorted(by_id)  # IDs were given in a shuffled order
+
+
+def test_the_rerun_also_skips_the_earlier_plans_primaries(plan, rerun):
+    """A primary article named only in the earlier plan CSV (e.g. before a relabel) is not
+    drawn either."""
+    drawn = rerun.seeds[0].spec.primary_article
+    p = make(n=20, writers=("glm-5.2",), prompts="v2", after=("v0", plan.seeds, {drawn}))
+    assert drawn not in {s.spec.primary_article for s in p.seeds}
+    assert p.after_primaries == rerun.after_primaries + 1
+
+
+def test_the_rerun_prefers_decisions_the_earlier_version_did_not_use(plan, rerun):
+    used = {u for s in plan.seeds for u in s.spec.source_units if u.startswith("GR-")}
+    l3 = [s.spec.source_units[1] for s in rerun.seeds if s.spec.level == "L3"]
+    fresh = [d for d in l3 if d not in used]
+    assert len(l3) == 6 and len(fresh) >= 1
+
+
+def test_rerun_summary_lines(rerun):
+    text = "\n".join(qp.summary(rerun))
+    assert "seeds: 20 (20 in scope + 0 out of scope)" in text
+    assert "  L3: 6  books IV 4 / III 1 / II 1  bands low 2 / mid 2 / high 2" in text
+    assert "writers: glm-5.2 20 + 0 out of scope" in text
+    assert "(prompt set v2: L3 pairs left out because every citing passage quotes 12+ " in text
+    assert "seed IDs S0056-S0075" in text
+
+
+def _quoting_corpus():
+    """The FAKE corpus with one ruling passage that quotes the first article it cites."""
+    st, me, pa, g = build_plan_corpus()
+    text = {u.cite_id: u.text for u in st}
+    ruling = next(p for p in pa if p.segment == "ruling" and p.cites)
+    quoted = ruling.cites[0]
+    ruling.cites = [quoted]  # it now cites only the article it quotes
+    ruling.text = f"FAKE. The article provides: {text[quoted]} FAKE."
+    return (st, me, pa, g), quoted, ruling
+
+
+def test_the_quote_filter_drops_a_pair_whose_only_passage_quotes():
+    corpus, quoted, ruling = _quoting_corpus()
+    pair = (quoted, ruling.cite_id)
+    v1 = make(corpus)
+    v2 = make(corpus, prompts="v2")
+    book = next(u.book for u in corpus[0] if u.cite_id == quoted)
+    assert pair in v1.pools.l3[book] and pair not in v2.pools.l3[book]
+    assert v1.pools.l3_quoting is None and v2.pools.l3_quoting[book] == 1
+    assert "every citing passage quotes" not in "\n".join(qp.summary(v1))
+
+
+def test_l3_passages_leave_out_a_quoting_passage():
+    from lexroute.schemas import DecisionPassage
+
+    art = "FAKE one two three four five six seven eight nine ten eleven twelve thirteen"
+
+    def p(uid, text):
+        return DecisionPassage(
+            unit_id=uid, cite_id="GR-000001", segment="ruling", part=1, text=text, cites=["CC-1"]
+        )
+
+    ps = [
+        p("GR-000001:ruling:1", "It says: one two three four five six seven eight nine ten eleven"),
+        p(
+            "GR-000001:ruling:2",
+            "FAKE one two three four five six seven eight nine ten eleven twelve",
+        ),
+    ]
+    assert qp.l3_passages("CC-1", "GR-000001", ps) == [p.unit_id for p in ps]
+    assert qp.l3_passages("CC-1", "GR-000001", ps, art) == ["GR-000001:ruling:1"]
+
+
+def test_command_plans_the_rerun_after_an_earlier_version(tmp_path, repo_configs, capsys):
+    write_plan_corpus(Path("data"), "vt")
+    assert cli.main(ARGS) == 0
+    capsys.readouterr()
+    rerun = [*ARGS[:3], "v0d", *ARGS[4:7], "20", *ARGS[8:-1], "glm-5.2"]
+    rerun += ["--after", "v0", "--prompts", "v2"]
+    assert cli.main(rerun) == 0
+    out = capsys.readouterr().out
+    assert "prompt set v2" in out and "seed IDs S0056-S0075" in out
+    assert "out-of-scope topics" not in out
+    seeds = io.read_jsonl("data/questions_v0d.jsonl", Seed)
+    assert len(seeds) == 20 and all(s.provenance.planned_after == "v0" for s in seeds)
+
+
+def test_command_refuses_a_bad_after(tmp_path, repo_configs, capsys):
+    write_plan_corpus(Path("data"), "vt")
+    base = [*ARGS[:7], "20", *ARGS[8:-1], "glm-5.2", "--prompts", "v2"]
+    assert cli.main([*base, "--after", "v0b"]) == 1
+    assert "data/questions_v0b.jsonl not found" in capsys.readouterr().err.replace("\\", "/")
+    assert cli.main([*base, "--after", "v0"]) == 1
+    assert "must be an earlier one" in capsys.readouterr().err
