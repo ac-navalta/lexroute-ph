@@ -58,7 +58,7 @@ Almost every code file belongs to one station:
 | 2 Cut into cards | Turn pages into article cards and labelled decision passages | `ingest/` | ✅ |
 | 3 Index | Build keyword and meaning search over the cards | `index/` | ✅ |
 | Q Questions | Plan the seeds, have the AI writers draft situations and questions (at M0 scale one writer, GLM 5.2), check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 and RS-05b; the rerun RS-10 |
-| 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py` | 🔲 mostly not built |
+| 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py` | ⚙️ `features.py` built (P3.1); the rest not yet |
 | 5 Grade | Score retrieval and citations; run the statistics | `eval/` | ✅ partly |
 
 ### What a card looks like
@@ -156,6 +156,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `registry.py` | ✅ | Keeps the run logbook `runs/registry.csv`: every run gets a row before it starts |
 | `cards.py` | ✅ | Writes the corpus card |
 | `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, also on Colab; or plain lines in a log (`LEXROUTE_PLAIN=1` forces plain) |
+| `features.py` | ✅ | Start of station 4 (P3.1). Turns a question into numbers for the router, with no AI call: its language, how English it is (the code-switch ratio), length, clauses, connectives (*if*, *kung*), legal words from a glossary, an article or G.R. number, the question type (*paano kung* = what if), and a quick test search (do the keyword and meaning searches agree?). Rules and word lists in CONVENTIONS, *Router features* |
 | `assemble.py` | ✅ | End of station 4, built early: merges result lists (a card ranked high in several lists rises; "RRF"), removes duplicates, keeps within budget, labels cards `[CC-1673]` for citing, and abstains when evidence is weak |
 | `scrape/cache.py` | ✅ | Station 1. The polite downloader: robots.txt first, 5 s between requests, one retry, saves every page, never overwrites |
 | `scrape/statutes.py` | ✅ | Downloads the Civil Code and Family Code pages; records them in `sources.csv` |
@@ -197,6 +198,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `conftest.py` | ✅ | Blocks all internet during tests and gives each test a throwaway folder (added after the accidental live crawl). Also builds a FAKE library big enough for the M0 question grid (90 articles, 30 decisions) |
 | `fixtures/raw/` | ✅ | Real LawPhil pages saved byte for byte: Civil Code, Family Code, 14 decisions, 8 listing pages |
 | `fixtures/golden/cc_1673.json` | ✅ | The answer key for Article 1673's card |
+| `unit/test_features.py` | ✅ | The router features on FAKE Filipino and English questions: *i-evict* and *nag-file* count as English, *nang/ng* and the enclitics as Tagalog, *paano kung* is a consequence, the glossary's size and its left-out persona words, and the quick-search numbers worked by hand |
 | `unit/test_questions_*.py`, `test_codeswitch.py`, `test_families.py`, `test_api_backend.py` | ✅ | The question code: the M0 grid, the no-provision-text proof (rule 7), every check and status, the code-switch fixtures (*i-evict*, *magfile*, *isang*, …), the sheet against a fake sheet, the API backend against a fake connection |
 | `fixtures/corpus_small.jsonl` | ✅ | A fake mini-library (30 articles, 10 passages, nonsense words marked FAKE) for testing search without real law |
 
@@ -218,7 +220,6 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 
 | Planned | Step |
 | --- | --- |
-| `features.py`: a question's language, code-switch ratio, complexity | P3.1 |
 | `routes/r1.py`, `r2.py`, `r3.py`: the three search routes | P3.2–P3.4 |
 | `router.py`: rule router now; learned routers C6/C7 at full scale | P3.8, P5 |
 | `generate.py`: the answer writer (its prompt files join `prompts/`) | P3.6 |

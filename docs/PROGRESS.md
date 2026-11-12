@@ -426,6 +426,7 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
+  - [x] P3.1 features (2026-11-12): `features.py` (language, code-switch ratio for every question, tokens, clauses, connectives, glossary hits, article references, question-type cues, probe features from R1's two lists) and `tests/unit/test_features.py` (100% coverage). Rules in CONVENTIONS, *Router features*. The glossary's everyday words wait for the team's boxes in CONVENTIONS.
 - [ ] The generator wrapper, with vLLM, API and stub backends, and the `thinking`, `decoding` and `aux_thinking` settings. *(The interface and stub are done.)*
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
@@ -541,3 +542,9 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
   - **The check report** is rewritten on every `check` run (a derived card).
   - **The stub writer** follows its prompt (cites the seed's sources, writes Filipino in the asked band, answers checks from the sources it was given) and numbers its questions, so rehearsals behave like a real run.
 - Prompt set v2 (2026-11-12): the word-run rules (L3 quote filter, Stage A source-run guard) count lower-cased runs of letters and digits, accented letters included; a one-word heading adds no banned term; a term of art or role word counts when the article has it or its plural; `background only:` is matched at the start of a note, in any case; the stub writer answers both prompt sets with v2's keys (a v1 reply ignores the brief); `questions plan` accepts one writer for either grid.
+- Session 5, P3.1 (router features):
+  - **Clauses:** the period of a common abbreviation (*Art.*, *No.*, *G.R.*, *e.g.* …) and punctuation between two digits don't split a clause (CONVENTIONS).
+  - **Connectives:** *tapos* is left off the Filipino list (as often "finished" as "and then"); *bago* (also "new") stays, a known miss.
+  - **Glossary hits:** every occurrence counts; an English entry also hits with *-s* or *-es*; a hyphenated word also hits by its last part (*i-evict* → *evict*); unhyphenated affixed forms (*nagrent*) are a known miss.
+  - **Probe:** `probe_agree` compares the raw lists' top 10s (before the `per_list_k` cut); the law of a statute is its `cite_id` before the dash, so the probe needs only `cite_id` and `type` from a unit.
+  - **Not changed:** the code-switch counter reads the period inside *G.R.* as a sentence end, so *R* and *No* there are counted as English words. It is P2.4's counter, used unchanged; generated questions rarely contain G.R. numbers.
