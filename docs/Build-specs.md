@@ -1044,16 +1044,18 @@ The index check uses no hand-written questions (the question set is fully synthe
 
 | Feature | Meaning |
 | --- | --- |
-| `lang` | `en` or `fil` |
-| `cs_ratio` | code-switch ratio (0 for English) |
+| `lang` | `en` or `fil`, by language ID on the whole question (never the question's label) |
+| `cs_ratio` | code-switch ratio, English ÷ (English + Tagalog), for every question, so about 1 for English; with no counted words, 1 for `en` and 0 for `fil` (decided 2026-11-12) |
 | `n_tokens`, `n_clauses`, `n_connectives` | length and structure |
-| `n_legal_terms`, `has_article_ref` | glossary hits; explicit article or G.R. number |
+| `n_legal_terms`, `has_article_ref` | glossary hits (the 36 fixed words of *Banned terms* plus 74 everyday Civil Code words in English and Filipino; decided 2026-11-12); explicit article or G.R. number |
 | `qtype_*` | one-hot question type: definition, permission, procedure, consequence, other |
 | `probe_top1`, `probe_gap12` | top fused score of a cheap hybrid probe; gap between ranks 1 and 2 |
 | `probe_agree` | overlap of the BM25 and dense top-10 IDs (Jaccard) |
 | `probe_decision_share`, `probe_n_laws` | share of decisions in the top 10; number of distinct laws in the top 10 |
 
 The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of them.
+
+The counting rules, word lists, question-type cues and the glossary are in `CONVENTIONS.md` (*Router features*). The probe is R1's two lists (BM25 and dense on the question as written, each cut to `retrieval.per_list_k`), fused with RRF. `features.py` computes the probe features from those lists; the search itself is R1's (P3.2).
 
 ### Silver labels and router training (`router.py`; P5.2–P5.4)
 
