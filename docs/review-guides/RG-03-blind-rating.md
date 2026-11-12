@@ -5,10 +5,10 @@
 | **Step** | P2.4a (Writer and band check), step 2: two blind raters per seed |
 | **Reviewed** | Your own `rate_<initials>` tab in the question sheet (`rate_CN`, `rate_LC` or `rate_EE`), set up by run sheet [RS-07](../runsheets/RS-07-question-sheet.md) |
 | **Who** | Each of the three members, alone |
-| **Time** | First round (`v0b`): about an hour, about 37 seeds at 1–2 minutes each. Rerun (`v0c`, 20 seeds): about 13–14 seeds each, 20–30 minutes. Either way, a second, short round (a few seeds) if your ratings are needed to settle a disagreement |
+| **Time** | First round (`v0b`): about an hour, about 37 seeds at 1–2 minutes each. Rerun (`v0d`, 20 seeds): about 13–14 seeds each, 20–30 minutes. Either way, a second, short round (a few seeds) if your ratings are needed to settle a disagreement |
 | **You need** | A browser and the sheet link. No code |
 
-**Two rounds.** The first round rated `v0b` (2026-11-11). The writer missed the equivalence bar, so its prompts were revised and 20 new seeds were written (questions `v0c`). The rerun is rated the same way, in a new sheet with its own `rate_` tabs. The rules below are unchanged; the equivalence section now has real examples from the first round.
+**Two rounds.** The first round rated `v0b` (2026-11-11). The writer missed the equivalence bar, so its prompts were revised and 20 new seeds were written (questions `v0d`). The rerun is rated the same way, in a new sheet with its own `rate_` tabs. The rules below are unchanged; the equivalence section now has real examples from the first round.
 
 ## Why this check matters
 

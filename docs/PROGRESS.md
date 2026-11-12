@@ -415,11 +415,11 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 **Next (the user's real runs, in order):** RS-05b (make `v0b`, then Stage A and B for the 27 reassigned seeds); tag `m0-p2.4e` after this merge (never move a tag) and RS-06 with `--checker own`; RS-07; RG-03 (all three members); RS-08, which ticks gate G2a. Still open: about US$0.12 owed to OpenRouter for MiniMax's Stage A calls.
 
-**Writer check (2026-11-11, RS-07 and RS-08; reports ac-navalta/lexroute-ph#31 and ac-navalta/lexroute-ph#32).** 39 PASS seeds rated blind, two raters each, with one settling round of 15. GLM 5.2 missed first-try pass (53%) and equivalence (64%); band cut-offs kept. Team decisions (2026-11-12): prompt set `v2` (a shared brief from Stage A, banned terms limited to legal and multi-word terms, an L3 quote filter and an L3 answer-point rule), RG-03 examples, and a 20-seed rerun as questions `v0c`. The raters' fix suggestions in `notes` are applied in the sheet after the rerun decision. Spec first: this PR (Build specs, Runbook P2.2–P2.4a, Design, Evidence, RG-03); code, the `_v2` prompt files and the run sheets follow.
+**Writer check (2026-11-11, RS-07 and RS-08; reports ac-navalta/lexroute-ph#31 and ac-navalta/lexroute-ph#32).** 39 PASS seeds rated blind, two raters each, with one settling round of 15. GLM 5.2 missed first-try pass (53%) and equivalence (64%); band cut-offs kept. Team decisions (2026-11-12): prompt set `v2` (a shared brief from Stage A, banned terms limited to legal and multi-word terms, an L3 quote filter and an L3 answer-point rule), RG-03 examples, and a 20-seed rerun as questions `v0d`. The raters' fix suggestions in `notes` are applied in the sheet after the rerun decision. Spec first: this PR (Build specs, Runbook P2.2–P2.4a, Design, Evidence, RG-03); code, the `_v2` prompt files and the run sheets follow.
 
 - [ ] Prompt set `v2` and `questions plan --after --prompts` (Build specs, *Code acceptance checklist*, Session 4).
 - [ ] Run sheets for the rerun (plan, Stage A and B, check, sheet, report), tested on fixtures.
-- [ ] The rerun: `v0c` planned, generated, checked, rated (RG-03), reported; the team's decision; gate G2a.
+- [ ] The rerun: `v0d` planned, generated, checked, rated (RG-03), reported; the team's decision; gate G2a.
 
 **Next:** approve this spec PR; then Claude builds set `v2` on fixtures; then the rerun run sheets.
 
