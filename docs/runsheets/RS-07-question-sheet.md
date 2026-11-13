@@ -111,6 +111,8 @@ The code hides the writer, but anyone with the sheet can open another member's t
 
 ## If something doesn't match
 
+**Not a fault, fix and push again:** `error: no sheet with ID '…' that the service account can open`. The ID in `.env` is wrong, or the sheet isn't shared with the service account. The message names the three things to check (steps 2 and 3).
+
 Stop and file a Run report if:
 
 - push fails with `header row …` (someone edited a tab's header: undo it);
