@@ -24,8 +24,24 @@ def now_iso() -> str:
     return dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def installed_vcs() -> dict[str, str]:
+    """The tag and commit pip recorded when it installed the package from git (Colab runs
+    from the Drive folder, not a checkout). Only `vcs_info` is read: the install URL itself
+    can hold a token."""
+    import importlib.metadata as md
+    import json
+
+    try:
+        raw = md.distribution("lexroute").read_text("direct_url.json")
+        vcs = json.loads(raw or "{}").get("vcs_info") or {}
+    except (md.PackageNotFoundError, ValueError):
+        return {}
+    return {k: str(vcs[k]) for k in ("requested_revision", "commit_id") if vcs.get(k)}
+
+
 def git_commit(short: int = 7) -> str:
-    """The current commit's short hash, or 0000000 outside a git checkout."""
+    """The current commit's short hash: from the git checkout, else from the pip install
+    record (Colab), else 0000000."""
     try:
         out = subprocess.run(
             ["git", "rev-parse", f"--short={short}", "HEAD"],
@@ -33,9 +49,12 @@ def git_commit(short: int = 7) -> str:
             text=True,
             check=True,
         )
+        if out.stdout.strip():
+            return out.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
-        return UNKNOWN_COMMIT
-    return out.stdout.strip() or UNKNOWN_COMMIT
+        pass
+    commit = installed_vcs().get("commit_id")
+    return commit[:short] if commit else UNKNOWN_COMMIT
 
 
 def code_tag() -> str:
@@ -48,7 +67,7 @@ def code_tag() -> str:
             check=True,
         )
     except (OSError, subprocess.CalledProcessError):
-        return git_commit()
+        return installed_vcs().get("requested_revision") or git_commit()
     return out.stdout.strip() or git_commit()
 
 

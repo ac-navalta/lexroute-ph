@@ -411,7 +411,10 @@ def _loop(pipe, run_id, c, split, qs, runs_dir, reg, hardware, say) -> bool:
                 bar.failed(line.error)
             else:
                 tokens = sum(x.tokens_in + x.tokens_out for x in line.llm_calls)
-                bar.done(f"{line.route}; {line.retrieval_ops} searches; {tokens} tokens; saved")
+                n = line.retrieval_ops
+                bar.done(
+                    f"{line.route}; {n} search{'' if n == 1 else 'es'}; {tokens} tokens; saved"
+                )
     missing = len([q for q in qs if q.question_id not in log.done()])
     status = "done" if missing == 0 else "failed"
     registry.update_status(reg, run_id, status, n_questions=len(qs))

@@ -425,18 +425,26 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
-- [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
+Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-navalta/lexroute-ph#39), one commit pair per step (the spec first, then the code). Every recommended decision was accepted by the user, checked before it was written down, and recorded in Build specs, Evidence and the spec-change table below. Tested with the stub LLM, a stand-in vLLM and the FakeEncoder only; no model was loaded and no paid call was made.
+
+- [x] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`.
   - [x] P3.1 features (2026-11-12): `features.py` (language, code-switch ratio for every question, tokens, clauses, connectives, glossary hits, article references, question-type cues, probe features from R1's two lists) and `tests/unit/test_features.py` (100% coverage). Rules in CONVENTIONS, *Router features*. The glossary's everyday words wait for the team's boxes in CONVENTIONS.
   - [x] P3.2 route R1 (2026-11-13): `routes/__init__.py` (`Searcher`, `RankedList`, `RouteResult`) and `routes/r1.py`; C1 runs R1's code with the dense list only, and logs route `none`; the reranker accepts only `off` until P4.2 (also checked by `require_runnable`). `tests/unit/test_routes.py` and `tests/integration/test_routes_r1.py`, 100% coverage of `routes/`.
     - Open for P4.5: the rank-based evidence score is 1 for every C1 question, so C1 never abstains (Build specs, *Context assembly and abstention*, item 6; pinned by `test_c1_evidence_score_is_always_1`).
-- [ ] The generator wrapper, with vLLM, API and stub backends, and the `thinking`, `decoding` and `aux_thinking` settings. *(The interface and stub are done.)*
-- [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
-- [ ] `lexroute run` end to end on the fixture corpus with the stub.
+  - [x] P3.3 route R2 (2026-11-13): `routes/r2.py`, `prompts/rewrite_v1.txt`, `prompts/hyde_v1.txt`; `tests/integration/test_routes_r2.py` proves no rewrite or HyDE text reaches the context (marker words), and that a Tagalog-shaped question finds its article only through the rewrite.
+  - [x] P3.4 route R3 (2026-11-13): `routes/r3.py`, `prompts/decompose_v1.txt`, `r3.link_window`; tests for the 3-sub-query cap, one hop, the iteration cap (above 1 refused until specified) and hand-computed links.
+  - [x] P3.8 rule router and configs (2026-11-13): `router.py` (C5: 2+ connectives or 30+ words → R3; Filipino with ratio ≤ 0.30 → R2; else R1), `configs/m0.yaml`, `generator.*` and `router.tau` as Build specs has them.
+- [x] The generator wrapper, with vLLM, API and stub backends, the `thinking`, `decoding` and `aux_thinking` settings, and `tokens_thinking` in every log line (2026-11-13): `generate.py`, `llm/vllm_backend.py` (CPU tests against a stand-in; `tests/integration/test_vllm_gpu.py` marked `gpu`), `prompts/answer_v1.txt`, `prompts/answer_closed_v1.txt`, the `gpu` extra (vLLM 0.32.0).
+- [x] A test where a run is killed mid-way and resumes with nothing missing or duplicated (2026-11-13): `test_killed_run_resumes_with_nothing_missing_or_duplicated` stops a C5 run at question 4, adds a torn last line, and resumes it to exactly the 8 questions in order.
+- [x] `lexroute run` end to end on the fixture corpus with the stub (2026-11-13): `pipeline.py` and `tests/integration/test_run.py` (C0–C5 from one command; each condition's route and lists; resume; failed questions; the refusals). `tests/fixtures/questions_small.jsonl`.
+- [ ] P3.9 smoke run: `notebooks/colab_run.ipynb` and run sheet [RS-11](runsheets/RS-11-smoke-run.md) are written and rehearsed on fixture data laid out like Drive; 👥 the real run waits for tag `m0-p3.9` after merging.
+- Open, for M0.1: whether the M0 run takes `v0d`'s seeds as well as `v0b`'s once they are rated (`configs/m0.yaml` has `v0b` only).
+- Open, for P4.5: the rank-based evidence score is 1 for every C1 question, so C1 never abstains (Build specs, *Context assembly and abstention*, item 6; pinned by `test_c1_evidence_score_is_always_1`).
 
 ## M0 code gate
 
-- [ ] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files.
-- [ ] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale).
+- [x] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files (`test_m0_code_gate_ci_half`, 2026-11-13).
+- [ ] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale): RS-11.
 
 ## Not in the checklist, still open from P0 (Gate G0)
 
@@ -560,3 +568,10 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
   - **The shared search code** lives in `routes/__init__.py`, so R2 and R3 call the same BM25 and dense search as R1.
   - **A ranked list refuses a repeated unit**, and fusing two lists with one name is refused, so no unit can be counted twice.
   - **The query encoder** must name the same embedder as the dense index's `meta.json` (when both name one), and give vectors of the index's size, normalized.
+- Session 5, P3.3–P3.9:
+  - **Helper-call thinking** is a switch the caller sets on the backend before each call (`LLMBackend.thinking`, and `seed` for model-card sampling), so no backend's call signature changed; the stub and the writers' API backend ignore it.
+  - **The vLLM backend** loads with `gpu_memory_utilization` 0.90 and passes `enable_thinking` to the chat template (templates without the switch ignore it). It is pinned to vLLM 0.32.0, the newest release more than two weeks old (2026-11-13).
+  - **The run loads the search encoder before the model**, so vLLM sizes its memory around bge-m3.
+  - **Outside a git checkout** (Colab runs from the Drive folder), the commit and tag come from pip's install record (`direct_url.json`, only its `vcs_info`, never the URL, which can hold a token). Without that, Colab rows would have said `0000000` (found while rehearsing RS-11).
+  - **Score commands** leave out the P0.3 dummy row and stub rehearsals unless they are named with `--runs`; the smoke run's score files are kept on Drive, not committed.
+  - **The test workspace** copies `configs/` beside `data/` and `index/`, as on Colab, where the models file is read from `configs/models.yaml` in the working folder.
