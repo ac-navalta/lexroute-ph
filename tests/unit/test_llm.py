@@ -92,6 +92,33 @@ def test_call_json_retries_at_most_twice():
     assert len(stub.calls) == 3
 
 
+def test_call_json_reads_a_fenced_reply_on_the_first_try():
+    """Gemma at m0-p3.9b: a reply wrapped in a ```json fence (or after a <think> block)
+    parses at once, as for the writers (Build specs: Route mechanics)."""
+    fenced = '```json\n{"query": "FAKE eject the lessee"}\n```'
+    data, calls = call_json(StubBackend(responses={"rewrite": [fenced]}), "rewrite_v1", "x")
+    assert data == {"query": "FAKE eject the lessee"} and len(calls) == 1
+    thought = '<think>FAKE</think>\n```\n{"subqueries": ["a"]}\n```'
+    data, calls = call_json(StubBackend(responses={"decompose": [thought]}), "decompose_v1", "x")
+    assert data == {"subqueries": ["a"]} and len(calls) == 1
+
+
+def test_call_json_keeps_a_bare_reply_and_logs_the_raw_text():
+    data, calls = call_json(StubBackend(responses={"rewrite": ['{"query": "ok"}']}), "rewrite", "x")
+    assert data == {"query": "ok"} and calls[0].text == '{"query": "ok"}'
+
+
+def test_a_failed_reply_shows_how_it_starts():
+    """Prose before the JSON is not cleaned: it still fails after 3 tries, and the error ends
+    with the first 80 characters of the last reply, so the log shows what the model wrote."""
+    reply = "Here is the JSON you asked for: " + '{"query": "x"}' + " " * 100
+    stub = StubBackend(responses={"rewrite": [reply] * 3})
+    with pytest.raises(LLMError) as e:
+        call_json(stub, "rewrite_v1", "x")
+    assert len(stub.calls) == 3
+    assert str(e.value).endswith(f"; reply starts {reply[:80]!r}")
+
+
 def test_call_json_shape_check():
     stub = StubBackend(responses={"rewrite": ['{"q": 1}', '{"query": "ok"}']})
     data, calls = call_json(stub, "rewrite", "x", check=lambda d: "query" in d)

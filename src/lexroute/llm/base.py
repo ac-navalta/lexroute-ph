@@ -31,6 +31,17 @@ PROMPT_NAMES: tuple[str, ...] = (
 # The answer prompts return prose; every other prompt returns JSON only.
 TEXT_PROMPTS: frozenset[str] = frozenset({"answer", "answer_closed"})
 JSON_PROMPTS: tuple[str, ...] = tuple(n for n in PROMPT_NAMES if n not in TEXT_PROMPTS)
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
+_FENCE = re.compile(r"^```(?:json)?\s*\n(.*)\n```$", re.DOTALL)
+SNIPPET = 80  # characters of a failed reply shown in the error (Build specs: Route mechanics)
+
+
+def clean_reply(text: str) -> str:
+    """The visible reply: drop any `<think>` block and one surrounding ```json fence."""
+    text = _THINK.sub("", text).strip()
+    m = _FENCE.match(text)
+    return m.group(1).strip() if m else text
+
 
 MAX_JSON_RETRIES = 2
 _VERSION = re.compile(r"_v\d+$")
@@ -119,7 +130,7 @@ def call_json(
         resp = backend.complete(prompt_name, prompt)
         responses.append(resp)
         try:
-            data = json.loads(resp.text)
+            data = json.loads(clean_reply(resp.text))
         except json.JSONDecodeError as e:
             problem = f"invalid JSON: {e}"
             continue
@@ -127,4 +138,8 @@ def call_json(
             problem = "JSON has the wrong shape"
             continue
         return data, responses
-    raise LLMError(f"{prompt_name}: no valid reply after {len(responses)} tries ({problem})")
+    start = responses[-1].text[:SNIPPET] if responses else ""
+    raise LLMError(
+        f"{prompt_name}: no valid reply after {len(responses)} tries ({problem}); "
+        f"reply starts {start!r}"
+    )
