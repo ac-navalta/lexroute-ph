@@ -446,6 +446,36 @@ def make_client(environ=None) -> SheetClient:  # pragma: no cover - needs Google
     return GspreadClient(key, sheet_id)
 
 
+def open_book(gspread, key_file: str, sheet_id: str):
+    """Open the sheet with the service account, turning gspread's errors into one plain line
+    that says what to check (RS-07, step 3)."""
+    share = (
+        "the sheet is shared with the service account's email (the `client_email` line in "
+        "the key file) as Editor"
+    )
+    try:
+        return gspread.service_account(filename=key_file).open_by_key(sheet_id)
+    except FileNotFoundError as e:
+        raise SheetError(
+            f"the key file {key_file} was not found: check LEXROUTE_SHEETS_KEY_FILE in .env "
+            "(RS-07, step 3)"
+        ) from e
+    except gspread.exceptions.SpreadsheetNotFound as e:
+        raise SheetError(
+            f"no sheet with ID {sheet_id!r} that the service account can open. Check that "
+            "LEXROUTE_SHEET_ID in .env is only the part of the sheet's URL between /d/ and "
+            "/edit, that it is the only uncommented LEXROUTE_SHEET_ID line (the first one "
+            f"counts), and that {share} (RS-07, steps 2-3)"
+        ) from e
+    except PermissionError as e:
+        raise SheetError(
+            f"the service account may not open sheet {sheet_id!r}: check that {share} "
+            "(RS-07, step 2)"
+        ) from e
+    except gspread.exceptions.APIError as e:
+        raise SheetError(f"Google Sheets refused the request: {e}") from e
+
+
 class GspreadClient:  # pragma: no cover - live Google Sheets; first used in RS-07
     """gspread with a service account. Dropdowns, colour rules and the hidden column are
     added the first time a tab is written."""
@@ -469,7 +499,7 @@ class GspreadClient:  # pragma: no cover - live Google Sheets; first used in RS-
             import gspread
         except ImportError as e:
             raise SheetError("the `sheets` extra is not installed: uv sync --extra sheets") from e
-        self.book = gspread.service_account(filename=key_file).open_by_key(sheet_id)
+        self.book = open_book(gspread, key_file, sheet_id)
 
     def tabs(self):
         return [ws.title for ws in self.book.worksheets()]

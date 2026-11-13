@@ -300,3 +300,50 @@ def test_v2_columns_hold_the_brief_and_v1_columns_are_unchanged():
     assert sh.columns_for([_seed("v1")]) == sh.COLUMNS and "ask" not in sh.COLUMNS
     # The review tab round-trips with the v2 header.
     assert sh.push_review(client, [v2]) and not sh.pull_review(client, [v2]).changed
+
+
+# Opening the sheet: gspread's errors become one plain line (RS-07) ------------------------
+
+
+class _FakeGspread:
+    """Stands in for the gspread module: `service_account(...).open_by_key(...)` raises."""
+
+    class exceptions:
+        class APIError(Exception):
+            pass
+
+        class SpreadsheetNotFound(Exception):
+            pass
+
+    def __init__(self, error):
+        self.error = error
+
+    def service_account(self, filename):
+        if isinstance(self.error, FileNotFoundError):
+            raise self.error
+        outer = self
+
+        class _Client:
+            def open_by_key(self, key):
+                if outer.error is None:
+                    return f"book {key}"
+                raise outer.error
+
+        return _Client()
+
+
+@pytest.mark.parametrize(
+    "error, says",
+    [
+        (FileNotFoundError("nope"), "the key file C:/keys/k.json was not found"),
+        (_FakeGspread.exceptions.SpreadsheetNotFound(), "no sheet with ID 'ABC' that the service"),
+        (PermissionError(), "the service account may not open sheet 'ABC'"),
+        (_FakeGspread.exceptions.APIError("quota"), "Google Sheets refused the request: quota"),
+    ],
+)
+def test_opening_the_sheet_explains_what_to_check(error, says):
+    with pytest.raises(sh.SheetError, match=says) as e:
+        sh.open_book(_FakeGspread(error), "C:/keys/k.json", "ABC")
+    if not isinstance(error, (FileNotFoundError, _FakeGspread.exceptions.APIError)):
+        assert "client_email" in str(e.value)
+    assert sh.open_book(_FakeGspread(None), "k.json", "ABC") == "book ABC"
