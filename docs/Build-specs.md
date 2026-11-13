@@ -218,7 +218,7 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `run_id`, `condition`, `split` | `C7_test_20261215_a1b2c3d`, `C7`, `test` |  |
 | `question_id`, `seed_id`, `lang` | `S0142-FIL`, `S0142`, `FIL` |  |
 | `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 and C1, where no router chooses a route (C1 runs R1's code in dense-only mode; decided 2026-11-13); `router_confidence` is null for every condition without a learned router |
-| `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite`, `hyde`, `sub1`…) |
+| `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite_bm25`, `rewrite_dense`, `hyde`, `sub1_bm25`, `sub1_dense`, …, `links`; *Route mechanics*, List names) |
 | `context_units` | list of `unit_id` | What the generator saw, in order |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
@@ -1029,7 +1029,11 @@ The index check uses no hand-written questions (the question set is fully synthe
 - **C1 lists** (`retrieval.mode: dense_only`): dense on the question only, through R1's code: no BM25 list and nothing to fuse with. RRF over one list keeps that list's order exactly, so C1's ranking is the dense ranking, and the evidence score has one list in its denominator. One retrieval operation (decided 2026-11-13).
 - **Reranker:** `retrieval.reranker` accepts only `off` until P4.2 names a reranker model. Any other value stops `run` before it registers the run (decided 2026-11-13).
 - **Dense search** encodes the query with the same embedder that built the dense index; a route refuses an index whose `meta.json` names a different embedder from its encoder.
-- **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question.
+- **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question. Three retrieval operations, four with HyDE.
+  - The rewrite is one call to `rewrite_v1.txt` with the question; HyDE (when `r2.hyde` is on) is one call to `hyde_v1.txt`, whose `{query}` is the **rewrite**, so the passage is written from the English legal query (decided 2026-11-13).
+  - The rewrite, decompose and HyDE calls are made by the run's own generator (the model being tested, role `answering`), with `generator.aux_thinking`.
+  - If a reply is still not valid JSON of the right shape after two retries, the question fails (`error` in its log line) and is retried on resume. A route never falls back to another route's lists, so a C3 question can't silently become a C2 question (decided 2026-11-13).
+- **List names** (the `list` of each `retrieved` item; decided 2026-11-13): every ranked list a route fuses has its own name. R1: `bm25`, `dense`. R2: `rewrite_bm25`, `rewrite_dense`, `hyde`, and `dense` for the original question. R3: `sub1_bm25`, `sub1_dense`, `sub2_bm25`, … per sub-query, and `links`. `dense` always means dense on the question as written.
 - **R3:**
   1. Run the R1 lists for each sub-query.
   2. **Link expansion.** For each article in the fused top results, add up to `decisions_per_article` citing decisions, using each one's best passage by dense similarity to the sub-query. For each decision passage, add the articles it cites.
