@@ -151,6 +151,16 @@ COMMAND = (
 
 **Expect** one run of 2 questions (S0001-EN, S0001-FIL). Its two answers must be identical, character for character, to the same two in Qwen's `m0-p3.9` C2 log. The comparison is done from the logs, not by eye. Then **Runtime → Disconnect and delete runtime**.
 
+### 5c. Gemma again at m0-p3.9c (added 2026-11-13)
+
+At `m0-p3.9b`, Gemma answered C0–C2 but failed every question that needed a helper call: all of C3 and C4, and the 5 C5 questions routed to R2 or R3 (`rewrite_v1: no valid reply after 3 tries (invalid JSON: Expecting value: line 1 column 1 (char 0))`). Tag `m0-p3.9c` reads a helper reply as JSON after removing a wrapping code fence (Build specs, *Route mechanics*), and a reply that still fails now shows how it starts. Run all six conditions again, so all of Gemma's rows share one tag. The `m0-p3.9b` Gemma rows stay in the registry as the record (C0–C2 `done`, C3–C5 `failed`); don't resume them.
+
+In cell 2, set `TAG = "m0-p3.9c"` and `MODEL = "gemma-4-31b"` (keep `BACKEND = "vllm"`, `LIMIT = 10`), then run cells 1–5. Cell 4 must show `lexroute 0.1.0 at m0-p3.9c <commit>`. Run cell 6 with the `tee` line from step 5b.
+
+**Expect** six runs that end `done; 10 of 10 answered`, with **20 model calls** for C3 and for C4 (one helper and one answer per question). More than 20 means some replies needed a retry: note them. A red line that ends `reply starts '…'` shows what Gemma wrote: copy it whole.
+
+Score Gemma with `--runs`, naming its six `m0-p3.9c` run IDs, beside SEA-LION's and Qwen's (step 6), so the `m0-p3.9b` rows are not counted.
+
 ### 6. Score the logs (on your laptop, no GPU)
 
 > **Predict first (Q2):** how many rows will `retrieval_v0-p3.9.csv` have?
