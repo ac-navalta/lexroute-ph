@@ -9,7 +9,7 @@ Fields that are filled at a later runbook step are optional and default to None
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -355,6 +355,10 @@ class RunLogLine(Record):
     router_confidence: float | None = None
     retrieved: list[RetrievedItem] = Field(default_factory=list)
     context_units: list[str] = Field(default_factory=list)
+    # Router features by their Build specs names (null for C0); probe fields null unless the
+    # router computed them. `queries`: the generated search text by name (rewrite, hyde, sub1).
+    features: dict[str, Any] | None = None
+    queries: dict[str, str] = Field(default_factory=dict)
     abstained: bool = False
     answer: str | None = None
     citations: list[str] = Field(default_factory=list)

@@ -38,6 +38,20 @@ def git_commit(short: int = 7) -> str:
     return out.stdout.strip() or UNKNOWN_COMMIT
 
 
+def code_tag() -> str:
+    """The exact git tag of HEAD (e.g. `m0-p3.9`), or the short commit when it has none."""
+    try:
+        out = subprocess.run(
+            ["git", "describe", "--tags", "--exact-match", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return git_commit()
+    return out.stdout.strip() or git_commit()
+
+
 def detect_hardware() -> str:
     """The GPU name from nvidia-smi, or `cpu`. API runs record the API model ID instead."""
     try:

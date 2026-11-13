@@ -192,8 +192,18 @@ def config_sha256(merged: dict[str, Any]) -> str:
     return sha256_bytes(canonical.encode("utf-8"))
 
 
-def load_config(path: str | Path, base_path: str | Path | None = None) -> LoadedConfig:
-    """Load `path` merged over base.yaml (default: base.yaml next to `path`).
+OVERLAY_KEYS = frozenset({"corpus_version", "questions_version", "index"})
+
+
+def load_config(
+    path: str | Path,
+    base_path: str | Path | None = None,
+    overlay: str | Path | None = None,
+    overrides: dict[str, Any] | None = None,
+) -> LoadedConfig:
+    """Load `path` merged over base.yaml (default: base.yaml next to `path`), then the
+    `overlay` data file (`run --overlay configs/m0.yaml`) over both. An overlay may set only
+    the data versions and index paths; it is part of the merged config, so of its hash.
 
     Loading base.yaml itself returns the defaults, with condition null.
     """
@@ -201,6 +211,17 @@ def load_config(path: str | Path, base_path: str | Path | None = None) -> Loaded
     base_p = Path(base_path) if base_path else p.parent / BASE_NAME
     base = read_yaml(base_p)
     merged = base if p.resolve() == base_p.resolve() else deep_merge(base, read_yaml(p))
+    if overlay is not None:
+        extra = read_yaml(overlay)
+        bad = sorted(set(extra) - OVERLAY_KEYS)
+        if bad:
+            raise ConfigError(
+                f"{overlay}: an overlay may set only {', '.join(sorted(OVERLAY_KEYS))}; "
+                f"not {', '.join(bad)} (a condition file sets the rest)"
+            )
+        merged = deep_merge(merged, extra)
+    if overrides:  # `run --model` and `--backend`: part of the hash, so of the registry row
+        merged = deep_merge(merged, overrides)
     try:
         cfg = Config.model_validate(merged)
     except ValidationError as e:

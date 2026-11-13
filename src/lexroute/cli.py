@@ -296,8 +296,36 @@ COMMANDS: tuple[Command, ...] = (
     Command(
         ("run",),
         "P3.9",
-        "run one condition on one split",
-        (Arg(("--config",), {"required": True, "help": "configs/cN.yaml"}), SPLIT),
+        "run conditions on one split (one run, registry row and log per config)",
+        (
+            Arg(
+                ("--config",),
+                {
+                    "required": True,
+                    "action": "append",
+                    "help": "configs/cN.yaml; repeat it to run several conditions with one "
+                    "model load",
+                },
+            ),
+            SPLIT,
+            Arg(("--step",), {"required": True, "help": "the registry row's step, e.g. P3.9"}),
+            Arg(("--overlay",), {"help": "data versions to merge in, e.g. configs/m0.yaml"}),
+            Arg(("--model",), {"help": "the generator, a key in configs/models.yaml"}),
+            Arg(
+                ("--backend",),
+                {
+                    "choices": ("vllm", "api", "stub"),
+                    "help": "override generator.backend (stub: a rehearsal, no model)",
+                },
+            ),
+            Arg(("--limit",), {"type": int, "help": "the first N questions only (smoke run)"}),
+            Arg(("--resume",), {"help": "continue this registered run ID"}),
+            Arg(
+                ("--sample-seeds",),
+                {"type": float, "help": "a stratified share of seeds (P6.3; not built yet)"},
+            ),
+        ),
+        handler="run",
     ),
     *(
         Command(("pilot", name), step, f"{name} pilot", (SPLIT,))
@@ -1319,8 +1347,37 @@ def _sheet_pull(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _run(ns: argparse.Namespace) -> int:
+    from lexroute import pipeline
+    from lexroute.config import ConfigError
+    from lexroute.llm import LLMError
+    from lexroute.llm.families import FamilyError
+    from lexroute.routes import RouteError
+
+    if ns.sample_seeds is not None:
+        print(f"lexroute run --sample-seeds (P6.3): {NOT_IMPLEMENTED}", file=sys.stderr)
+        return 1
+    try:
+        if ns.dry_run:
+            return pipeline.dry_run(ns.config, split=ns.split, overlay=ns.overlay,
+                                    model=ns.model, backend=ns.backend, limit=ns.limit)  # fmt: skip
+        return pipeline.execute(
+            ns.config, split=ns.split, step=ns.step, overlay=ns.overlay, model=ns.model,
+            backend=ns.backend, limit=ns.limit, resume=ns.resume,
+        )  # fmt: skip
+    except (ConfigError, pipeline.RunError, FamilyError, LLMError, RouteError, KeyError,
+            FileNotFoundError) as e:  # fmt: skip
+        print(f"lexroute run: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("lexroute run: stopped; continue with --resume <run_id> (shown above)",
+              file=sys.stderr)  # fmt: skip
+        return 130
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
+    "run": _run,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
     "ingest_statutes": _ingest_statutes,

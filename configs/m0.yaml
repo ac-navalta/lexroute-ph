@@ -1,0 +1,8 @@
+# M0-scale data versions, merged over a condition config by `lexroute run --overlay`
+# (Build specs: Commands by runbook step, run). An overlay may set only the data versions
+# and the index paths; the condition file decides everything else. Part of the config hash.
+corpus_version: v0c
+questions_version: v0b          # the P3.9 smoke run; M0.1 decides whether v0d joins
+index:
+  bm25: index/bm25_v0c
+  dense: index/dense_v0c
