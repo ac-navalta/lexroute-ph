@@ -182,7 +182,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
      - L2: article pairs linked by a cross-reference or an exception
      - L3: article + decision pairs from the citation graph
   2. Draw seeds by quota: about a third per level; spread across Code books; a mix of personas and question types; a target code-switch band for each Filipino version, about a third per band. Full scale: enough for 240 train, 60 dev and the test size set at the M0 gate (150–200), counting the M0 seeds that carry over to train.
-  3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book.
+  3. Assign each seed a writer (GLM 5.2 or MiniMax M3, or only the one that passed G2a), alternating within level × band × Code book. **Before this step (decided 2026-11-13):** MiniMax M3 either has qualified on its own 20 seeds (prompt set v2, the five bars, checked by GLM), or the team records that it did not and GLM 5.2 writes every seed. Prompt set v2 for every full-scale seed.
   4. Plan about 5% out-of-scope seeds, each with a topic outside the corpus, split across the writers. **At M0 scale:** the five topics in Build specs (*Out-of-scope topics*), which nothing in v0c governs; v0c holds labour, tax and criminal decisions, so those topics are not used.
   5. Use the fixed random seed, and write each seed as a row in the question sheet.
 - **At M0 scale:** 50 in-scope seeds plus 5 out-of-scope, from Books IV, III and II of v0c (`--version v0 --corpus v0c`), on the grid in Build specs (*M0 seed grid*: 17 / 17 / 16 by level, each level split across the three bands, writers alternating within each cell). If L3 pairs are scarce, take what exists and note the shortfall. Run sheet: [RS-04](runsheets/RS-04-questions-plan.md). **From 2026-11-10 the M0 questions are version `v0b`, with GLM 5.2 as the only writer** (MiniMax M3 could not be paid for; Design, *At M0 scale, one writer*): `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` keeps GLM's 28 seeds and marks the other 27 to be written again; `v0` stays as it is. Run sheet: [RS-05b](runsheets/RS-05b-questions-v0b-one-writer.md).
@@ -230,6 +230,7 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
      - One clears: it writes all full-scale seeds, and it rewrites the other writer's M0 seeds.
      - Neither: revise the Stage A and B prompts once (new `_v2` files), rerun on 20 new seeds, and the team decides.
      - **`v0b` (2026-11-11, RS-08): GLM 5.2 missed two bars**, first-try pass (53%) and equivalence (64%). Revision: prompt set `v2` (Build specs, *Prompt set v2*). Stage A also writes a brief, `ask` and `key_facts`, that both Stage B calls receive. The banned terms keep only legal words and multi-word terms. L3 passages that quote their article are left out, and Stage A must give an L3 point on how the court applied the rule. The rerun is questions `v0d`: 20 new seeds (`questions plan --after v0b --prompts v2`), through P2.2–P2.4 and steps 2–3 again, rated with RG-03, on the same five bars. The team then decides; there is no second revision.
+     - **`v0d` (2026-11-13, RS-08): GLM 5.2 with prompt set v2 clears all five bars:** first-try pass 75%, tries 1.21, band 100%, rejected EN 5% / FIL 5%, equivalent 95% (strict 95%). **Team decision (2026-11-13): GLM 5.2 is qualified, and MiniMax M3 has until full-scale P2.1 starts to qualify** on its own 20 seeds with prompt set v2 and the same five bars, checked by GLM. If it qualifies, the two write the full-scale seeds half each and cross-check each other, as first planned. If not, GLM 5.2 writes them all (Design, *At M0 scale, one writer*).
   4. Check the band cut-offs: if each writer hits every band within two tries and no band is nearly empty, keep 0.10 and 0.30. Otherwise adjust once and record why. **`v0b` (2026-11-11): kept.** Every band was hit (95 / 79 / 88%) and none is nearly empty; the four mid misses split two above, two below. The rerun reports its band hits too, but the cut-offs are not adjusted again.
   5. Fix any bug the batch shows. If a fix changes data already written, regenerate into a new version (`v0b` of the questions); never edit a version in place.
 - **Output:** `docs/cards/writer_check_v0b.md`; `check_report_v0b.md`; `questions_v0b.jsonl`; a run report. For the rerun, the same files for `v0d`.
@@ -238,10 +239,10 @@ In practice, P2 runs in one shared sheet: notebook cells fill columns, and peopl
 
 **Gate G2a (M0-scale questions)**
 
-- [ ] About 50 M0-scale seeds generated, checked (by GLM 5.2 alone from 2026-11-10; planned: by both writers), and rated blind by two members each.
-- [ ] Writer decision recorded by the MS2 rule (`v0b`: two bars missed, 2026-11-11), and after the `v0d` rerun, the team's decision.
-- [ ] Band cut-offs confirmed or adjusted once, with the reason.
-- [ ] Every bug found is fixed, with a new prompt or data version where needed.
+- [x] About 50 M0-scale seeds generated, checked (by GLM 5.2 alone from 2026-11-10; planned: by both writers), and rated blind by two members each: `v0b` 55 seeds (39 PASS), `v0d` 20 seeds (19 PASS).
+- [x] Writer decision recorded by the MS2 rule (`v0b`: two bars missed, 2026-11-11), and after the `v0d` rerun, the team's decision (2026-11-13: GLM 5.2 qualified; MiniMax M3 until full-scale P2.1).
+- [x] Band cut-offs confirmed or adjusted once, with the reason (kept, 2026-11-11).
+- [x] Every bug found is fixed, with a new prompt or data version where needed (prompt set v2 and questions `v0d`; the sheet guards; the check report's dropped-seed line).
 
 ### P2.5 Assign the splits
 

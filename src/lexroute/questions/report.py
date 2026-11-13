@@ -488,14 +488,14 @@ def check_report(
         f"- {s.seed_id} is a near-duplicate of {s.checks.near_duplicate_of}" for s in dups
     ] or ["None."]
     changed = [
-        h
+        (s.seed_id, h)
         for s in seeds
         for h in s.history
         if h.step == "P2.4"
         and (h.change.startswith("relabelled") or h.change.startswith("dropped"))
     ]
     lines += ["", "## Relabelled and dropped", ""]
-    lines += [f"- {h.change}" for h in changed] or ["None."]
+    lines += [f"- {sid}: {h.change}" for sid, h in changed] or ["None."]
     lines += [
         "",
         "## Highest overlap with the source (top 10% per language, look at each)",
