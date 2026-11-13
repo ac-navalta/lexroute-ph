@@ -41,6 +41,7 @@ lexroute-ph/
     base.yaml             shared defaults (see Configs and defaults)
     models.yaml           every model the study may call: family, roles, pinned revision
     c0.yaml … c8.yaml     one per condition; only what differs from base
+    m0.yaml               the M0-scale data versions, for `run --overlay` (P3.9, M0.1)
     frozen_v1.yaml        written at P4.6
   prompts/                one versioned text file per prompt (see Prompt templates)
   src/lexroute/
@@ -60,6 +61,7 @@ lexroute-ph/
     assemble.py           fuse, deduplicate, budget, abstain
     llm/                  base.py  vllm_backend.py  api_backend.py  stub.py  families.py
     generate.py           prompt contract, checkpointing, logging
+    pipeline.py           one question through the five stages; `run` and a demo both call it
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
@@ -220,6 +222,8 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 and C1, where no router chooses a route (C1 runs R1's code in dense-only mode; decided 2026-11-13); `router_confidence` is null for every condition without a learned router |
 | `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite_bm25`, `rewrite_dense`, `hyde`, `sub1_bm25`, `sub1_dense`, …, `links`; *Route mechanics*, List names) |
 | `context_units` | list of `unit_id` | What the generator saw, in order |
+| `features` | `{"lang": "fil", "cs_ratio": 0.33, …}` or null | The router features by their *Router features* names: the query features for every condition except C0; the probe fields only when the router computed them (C6, C7), null otherwise (added 2026-11-13) |
+| `queries` | `{"rewrite": "…"}` | The generated search text by name (`rewrite`, `hyde`, `sub1`…); empty for R1, C0 and C1. A record of what was searched; it never reached the generator (added 2026-11-13) |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
 | `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms, finish_reason}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host; `finish_reason` is `stop`, or `length` when cut off at the token cap (added 2026-11-13) |
@@ -1106,6 +1110,16 @@ The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of th
 
 The counting rules, word lists, question-type cues and the glossary are in `CONVENTIONS.md` (*Router features*). The probe is R1's two lists (BM25 and dense on the question as written, each cut to `retrieval.per_list_k`), fused with RRF. `features.py` computes the probe features from those lists; the search itself is R1's (P3.2).
 
+### Rule router (`router.py`; P3.8, C5)
+
+Decided 2026-11-13, before any run; written down so it is never tuned on results. It reads only query features (no probe), so C5 adds no searches.
+
+1. **Complex → R3:** `n_connectives` ≥ 2, or `n_tokens` ≥ 30. Two connectives mean two conditions or two asks; 30 words is twice the 15-word question the Stage B prompts describe.
+2. **Otherwise, mostly Tagalog → R2:** `lang` is `fil` and `cs_ratio` ≤ 0.30 (the low and mid bands).
+3. **Otherwise → R1:** English, or heavy code-switching (`cs_ratio` above 0.30), whose English legal words may already match the sources (Design, *Router*, expected policy).
+
+`router_confidence` is null. The thresholds are frozen with the rule; any change happens only at P4, on dev, and is recorded in the pilot report.
+
 ### Silver labels and router training (`router.py`; P5.2–P5.4)
 
 Everything below runs once per generator: each generator's silver labels come from its own train runs, and it gets its own C6 and C7 routers and its own τ.
@@ -1221,7 +1235,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split m0 [--model <key>] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun) |
+| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml [--config …] --split m0 --step P3.9 [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--limit N] [--resume RUN_ID] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row per config. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun; refused until then) |
 | P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `relevance` / `abstain --split dev` | Sections of `pilot_report.md`, each ending with the decision its rule gives |
 | P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
 | P5.2 | `lexroute router labels --runs <run_ids>` (one generator's three train runs) | `silver_labels_<model>_v1.csv` |
@@ -1229,6 +1243,18 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | P5.4 | `lexroute router tune-tau --model <key> --split dev` | τ per generator, written into `c6.yaml` and `c7.yaml` |
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
+
+`run` (decided 2026-11-13, P3.8):
+
+- **Several configs, one model load.** `--config` may be given more than once; each config is its own run, with its own run ID, registry row and log, in the order given. The generator loads once for the command, so the six smoke-run conditions don't load a 31B model six times.
+- **`--overlay`** merges a data file over each config: it may set only `corpus_version`, `questions_version` and `index`, and is part of the config hash. `configs/m0.yaml` holds the M0-scale versions (corpus `v0c`, questions `v0b`, `index/bm25_v0c`, `index/dense_v0c`). A condition file still decides everything else.
+- **`--step`** (required) is the registry row's step, e.g. `P3.9` or `M0.1`.
+- **The questions** are the seeds of `--split` whose `checks.status` is `PASS`, out-of-scope seeds included, in seed-ID order, English then Filipino. `--limit N` keeps the first N questions in that order (the P3.9 smoke run uses 10). The `test` split is refused until P6, since it is sealed.
+- **The data must agree:** the BM25 and dense indexes must both name the config's `corpus_version`, and the dense index's embedder must be `index.embedder`; otherwise nothing is registered.
+- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config`. Questions whose latest log line has no error are skipped; failed ones are run again.
+- **`--backend`** overrides `generator.backend`; a stub run says `backend stub` in the row's notes, so a rehearsal is never mistaken for a model run.
+- **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
+- **Registry row:** `code_tag` is the exact git tag of the commit if there is one, else the commit; `index_version` is the indexes' version (`none` for C0); `generator_version` is `revision`, or the weights' commit as loaded, or `unpinned`; `hardware` is the GPU name, or `cpu` for a stub run.
 
 **Scoring and analysis**
 
