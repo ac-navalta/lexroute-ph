@@ -161,3 +161,45 @@ def test_cli_registry_dry_run_writes_nothing(tmp_path, capsys):
     assert cli.main(["registry", "init", "--path", str(p), "--dry-run", "--dummy"]) == 0
     assert "would create" in capsys.readouterr().out
     assert not p.exists()
+
+
+def test_outside_a_checkout_the_pip_install_record_names_the_code(monkeypatch, tmp_path):
+    """Colab runs from the Drive folder: the tag and commit come from pip's record."""
+    import importlib.metadata as md
+    import subprocess
+
+    from lexroute import registry
+
+    def no_git(*a, **kw):
+        raise subprocess.CalledProcessError(128, "git")
+
+    class Dist:
+        def read_text(self, name):
+            assert name == "direct_url.json"
+            return (
+                '{"url": "https://TOKEN@github.com/x/y", "vcs_info": {"vcs": "git", '
+                '"requested_revision": "m0-p3.9", "commit_id": "abcdef1234567890"}}'
+            )
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    monkeypatch.setattr(md, "distribution", lambda name: Dist())
+    assert registry.git_commit() == "abcdef1"
+    assert registry.code_tag() == "m0-p3.9"
+    assert "TOKEN" not in str(registry.installed_vcs())
+
+
+def test_with_no_git_and_no_record_the_commit_is_unknown(monkeypatch):
+    import importlib.metadata as md
+    import subprocess
+
+    from lexroute import registry
+
+    def no_git(*a, **kw):
+        raise OSError("no git")
+
+    def missing(name):
+        raise md.PackageNotFoundError(name)
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    monkeypatch.setattr(md, "distribution", missing)
+    assert registry.git_commit() == "0000000" and registry.code_tag() == "0000000"

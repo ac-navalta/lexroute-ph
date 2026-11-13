@@ -45,6 +45,8 @@ flowchart LR
 | `data/generation_plan_v0b.csv`, `data/questions_v0b.jsonl`, `data/qgen_calls_v0b.jsonl` | The M0-scale questions in use: the same 55 seeds with GLM 5.2 as the only writer, made from `v0` by `questions reassign` (RS-05b). The seed file every later P2 command fills in: checks, ratings (RS-06 to RS-08) | Laptop; Drive for Colab |
 | `data/generation_plan_v0d.csv`, `data/questions_v0d.jsonl`, `data/qgen_calls_v0d.jsonl` | The M0 rerun: 20 new seeds (S0056–S0075) written with prompt set v2 after `v0b` missed two writer bars (RS-10). There is no questions `v0c`: the name was skipped so it can't be confused with corpus `v0c` | Laptop; Drive for Colab |
 | `data/qgen_calls_v0.jsonl` | Every prompt sent to the two question writers and every reply, with token counts | Laptop; Drive |
+| `runs/<run_id>.jsonl` | One line per question per run: the features, the route, every search list, the cards given to the model, the answer, its citations, tokens and time (from the smoke run, RS-11). Only `runs/registry.csv` goes to GitHub | Drive (written on Colab); copied to the laptop to score |
+| `scores/retrieval_v0-p3.9.csv`, `scores/citations_v0-p3.9.csv` | The smoke run's score files (RS-11 step 6): checks that the logs are valid, not thesis results | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
 
@@ -58,7 +60,7 @@ Almost every code file belongs to one station:
 | 2 Cut into cards | Turn pages into article cards and labelled decision passages | `ingest/` | ✅ |
 | 3 Index | Build keyword and meaning search over the cards | `index/` | ✅ |
 | Q Questions | Plan the seeds, have the AI writers draft situations and questions (at M0 scale one writer, GLM 5.2), check them six ways, rate them blind | `questions/`, `llm/api_backend.py` | ✅ code; runs RS-04 to RS-08 and RS-05b; the rerun RS-10 |
-| 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py` | 🔲 mostly not built |
+| 4 Answer | Read the question, pick a route (R1/R2/R3), search, write a cited answer | `features.py`, `routes/`, `router.py`, `generate.py`, `pipeline.py` | ✅ code (Session 5); 👥 the first real run is RS-11 |
 | 5 Grade | Score retrieval and citations; run the statistics | `eval/` | ✅ partly |
 
 ### What a card looks like
@@ -129,9 +131,10 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 
 | File | | What it is |
 | --- | --- | --- |
-| `base.yaml` | ✅ | Defaults every condition shares: keep 20 results per search, give the AI at most 5 articles and 3 passages, temperature 0 so answers repeat, random seed 2026 |
+| `base.yaml` | ✅ | Defaults every condition shares: keep 20 results per search, give the AI at most 5 articles and 3 passages, the answering model (Gemma 4 31B unless `run --model` says otherwise), thinking off, greedy decoding (the same answer every time), random seed 2026 |
+| `m0.yaml` | ✅ | The M0-scale data names (corpus v0c, questions v0b, the v0c indexes), merged in by `run --overlay configs/m0.yaml`. It may set only data names, never how a condition works |
 | `models.yaml` | ✅ | Every AI model the study may call: its family, its roles (answering, writing, judging), its licence, and for the hosted writers the API details to copy from the provider's page (RS-05 step 1). The code refuses a job where one family would play two roles |
-| `c0.yaml` … `c8.yaml` | ✅ | Only what differs. C0 no search (closed book); C1 plain meaning search (standard baseline); C2/C3/C4 always route R1/R2/R3; C5 hand-written rule router; C6 learned router, complexity only; **C7 learned router, complexity + language: the proposed system**; C8 perfect router, computed from C2–C4. They load today; they run once station 4 exists |
+| `c0.yaml` … `c8.yaml` | ✅ | Only what differs. C0 no search (closed book); C1 plain meaning search (standard baseline); C2/C3/C4 always route R1/R2/R3; C5 hand-written rule router; C6 learned router, complexity only; **C7 learned router, complexity + language: the proposed system**; C8 perfect router, computed from C2–C4. C0–C5 run today (`lexroute run`); C6 and C7 wait for their routers (P5) |
 
 ### `prompts/`: what the AI models are told
 
@@ -142,6 +145,11 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` | ✅ | Stage B: the English question, then the Filipino one at its band, from the situation alone |
 | `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` | ✅ | Prompt set v2 (from questions `v0d`): Stage A also writes a brief (`ask`, 2–3 `key_facts`), and both Stage B calls get it so the two versions ask the same thing. A seed's `provenance.prompts` says which set it uses |
 | `check_v1.txt` | ✅ | The answerability and necessity check: do these sources alone support each answer point? |
+| `rewrite_v1.txt` | ✅ | Route R2: rewrite the question as a short English legal search query (*paalisin* → "eject the lessee"). A search aid only |
+| `hyde_v1.txt` | ✅ | Route R2, off by default: write a made-up passage in the style of a Civil Code article, to search with. Never shown to the answering model |
+| `decompose_v1.txt` | ✅ | Route R3: split the question into at most 3 English search queries |
+| `answer_v1.txt` | ✅ | The answer contract: use only the sources given, cite each claim as `[CC-1673]`, say `INSUFFICIENT:` when the sources don't cover it, answer in the question's language, end with the not-legal-advice line |
+| `answer_closed_v1.txt` | ✅ | C0's version: no sources; answer from the model's own knowledge and cite only when sure |
 
 Each file is the matching block in Build specs, word for word (a test checks it), and ships inside the installed package so Colab has it. A prompt used in a real run is never edited; a change is a new `_v2` file.
 
@@ -156,6 +164,14 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `registry.py` | ✅ | Keeps the run logbook `runs/registry.csv`: every run gets a row before it starts |
 | `cards.py` | ✅ | Writes the corpus card |
 | `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, also on Colab; or plain lines in a log (`LEXROUTE_PLAIN=1` forces plain) |
+| `pipeline.py` | ✅ | Station 4 end to end (P3.8): one question through features, route, search, context and answer, returning all of it (a demo can call it the same way); and `lexroute run`, which does that for every question, saves a log line after each, registers the run, and picks up where it stopped (`--resume`) |
+| `router.py` | ✅ | Which route each condition takes, and C5's hand-written rule (P3.8): a complex question (2+ connectives or 30+ words) → R3; mostly Tagalog → R2; otherwise R1. The learned routers come at P5 |
+| `generate.py` | ✅ | The answer writer (P3.6): fills the answer prompt with the context and the question, sends it through `llm/`, reads the citations, and gives the fixed "sources don't cover this" reply without asking the model when the evidence is too weak. Also the run log: a line is written whole and saved before the next question |
+| `features.py` | ✅ | Start of station 4 (P3.1). Turns a question into numbers for the router, with no AI call: its language, how English it is (the code-switch ratio), length, clauses, connectives (*if*, *kung*), legal words from a glossary, an article or G.R. number, the question type (*paano kung* = what if), and a quick test search (do the keyword and meaning searches agree?). Rules and word lists in CONVENTIONS, *Router features* |
+| `routes/__init__.py` | ✅ | What every route shares (P3.2): the searcher (keyword and meaning search with the settings in the config file), which refuses a setup that can't work, such as a reranker before P4.2 or a meaning index built by a different model; and the result every route returns: each ranked list, the merged ranking, and how many searches it took |
+| `routes/r1.py` | ✅ | Route R1 (P3.2): keyword search and meaning search on the question as written, merged by RRF. C1 (conventional RAG) runs this same code with the meaning search only |
+| `routes/r2.py` | ✅ | Route R2, the bridge (P3.3): the model rewrites the question in English legal words, then both searches run on the rewrite and the meaning search on the question too. The rewrite is only for searching: the answering model sees corpus cards, never the rewrite |
+| `routes/r3.py` | ✅ | Route R3, multi-step (P3.4): up to 3 English sub-questions, both searches for each, then one hop along the citation links (an article → the decisions citing it; a decision → the articles it cites) |
 | `assemble.py` | ✅ | End of station 4, built early: merges result lists (a card ranked high in several lists rises; "RRF"), removes duplicates, keeps within budget, labels cards `[CC-1673]` for citing, and abstains when evidence is weak |
 | `scrape/cache.py` | ✅ | Station 1. The polite downloader: robots.txt first, 5 s between requests, one retry, saves every page, never overwrites |
 | `scrape/statutes.py` | ✅ | Downloads the Civil Code and Family Code pages; records them in `sources.csv` |
@@ -172,6 +188,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `llm/base.py` | ✅ | The one door to any AI model. Rejects malformed structured replies and asks again, at most twice |
 | `llm/stub.py` | ✅ | A fake AI for tests: fixed replies, no internet, no cost. For the question steps it follows its prompt (cites the seed's own sources, writes Filipino in the asked band), so rehearsals behave like a real run |
 | `llm/api_backend.py` | ✅ | The door to the hosted writers (GLM 5.2, MiniMax M3): sends a prompt, logs the provider and the thinking tokens, retries when the provider is busy, never prints the key |
+| `llm/vllm_backend.py` | ✅ | The door to the open answering models on Colab (P3.6): loads the model once, asks one question at a time, greedy or the model card's sampling, thinking off, keeps an answer that hits the length cap and says so. Tested in CI against a stand-in; the real check runs on Colab |
 | `llm/families.py` | ✅ | The role-family rule in code: reads `models.yaml` and stops a job before any call if a family would play two roles |
 | `questions/plan.py` | ✅ | P2.1. Draws the 55 seeds on the M0 grid: levels, bands, books, personas by Title, the writers alternating, the five out-of-scope topics. Same seed, same files (RS-04) |
 | `questions/reassign.py` | ✅ | P2.1. Makes a new question version with one writer from an older one, without changing the older one: that writer's seeds are kept whole, the others are emptied to be written again (RS-05b) |
@@ -185,10 +202,11 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `questions/sheet.py` | ✅ | `sheet push` / `sheet pull`: the JSONL ↔ the Google Sheet, with the blind rating tabs (RS-07, RS-08) |
 | `eval/retrieval.py` | ✅ | Station 5. Did the right article show up, and how high? (Recall@k, nDCG, MRR) |
 | `eval/citations.py` | ✅ | For each `[CC-1673]` in an answer: exists? in force? among the cards given? supports the sentence? |
+| `eval/scoring.py` | ✅ | `score retrieval` and `score citations` (P3.7): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
 | `eval/stats.py` | ✅ | Significance tests from the Design doc: McNemar, Holm, bootstrap, the English–Filipino gap (H3) |
 | other `__init__.py` | ⚙️ | Mark folders as parts of the package |
 
-### `tests/`: 780+ automatic checks run on every push
+### `tests/`: 1,090+ automatic checks run on every push
 
 | File | | What it is |
 | --- | --- | --- |
@@ -197,8 +215,14 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `conftest.py` | ✅ | Blocks all internet during tests and gives each test a throwaway folder (added after the accidental live crawl). Also builds a FAKE library big enough for the M0 question grid (90 articles, 30 decisions) |
 | `fixtures/raw/` | ✅ | Real LawPhil pages saved byte for byte: Civil Code, Family Code, 14 decisions, 8 listing pages |
 | `fixtures/golden/cc_1673.json` | ✅ | The answer key for Article 1673's card |
+| `unit/test_features.py` | ✅ | The router features on FAKE Filipino and English questions: *i-evict* and *nag-file* count as English, *nang/ng* and the enclitics as Tagalog, *paano kung* is a consequence, the glossary's size and its left-out persona words, and the quick-search numbers worked by hand |
+| `unit/test_routes.py`, `integration/test_routes_r1.py` | ✅ | Route R1 on the fake library: each fixture question finds the card it was made from first; lists are at most 20 long with no repeats; C1's ranking is exactly the meaning-search ranking; the refusals (reranker, wrong index, missing index) |
+| `integration/test_routes_r2.py`, `test_routes_r3.py` | ✅ | R2: the rewrite and HyDE text never reach the context (marker words), and a Tagalog-shaped question finds its card only through the rewrite. R3: at most 3 sub-questions, one hop, the iteration cap, links worked out by hand |
+| `integration/test_run.py` | ✅ | `lexroute run` for C0–C5 end to end on the fake library with the stub (the CI half of the M0 code gate), then both score files; a run stopped at question 4, mid-write, resumes with nothing missing or twice; a failed question is recorded and retried |
+| `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files worked by hand. The GPU test runs on Colab only |
 | `unit/test_questions_*.py`, `test_codeswitch.py`, `test_families.py`, `test_api_backend.py` | ✅ | The question code: the M0 grid, the no-provision-text proof (rule 7), every check and status, the code-switch fixtures (*i-evict*, *magfile*, *isang*, …), the sheet against a fake sheet, the API backend against a fake connection |
 | `fixtures/corpus_small.jsonl` | ✅ | A fake mini-library (30 articles, 10 passages, nonsense words marked FAKE) for testing search without real law |
+| `fixtures/questions_small.jsonl` | ✅ | Six FAKE seeds on that library for `lexroute run`: simple, complex, mostly Tagalog, out of scope, and two that a run must skip (a dropped seed and a train seed) |
 
 ### `notebooks/`: thin Colab notebooks
 
@@ -206,25 +230,22 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | --- | --- | --- |
 | `colab_index.ipynb` | ✅ | Built and checked the meaning index on Colab |
 | `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writer's key from Colab's Secrets): RS-06 |
+| `colab_run.ipynb` | 👥 | The P3.9 smoke run: C0–C5 on 10 M0 questions with one answering model per session, in one command (RS-11) |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 
 ### `runs/`
 
 | File | | What it is |
 | --- | --- | --- |
-| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the M0 run |
+| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the smoke run (RS-11) |
 
 ### Not built yet (station 4 and the questions)
 
 | Planned | Step |
 | --- | --- |
-| `features.py`: a question's language, code-switch ratio, complexity | P3.1 |
-| `routes/r1.py`, `r2.py`, `r3.py`: the three search routes | P3.2–P3.4 |
-| `router.py`: rule router now; learned routers C6/C7 at full scale | P3.8, P5 |
-| `generate.py`: the answer writer (its prompt files join `prompts/`) | P3.6 |
-| `llm/vllm_backend.py`: the local model connection on Colab | P3.6 |
+| `router.py`: the learned routers C6/C7, silver labels, τ | P5 |
 | `eval/answers.py`, `judge.py`, `cost.py`: grading answers and cost | P3.7, P7 |
-| `notebooks/colab_generate`, `colab_run` | P3.9, M0.1, P4 |
+| `notebooks/colab_generate` | M0.1, P4 |
 | `eval/pilot.py`: the remaining pilot decision rules | M0.3, P4.3–P4.4 |
 | `questions/split.py`, `questions carry`, `seal`: splits, carrying M0 seeds to v1, sealing the test set | P2.5, P2.7 |
 
@@ -276,7 +297,7 @@ fingerprints come back to GitHub.
 | Data sources and ethics | `ETHICS.md`, `scrape/`, `sources.csv` | 👥 TO CHECK cells |
 | Corpus construction and description | `ingest/`, `corpus_card_v0c.md`, RG-01, RG-02 | 👥 RS-02, RS-03, then review |
 | Retrieval design | `index/`, `assemble.py`, `base.yaml` | ✅ half done |
-| Router and routes (the core contribution) | `features.py`, `routes/`, `router.py` | 🔲 |
+| Router and routes (the core contribution) | `features.py`, `routes/`, `router.py`, `pipeline.py` | ✅ code and rule router; learned routers 🔲 (P5) |
 | Question set | `questions/`, the shared sheet, `check_report_v0b.md`, `writer_check_v0b.md` | ✅ code; 👥 RS-04 to RS-08, RS-05b, RS-10, RG-03 |
 | Evaluation metrics and statistics | `eval/`, Design *What we test and how* | ✅ half done |
 | Reproducibility and validity | tags, fingerprints, `registry.csv`, CI, tests, run and review reports | ✅ in place |

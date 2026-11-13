@@ -113,6 +113,47 @@ The algorithm is in Build specs (*Code-switch ratio*); this section records its 
 
 Known misses (listed in review guide RG-03 so reviewers don't re-report them): a Tagalog word that is also English and not on the list counts as English; nativised spellings (*kontrata*, *aplay*) count as Tagalog; *okay* and *ok* count as English.
 
+**Legal terms, names and numbers in the ratio** (P3.1; written 2026-11-12). Legal terms get no rule of their own: an English legal term counts as English like any other English word (*lessee*, *ejectment*, *deposit*), a Filipino one counts as Tagalog (*testamento*, *mana*), and a nativised spelling counts as Tagalog (*kontrata*, above). An affixed English legal word follows the affix rule (*i-evict*, *nag-file* → English). Words with digits (article numbers, G.R. numbers, peso amounts) and capitalised mid-sentence names are skipped, as in the tokens rule above. The router's `cs_ratio` uses exactly this counter (`features.py` calls `questions/codeswitch.py`).
+
+## Router features (P3.1; decided 2026-11-12)
+
+The query features of Build specs, *Router features*, counted by `features.py`. They need no LLM, and the same text always gives the same numbers. Lower-cased words come from the code-switch tokenizer above (runs of letters and digits, hyphenated words whole), and phrase cues are matched as whole words on the lower-cased question with punctuation removed.
+
+- **`lang`:** lingua on the whole question, English vs Tagalog only (the same call as the `language_ok` check): `en` or `fil`. It is read from the text, never from the question's `-EN` or `-FIL` label, because a live question has no label. An English-framed Taglish question (*"Can I file a case kasi …"*) reads as `en`.
+- **`cs_ratio`:** the code-switch ratio above, English ÷ (English + Tagalog), for **every** question, so a pure-English question is about 1. A question with no counted words gets 1 if `lang` is `en`, 0 if `fil`. English homographs on the list still count as Tagalog in an English question (*"May I …"*), so an English ratio can sit a little below 1.
+  - *Why (decision 1, option A):* one scale for "how English is the question": English about 1, heavy Taglish 0.3–0.5, near-pure Tagalog about 0. That is the scale Design's expected policy reads (the more English, the more likely R1 is enough). Forcing 0 for English (the spec's earlier wording) would give English the value of pure Tagalog, so a linear router would need `lang` to undo it. C6 uses neither feature, so only C5 and C7 see the difference.
+- **`n_tokens`:** the number of words, numbers and names included.
+- **`n_clauses`:** the number of pieces with at least one word after splitting at `. ? ! ; ,`. Punctuation between two digits (*1,500*, *1.5*) doesn't split, and neither does the period of an abbreviation (*Art.*, *Arts.*, *No.*, *Nos.*, *G.R.*, *Sec.*, *Mr.*, *Mrs.*, *Ms.*, *Dr.*, *Atty.*, *Jr.*, *Sr.*, *vs.*, *e.g.*, *i.e.*, *etc.*).
+- **`n_connectives`:** hits on the connective lists, each occurrence counted. An `en` question uses only the English list, so the English preposition *at* is not counted; a `fil` question uses both, because Taglish uses *if* and *but*.
+  - English: *and, or, but, if, unless, because, when, while, although, after, before, then*.
+  - Filipino: *at, o, pero, ngunit, subalit, kung, kapag, pag, kasi, dahil, kahit, habang, bago, pagkatapos, saka*.
+  - Left out: *tapos*, which is as often "finished" (*hindi pa tapos ang kontrata*) as "and then". Known miss: *bago* also means "new" and still counts.
+- **`n_legal_terms`:** hits on the glossary below, each occurrence counted. A word hits if it is a glossary entry, or an English entry plus *s* or *es*, or, for a hyphenated word, if its last part does (*i-evict* → *evict*; *nag-file* → *file*, which is not an entry, so no hit). Known misses: an unhyphenated affixed form (*nagrent*) and a Filipino form not on the list (*ipinamana*) don't hit.
+- **`has_article_ref`:** true if the question names an article (*Art. 1673*, *Arts. 1670*, *Article 1673*, *Artikulo 1673*), a G.R. number (*G.R. No. 123456*, *GR 123456*), or a bracketed ID (*[CC-1673]*).
+- **`qtype_*`:** one-hot over definition, permission, procedure, consequence, other, from phrase cues. The first type in this order whose cue appears wins:
+  1. **consequence:** *what happens, what will happen, what would happen, what if, consequence, consequences, mangyayari, paano kung*. First, because *paano kung* means "what if", not "how".
+  2. **procedure:** *how do, how can, how should, how to, how does, what should i do, what do i do, what steps, steps, process, paano, proseso, dapat kong gawin, dapat gawin*. Before permission and definition, so "how can I" and "what is the process" are procedures.
+  3. **permission:** *can i, can we, can my, can the, can a, can he, can she, can they, could i, may i, allowed, is it legal, entitled, have the right, right to, pwede, puwede, pwedeng, puwedeng, maaari, karapatan, bawal*.
+  4. **definition:** *what is, what are, what does, what's, mean, meaning, ano ang, ano ba ang, anong, ibig sabihin, kahulugan*.
+  5. **other:** no cue.
+  The seed's `spec.question_type` is never read: the router must work on text alone. How often the cues agree with it is reported on the M0 questions.
+- **Probe features:** one cheap search on the question as written, BM25 and dense, each list cut to `retrieval.per_list_k` and fused with RRF (`assemble.rrf`). The probe's lists are R1's lists, so a run that takes R1 reuses them.
+  - `probe_top1`: the top fused RRF score, unnormalised (at most 2 ÷ 61 with two lists; exactly that when both lists rank the same unit first); 0 if nothing was found.
+  - `probe_gap12`: rank 1's fused score minus rank 2's (rank 1's score when there is only one unit).
+  - `probe_agree`: the BM25 and dense top 10s by `unit_id`: shared ÷ all distinct (Jaccard); 0 if both are empty.
+  - `probe_decision_share`: decision passages ÷ units in the fused top 10; 0 if empty.
+  - `probe_n_laws`: distinct law codes (the `cite_id` before its dash: `CC`, `RA9653`, `ROC70`) among the statutes in the fused top 10. Nearly always 1 at M0 scale, where the corpus is the Civil Code only.
+
+**The glossary** (`n_legal_terms`), 110 entries in three parts:
+
+- [x] **The 21 legal role words** of Build specs, *Banned terms* (*lessor, lessee, vendor, vendee, obligor, obligee, heir, donor, donee, mortgagor, mortgagee, bailor, bailee, depositor, depositary, usufructuary, testator, devisee, legatee, pledgor, pledgee*).
+- [x] **The 15 terms of art** of *Banned terms*, prompt set v2 (*usufruct, easement, servitude, novation, rescission, accretion, alluvion, avulsion, solidary, legitime, collation, antichresis, subrogation, quasi-delict, laches*).
+- [ ] **Everyday Civil Code words**, written for P3.1 (*proposed*; confirm with the boxes at the end), 74 entries, for the topics of the M0 books (IV obligations and contracts, III succession and donation, II property):
+  - English (41): *annul, breach, co-ownership, contract, damages, debt, deposit, donate, donation, eject, ejectment, estate, evict, eviction, guarantor, guaranty, inherit, inheritance, interest, lease, liability, liable, loan, mortgage, nuisance, obligation, ownership, partition, payment, pledge, possession, prescription, property, rent, rescind, sale, testament, title, void, voidable, warranty*.
+  - Filipino (33): *ari-arian, bayad, benta, bilihan, danyos, deposito, donasyon, garantiya, hatian, interes, isangla, isinangla, kasunduan, kontrata, magmamana, mamana, mana, minana, paalisin, pag-aari, palayasin, pautang, paupahan, pinaalis, pinalayas, renta, sangla, sinangla, tagapagmana, testamento, titulo, upa, utang*. The common inflected forms are listed one by one, because the affix rule only strips Tagalog prefixes from English stems.
+  - Left out on purpose: the persona words (*tenant, landlord, buyer, seller, borrower, lender, neighbour, landowner, co-owner, farmer, widow, widower*), because Stage B is given the persona, so they appear in nearly every question by design and would measure the plan, not the asker; *will*, because it is also the English modal verb (*testament* and *testamento* stand for it); *owner* and *may-ari*, because nearly every property question has them.
+- *Why (decision 2, option B):* prompt set v2 bans the 36 fixed words from every generated question, so a glossary of those alone would be about 0 on every question, a feature with no information. The everyday words measure what Design asks for, how much legal vocabulary the person used, in either language. The corpus can't supply a glossary: its statute records keep Title and Chapter numbers (`VIII`, `2`), not their names. The list is hand-made, and the thesis says so.
+
 ## Agreement
 
 - [ ] Calimlim, Leander Keith A.

@@ -27,6 +27,13 @@ dense = [
 sheets = [
     "gspread>=6.1",
 ]
+# The runs on Colab (P3.9 onward): the dense extra plus vLLM for the answering models:
+# pip install "lexroute[gpu] @ git+...@<tag>". vLLM is pinned exactly (the newest release
+# more than two weeks old, 2026-11-13); the registry row records the version loaded.
+gpu = [
+    "lexroute[dense]",
+    "vllm==0.32.0",
+]
 
 [project.scripts]
 lexroute = "lexroute.cli:main"

@@ -46,7 +46,9 @@ def test_base_defaults_match_spec():
     assert cfg.r3.decisions_per_article == 2
     assert cfg.abstain.threshold is None
     assert cfg.router.type == "none" and cfg.router.features == ["complexity", "language"]
-    assert cfg.generator.temperature == 0 and cfg.generator.max_output_tokens == 700
+    g = cfg.generator
+    assert g.model == "gemma-4-31b" and g.max_output_tokens == 700
+    assert g.thinking is False and g.aux_thinking is False and g.decoding == "greedy"
 
 
 EXPECTED = {

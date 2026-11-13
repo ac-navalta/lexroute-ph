@@ -30,6 +30,7 @@ r3:
   max_subqueries: 3             # frozen
   link_hops: 1                  # frozen
   decisions_per_article: 2      # default; P4.2
+  link_window: 10               # default; links start from each sub-query's fused top 10; P4.2
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:
@@ -39,15 +40,17 @@ router:
   type: none                    # none | fixed | rules | learned
   fixed_route: null             # R1 | R2 | R3 when type = fixed
   features: [complexity, language]
-  model_path: null
-  tau: null                     # P5.4
+  model_path: null              # a template with {model}, e.g. routers/{model}/router_c7_v1; one router per generator
+  tau: null                     # a map from generator key to tau; P5.4
 
 generator:
   backend: vllm                 # vllm | api | stub
-  model: null                   # pinned at P4.3
-  revision: null                # weights hash or dated API version
-  temperature: 0
-  max_output_tokens: 700
+  model: gemma-4-31b            # a key in configs/models.yaml; `run --model` sets each of the three generators
+  revision: null                # weights hash or dated API version, pinned at P4.6
+  thinking: off                 # off | on; frozen off (Design, How the models are chosen)
+  decoding: greedy              # greedy (temperature 0) | model_card (the card's sampling, seed per question); checked at P3.9
+  max_output_tokens: 700        # the visible answer; with thinking on, P4.3 raises the cap to cover thinking
+  aux_thinking: off             # rewrite, decompose, HyDE calls; frozen
 
 prompts:
   answer: prompts/answer_v1.txt

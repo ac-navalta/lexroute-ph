@@ -103,7 +103,7 @@ def test_call_json_shape_check():
 
 def test_get_backend():
     assert isinstance(get_backend("stub"), StubBackend)
-    with pytest.raises(NotImplementedError, match="not implemented yet"):
+    with pytest.raises(LLMError, match="needs a models.yaml entry with an hf_id"):
         get_backend("vllm")
     with pytest.raises(ValueError, match="unknown llm backend"):
         get_backend("openai")

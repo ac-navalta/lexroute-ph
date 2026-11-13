@@ -241,3 +241,135 @@ def repo_configs(tmp_path):
 
     shutil.copytree(REPO / "configs", tmp_path / "configs")
     return tmp_path / "configs"
+
+
+# Route tests (P3.2-P3.4): the fixture corpus indexed in memory ---------------------------
+
+
+def build_route_corpus():
+    """The fixture corpus with an in-memory BM25 index and a FakeEncoder dense index:
+    {"units", "records", "bm25", "dense", "enc"}. Records are the schema objects by unit_id."""
+    from lexroute.index import passage_unit, statute_unit
+    from lexroute.index.bm25 import Bm25Index, build
+    from lexroute.index.dense import DenseIndex
+
+    statutes, passages = load_corpus_small()
+    units = [statute_unit(s) for s in statutes] + [passage_unit(p) for p in passages]
+    enc = FakeEncoder()
+    emb = enc.encode([u.text for u in units])
+    return {
+        "units": units,
+        "records": {r.unit_id: r for r in [*statutes, *passages]},
+        "bm25": Bm25Index.from_build(build(units)),
+        "dense": DenseIndex(
+            [u.unit_id for u in units], [u.cite_id for u in units], emb, enc.info()
+        ),
+        "enc": enc,
+    }
+
+
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+
+
+def route_searcher(corpus, config="c2", **retrieval):
+    """A Searcher on `build_route_corpus()` with configs/<config>.yaml's retrieval settings."""
+    from lexroute.config import load_config
+    from lexroute.routes import Searcher
+
+    cfg = load_config(CONFIGS / f"{config}.yaml").config.retrieval.model_copy(update=retrieval)
+    return Searcher(cfg, bm25=corpus["bm25"], dense=corpus["dense"], encoder=corpus["enc"])
+
+
+# A stand-in `vllm` module for the vLLM backend's CPU tests (P3.6) -------------------------
+
+
+@pytest.fixture
+def fake_vllm(monkeypatch):
+    """Installs a fake `vllm` module: `SamplingParams` keeps its keywords, and `Engine` (an
+    `LLM` stand-in) records each chat call and replies with set text. Its tokenizer counts
+    words. Yields the module, so tests build `fake_vllm.Engine(text=..., n_out=...)`."""
+    import sys
+    import types
+
+    mod = types.ModuleType("vllm")
+    mod.__version__ = "0.0-fake"
+
+    class SamplingParams:
+        def __init__(self, **kw):
+            self.kw = kw
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens=False):
+            return text.split()
+
+    class Engine:
+        def __init__(self, text="FAKE answer.", n_out=3, finish_reason="stop", n_in=5):
+            self.text, self.n_out, self.finish, self.n_in = text, n_out, finish_reason, n_in
+            self.calls = []
+
+        def get_tokenizer(self):
+            return Tokenizer()
+
+        def chat(self, messages, sampling_params=None, chat_template_kwargs=None, use_tqdm=True):
+            self.calls.append({
+                "messages": messages, "params": sampling_params,
+                "chat_template_kwargs": chat_template_kwargs, "use_tqdm": use_tqdm,
+            })  # fmt: skip
+            out = types.SimpleNamespace(
+                text=self.text, token_ids=list(range(self.n_out)), finish_reason=self.finish
+            )
+            return [types.SimpleNamespace(outputs=[out], prompt_token_ids=list(range(self.n_in)))]
+
+    mod.SamplingParams = SamplingParams
+    mod.LLM = Engine
+    mod.Engine = Engine
+    monkeypatch.setitem(sys.modules, "vllm", mod)
+    return mod
+
+
+# A whole run workspace on the fixture data (P3.8): `lexroute run` with the stub ------------
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+RUN_VERSION = "vt"
+
+
+def build_run_workspace(root: Path, monkeypatch) -> Path:
+    """data/ (corpus, graph, questions as version `vt`), index/bm25_vt and index/dense_vt
+    (FakeEncoder), and an overlay file; `pipeline.make_encoder` gives the FakeEncoder.
+    Returns the overlay's path. Run from `root` (the test's own folder)."""
+    import shutil
+
+    from lexroute import cli, io, pipeline
+    from lexroute.index import Unit, publish, staging_dir
+    from lexroute.index import dense as dense_mod
+    from lexroute.schemas import CitationGraph
+
+    shutil.copytree(CONFIGS, root / "configs")  # as on Colab: configs/ beside data/ and index/
+    data = root / "data"
+    write_corpus_small(data, RUN_VERSION)
+    statutes, passages = load_corpus_small()
+    a2d: dict[str, list[str]] = {}
+    for p in passages:
+        for a in p.cites:
+            a2d.setdefault(a, [])
+            if p.cite_id not in a2d[a]:
+                a2d[a].append(p.cite_id)
+    io.write_json(data / f"graph_{RUN_VERSION}.json", CitationGraph(article_to_decisions=a2d))
+    shutil.copy(FIXTURES / "questions_small.jsonl", data / f"questions_{RUN_VERSION}.jsonl")
+    assert cli.main(["index", "build", "--version", RUN_VERSION, "--part", "bm25"]) == 0
+    units = [Unit(x.unit_id, x.cite_id, "statute", x.text) for x in statutes] + [
+        Unit(x.unit_id, x.cite_id, "decision", x.text) for x in passages
+    ]
+    final = root / "index" / f"dense_{RUN_VERSION}"
+    tmp = staging_dir(final)
+    dense_mod.write(units, FakeEncoder(), tmp, RUN_VERSION, [], with_faiss=False)
+    publish(tmp, final)
+    monkeypatch.setattr(pipeline, "make_encoder", lambda name: FakeEncoder())
+    overlay = root / "overlay_vt.yaml"
+    overlay.write_text(
+        f"corpus_version: {RUN_VERSION}\nquestions_version: {RUN_VERSION}\n"
+        f"index:\n  bm25: index/bm25_{RUN_VERSION}\n  dense: index/dense_{RUN_VERSION}\n"
+        "  embedder: fake-bag-of-words\n",
+        encoding="utf-8",
+    )
+    return overlay

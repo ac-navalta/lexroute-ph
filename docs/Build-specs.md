@@ -41,6 +41,7 @@ lexroute-ph/
     base.yaml             shared defaults (see Configs and defaults)
     models.yaml           every model the study may call: family, roles, pinned revision
     c0.yaml … c8.yaml     one per condition; only what differs from base
+    m0.yaml               the M0-scale data versions, for `run --overlay` (P3.9, M0.1)
     frozen_v1.yaml        written at P4.6
   prompts/                one versioned text file per prompt (see Prompt templates)
   src/lexroute/
@@ -60,10 +61,11 @@ lexroute-ph/
     assemble.py           fuse, deduplicate, budget, abstain
     llm/                  base.py  vllm_backend.py  api_backend.py  stub.py  families.py
     generate.py           prompt contract, checkpointing, logging
+    pipeline.py           one question through the five stages; `run` and a demo both call it
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
-                          judge.py  stats.py  cost.py
+                          judge.py  stats.py  cost.py  scoring.py (the score files from run logs)
   notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run
   tests/
     unit/  integration/
@@ -217,12 +219,14 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | --- | --- | --- |
 | `run_id`, `condition`, `split` | `C7_test_20261215_a1b2c3d`, `C7`, `test` |  |
 | `question_id`, `seed_id`, `lang` | `S0142-FIL`, `S0142`, `FIL` |  |
-| `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 |
-| `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite`, `hyde`, `sub1`…) |
+| `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 and C1, where no router chooses a route (C1 runs R1's code in dense-only mode; decided 2026-11-13); `router_confidence` is null for every condition without a learned router |
+| `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite_bm25`, `rewrite_dense`, `hyde`, `sub1_bm25`, `sub1_dense`, …, `links`; *Route mechanics*, List names) |
 | `context_units` | list of `unit_id` | What the generator saw, in order |
+| `features` | `{"lang": "fil", "cs_ratio": 0.33, …}` or null | The router features by their *Router features* names: the query features for every condition except C0; the probe fields only when the router computed them (C6, C7), null otherwise (added 2026-11-13) |
+| `queries` | `{"rewrite": "…"}` | The generated search text by name (`rewrite`, `hyde`, `sub1`…); empty for R1, C0 and C1. A record of what was searched; it never reached the generator (added 2026-11-13) |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
-| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host |
+| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms, finish_reason}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host; `finish_reason` is `stop`, or `length` when cut off at the token cap (added 2026-11-13) |
 | `retrieval_ops`, `router_ms`, `total_ms` | integers |  |
 | `hardware` | `NVIDIA RTX PRO 6000` or an API model ID | Read at run start |
 | `error` | null | Filled if the question failed; failed lines are retried, never dropped |
@@ -344,6 +348,7 @@ r3:
   max_subqueries: 3             # frozen
   link_hops: 1                  # frozen
   decisions_per_article: 2      # default; P4.2
+  link_window: 10               # default; links start from each sub-query's fused top 10; P4.2
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:
@@ -385,6 +390,7 @@ gpt-oss-120b:       {hf_id: openai/gpt-oss-120b, family: OpenAI, roles: [judging
 deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_model: null, base_url: null, key_env: DEEPSEEK_API_KEY}
 ```
 
+- `sampling` (optional, answering models): the model card's sampling values (`temperature`, `top_p`, `top_k`, …), copied by a person with the date read; used only when `generator.decoding` is `model_card` (added 2026-11-13).
 - `revision` (a weights commit or a dated API version) is added when a model is pinned (P4.6 for answering and judging; before M0-scale generation for writers).
 - Hosted models use the official API: `base_url` is the provider's OpenAI-compatible chat endpoint, `api_model` the provider's model ID, and `key_env` the environment variable that holds the key (from `.env`, never git). Both are copied from the provider's own documentation page and stay null until then; the API backend refuses a model whose `api_model` or `base_url` is null. `request_extra` (optional) holds any extra request fields the provider's page gives, such as its switch for thinking; `max_output_tokens` covers the visible reply and the thinking. The reply's `<think>` block, if any, and one surrounding code fence are removed before the JSON is read; OpenAI-style usage counts thinking inside `completion_tokens`, so `tokens_out` is logged without it when the provider reports `completion_tokens_details.reasoning_tokens`. Z.ai's documentation doesn't list that field (read 2026-11-06), but its replies carry it (RS-05's first two GLM calls, 2026-11-07: 2,381 thinking tokens), and OpenRouter's documentation lists it (read 2026-11-07); when it is absent, `tokens_thinking` is 0 and `tokens_out` is the whole completion, thinking included, so `tokens_out + tokens_thinking` is always the billed output. A reply whose `finish_reason` is `length` was cut off at `max_output_tokens`: the backend stops the run with that call's token counts in the error, so no cut-off reply is used (added 2026-11-09). The writers' values were copied from the providers' pages on 2026-11-06 (the URLs are in `configs/models.yaml`). Both thinking switches let the model decide how much to think (Z.ai `enabled`, MiniMax `adaptive`); reasoning effort stays at each provider's default. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider. **Exception, MiniMax M3 (decided 2026-11-07):** it goes through OpenRouter, pinned to MiniMax as the provider, because MiniMax's own API needs a US$25 minimum top-up the team cannot make now (OpenRouter's is $5). It is the same model at the same price, served by MiniMax itself. `served_by: MiniMax` makes the backend refuse any reply whose reported provider is not MiniMax, or that names none, and the log records `openrouter.ai/<provider>`. Through OpenRouter, thinking is `reasoning: {effort: max}`, matching GLM 5.2's default effort (decided 2026-11-07). MiniMax's own documentation says effort levels apply to MiniMax-M3.1-Flash only, so plain M3 may simply think adaptively whatever the level.
 - **Writers think** (`thinking: on`, decided 2026-11-06): one setting for both writers and every writer call (Stage A, Stage B, the checks), so the writer comparison doesn't mix models with settings. Temperature is left at the provider's default, so a regeneration can differ from the first try. Every call logs `tokens_thinking`.
@@ -439,9 +445,11 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | Reranker, HyDE | off | default | P4.2 |
 | R3 sub-queries / hops / iterations | 3 / 1 / 1 (≤ 3) | frozen / frozen / default | P4.2 |
 | Decisions added per article | 2 | default | P4.2 |
+| R3 link window | each sub-query's fused top 10 | default | P4.2 |
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none; one value per generator | tuned | P5.4 |
 | Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
+| vLLM context length | 16,384 tokens (prompt + answer): the 5 + 3 budget is a few thousand tokens; the models' full windows would reserve far more GPU memory for nothing | default | P3.9 |
 | Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |
 | Judge calibration set | 120 answers (40 dev questions × 3 generators); shared 30 for the students' κ | frozen | P4.4 |
 | Judge bar and order | students κ ≥ 0.60; judge κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10; tried in order: Muse Glimmer 30B, gpt-oss-120b, the pair, DeepSeek V4 Pro | frozen | P4.4 |
@@ -810,9 +818,36 @@ SOURCES:
 QUESTION: {question}
 ```
 
-- Each `{context}` entry is written as `[cite_id] (statute, in force) text` or `[cite_id] (decision, ruling) text`.
-- **C0 uses `answer_closed_v1.txt`.** It is the same, except rule 1 says to answer from the model's own knowledge, and rule 2 says to cite article numbers only when sure.
-- **When the assembler abstains, no LLM is called.** The system returns a fixed "the sources do not cover this" reply in the question's language.
+- Each `{context}` entry is written as `[cite_id] (statute, in force) text` or `[cite_id] (decision, ruling) text`. A statute's label is its corpus `validity` as written (`in force`, `amended`, `repealed`, `unverified`); an M0 article is mostly `unverified`, and the label is not changed to `in force` (decided 2026-11-13).
+- **C0 uses `answer_closed_v1.txt`.** It is the same, except rule 1 says to answer from the model's own knowledge, and rule 2 says to cite article numbers only when sure. With no sources, it has no `SOURCES:` block, and rule 4 drops the quoting clause (block below, written 2026-11-13).
+- **When the assembler abstains, no LLM is called.** The system returns a fixed "the sources do not cover this" reply in the question's language (the two replies below; the Filipino one is *proposed* until a member agrees it, like the disclaimer in ETHICS.md).
+- **Messages** (decided 2026-11-13): a prompt with `SYSTEM:` and `USER:` sections is sent as a system message and a user message (the text after each marker, trimmed); any other prompt is one user message. The model's own chat template decides how a system message is shown.
+- **One question at a time** (decided 2026-11-13): the generator answers each question on its own, never in a batch, so each log line's latency is that question's alone. The model is loaded once per `run` command.
+- **A cut-off answer is kept** (decided 2026-11-13): unlike the writers (whose cut-off replies stop the run), an answer that reaches `max_output_tokens` is logged with `finish_reason: length`, because the answer gates count such answers (*Every tunable number*, Answer gates).
+- **Decoding:** `greedy` is temperature 0. `model_card` uses the model's `sampling` values in `configs/models.yaml`, copied by a person from its model card (null until then; `run` refuses `model_card` for a model without them), with a seed per question: the first 8 hex digits of SHA-256 of `<seed>:<question_id>`, as an integer (decided 2026-11-13).
+
+```
+SYSTEM:
+You answer questions about Philippine civil law for ordinary people.
+1. Answer from your own knowledge of Philippine law. No sources are given.
+2. Cite an article as [CC-1673] or a decision as [GR-123456] only when you are sure
+   of its number. Never make up an ID.
+3. If you do not know the answer, say so plainly and do not guess.
+   Start that reply with "INSUFFICIENT:".
+4. Reply in the language of the question. For Filipino or Taglish questions,
+   answer in natural Filipino.
+5. Under 250 words, plain words; explain any legal term you must use.
+6. End with this line, in the reply's language:
+   "This is legal information, not legal advice."
+
+USER:
+QUESTION: {question}
+```
+
+**The fixed abstention replies:**
+
+- English: `INSUFFICIENT: The sources available do not cover this question, so it is not answered here. This is legal information, not legal advice.`
+- Filipino (*proposed*): `INSUFFICIENT: Hindi sakop ng mga sangguniang hawak ko ang tanong na ito, kaya hindi ko ito masasagot dito. Ito ay impormasyong legal, hindi legal na payo.`
 
 ### Judge: `judge_v1.txt` (P4.4, P7.6)
 
@@ -1025,12 +1060,29 @@ The index check uses no hand-written questions (the question set is fully synthe
 
 ### Route mechanics (`routes/`; P3.2–P3.4)
 
-- **R1 lists:** BM25 on the question; dense on the question.
-- **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question.
+- **R1 lists:** BM25 on the question; dense on the question. Each list keeps its top `retrieval.per_list_k` units, ranked from 1, and the two are fused by RRF. Two retrieval operations.
+- **C1 lists** (`retrieval.mode: dense_only`): dense on the question only, through R1's code: no BM25 list and nothing to fuse with. RRF over one list keeps that list's order exactly, so C1's ranking is the dense ranking, and the evidence score has one list in its denominator. One retrieval operation (decided 2026-11-13).
+- **Reranker:** `retrieval.reranker` accepts only `off` until P4.2 names a reranker model. Any other value stops `run` before it registers the run (decided 2026-11-13).
+- **Dense search** encodes the query with the same embedder that built the dense index; a route refuses an index whose `meta.json` names a different embedder from its encoder.
+- **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question. Three retrieval operations, four with HyDE.
+  - The rewrite is one call to `rewrite_v1.txt` with the question; HyDE (when `r2.hyde` is on) is one call to `hyde_v1.txt`, whose `{query}` is the **rewrite**, so the passage is written from the English legal query (decided 2026-11-13).
+  - The rewrite, decompose and HyDE calls are made by the run's own generator (the model being tested, role `answering`), with `generator.aux_thinking`.
+  - If a reply is still not valid JSON of the right shape after two retries, the question fails (`error` in its log line) and is retried on resume. A route never falls back to another route's lists, so a C3 question can't silently become a C2 question (decided 2026-11-13).
+- **List names** (the `list` of each `retrieved` item; decided 2026-11-13): every ranked list a route fuses has its own name. R1: `bm25`, `dense`. R2: `rewrite_bm25`, `rewrite_dense`, `hyde`, and `dense` for the original question. R3: `sub1_bm25`, `sub1_dense`, `sub2_bm25`, … per sub-query, and `links`. `dense` always means dense on the question as written.
 - **R3:**
   1. Run the R1 lists for each sub-query.
   2. **Link expansion.** For each article in the fused top results, add up to `decisions_per_article` citing decisions, using each one's best passage by dense similarity to the sub-query. For each decision passage, add the articles it cites.
   3. **Links list.** Linked units enter fusion as an extra list called `links`, ranked by their parent's rank.
+
+  In detail (decided 2026-11-13, P3.4):
+  - **Sub-queries:** one call to `decompose_v1.txt`. Blank and repeated sub-queries (ignoring case and spacing) are dropped, and the first `r3.max_subqueries` (3) are kept; a reply with none left is a bad reply (retried, then the question fails).
+  - **The fused top results** are each sub-query's own fused top `r3.link_window` units (default 10), from its two lists. Each sub-query links from its own window, using its own query vector.
+  - **Article → decisions** comes from `data/graph_vN.json` (`article_to_decisions`, P1.5). When more decisions cite an article than `decisions_per_article`, the ones whose best passage is most similar to the sub-query are kept (ties by `cite_id`).
+  - **Passage → articles** comes from the passage's own `cites`, in order. An article split into parts adds every part, in order. A cited article that is not in the corpus is skipped.
+  - **The `links` list** is ordered by the parent's rank in its sub-query's fused ranking, then by sub-query, then by the order the parent gave (decisions by similarity, articles as cited), then by `unit_id`. A unit linked twice keeps its first place. Each item's logged `score` is its parent's fused score. With no linked unit, there is no `links` list, so the evidence score's denominator counts only lists that exist.
+  - **One hop only:** a linked unit is never expanded again. `r3.link_hops: 0` turns linking off.
+  - **Iterations:** `r3.max_iterations` above 1 is refused until a later step specifies what a second round does; P4.2 decides whether to pilot it. The cap stays at 3.
+  - **Retrieval operations** = the number of ranked lists (two per sub-query, plus `links`), as in R1 and R2.
 
 ### Context assembly and abstention (`assemble.py`; P3.5, P4.5)
 
@@ -1039,21 +1091,34 @@ The index check uses no hand-written questions (the question set is fully synthe
 3. **Evidence score** = the top unit's fused score ÷ the highest score possible for that route (the number of lists × 1/61).
 4. If the evidence score is below `abstain.threshold`, abstain without calling the generator.
 5. **Tuning at P4.5:** first agree the most in-scope questions you will tolerate refusing. Then pick the threshold that catches the most out-of-scope questions within that limit.
+6. **Open for P4.5 (found 2026-11-13, P3.2):** the evidence score reads ranks only. With one list (C1) the top unit is always rank 1, so the score is 1 for every question and C1 can never abstain; with two lists it is also 1 whenever both put the same unit first, however weak the match. P4.5 decides whether that stands (a test pins the current behaviour).
 
 ### Router features (`features.py`; P3.1)
 
 | Feature | Meaning |
 | --- | --- |
-| `lang` | `en` or `fil` |
-| `cs_ratio` | code-switch ratio (0 for English) |
+| `lang` | `en` or `fil`, by language ID on the whole question (never the question's label) |
+| `cs_ratio` | code-switch ratio, English ÷ (English + Tagalog), for every question, so about 1 for English; with no counted words, 1 for `en` and 0 for `fil` (decided 2026-11-12) |
 | `n_tokens`, `n_clauses`, `n_connectives` | length and structure |
-| `n_legal_terms`, `has_article_ref` | glossary hits; explicit article or G.R. number |
+| `n_legal_terms`, `has_article_ref` | glossary hits (the 36 fixed words of *Banned terms* plus 74 everyday Civil Code words in English and Filipino; decided 2026-11-12); explicit article or G.R. number |
 | `qtype_*` | one-hot question type: definition, permission, procedure, consequence, other |
 | `probe_top1`, `probe_gap12` | top fused score of a cheap hybrid probe; gap between ranks 1 and 2 |
 | `probe_agree` | overlap of the BM25 and dense top-10 IDs (Jaccard) |
 | `probe_decision_share`, `probe_n_laws` | share of decisions in the top 10; number of distinct laws in the top 10 |
 
 The C6 router uses every feature except `lang` and `cs_ratio`. C7 uses all of them.
+
+The counting rules, word lists, question-type cues and the glossary are in `CONVENTIONS.md` (*Router features*). The probe is R1's two lists (BM25 and dense on the question as written, each cut to `retrieval.per_list_k`), fused with RRF. `features.py` computes the probe features from those lists; the search itself is R1's (P3.2).
+
+### Rule router (`router.py`; P3.8, C5)
+
+Decided 2026-11-13, before any run; written down so it is never tuned on results. It reads only query features (no probe), so C5 adds no searches.
+
+1. **Complex → R3:** `n_connectives` ≥ 2, or `n_tokens` ≥ 30. Two connectives mean two conditions or two asks; 30 words is twice the 15-word question the Stage B prompts describe.
+2. **Otherwise, mostly Tagalog → R2:** `lang` is `fil` and `cs_ratio` ≤ 0.30 (the low and mid bands).
+3. **Otherwise → R1:** English, or heavy code-switching (`cs_ratio` above 0.30), whose English legal words may already match the sources (Design, *Router*, expected policy).
+
+`router_confidence` is null. The thresholds are frozen with the rule; any change happens only at P4, on dev, and is recorded in the pilot report.
 
 ### Silver labels and router training (`router.py`; P5.2–P5.4)
 
@@ -1170,7 +1235,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml --split m0 [--model <key>] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun) |
+| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml [--config …] --split m0 --step P3.9 [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--limit N] [--resume RUN_ID] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row per config. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun; refused until then) |
 | P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `relevance` / `abstain --split dev` | Sections of `pilot_report.md`, each ending with the decision its rule gives |
 | P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
 | P5.2 | `lexroute router labels --runs <run_ids>` (one generator's three train runs) | `silver_labels_<model>_v1.csv` |
@@ -1179,19 +1244,41 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
 
+`run` (decided 2026-11-13, P3.8):
+
+- **Several configs, one model load.** `--config` may be given more than once; each config is its own run, with its own run ID, registry row and log, in the order given. The generator loads once for the command, so the six smoke-run conditions don't load a 31B model six times.
+- **`--overlay`** merges a data file over each config: it may set only `corpus_version`, `questions_version` and `index`, and is part of the config hash. `configs/m0.yaml` holds the M0-scale versions (corpus `v0c`, questions `v0b`, `index/bm25_v0c`, `index/dense_v0c`). A condition file still decides everything else.
+- **`--step`** (required) is the registry row's step, e.g. `P3.9` or `M0.1`.
+- **The questions** are the seeds of `--split` whose `checks.status` is `PASS`, out-of-scope seeds included, in seed-ID order, English then Filipino. `--limit N` keeps the first N questions in that order (the P3.9 smoke run uses 10). The `test` split is refused until P6, since it is sealed.
+- **The data must agree:** the BM25 and dense indexes must both name the config's `corpus_version`, and the dense index's embedder must be `index.embedder`; otherwise nothing is registered.
+- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config`. Questions whose latest log line has no error are skipped; failed ones are run again.
+- **`--backend`** overrides `generator.backend`; a stub run says `backend stub` in the row's notes, so a rehearsal is never mistaken for a model run.
+- **At the end of each run** it prints (screen only) the numbers P3.9 records: answers cut off at the cap, abstentions, seconds per question (mean and max), model calls, and tokens in, out and thinking.
+- **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
+- **Registry row:** `code_tag` is the exact git tag of the commit if there is one, else the commit; `index_version` is the indexes' version (`none` for C0); `generator_version` is `revision`, or the weights' commit as loaded, or `unpinned`; `hardware` is the GPU name, or `cpu` for a stub run.
+
 **Scoring and analysis**
 
 | Step | Command | Writes |
 | --- | --- | --- |
 | P7.1 | `lexroute pool --split test` | `pools_v1.jsonl`, the sheet's `pooling` tab |
-| P7.3 | `lexroute score retrieval` | `scores/retrieval_v1.csv` |
-| P7.4 | `lexroute score citations` | `scores/citations_v1.csv` |
+| P7.3 | `lexroute score retrieval [--version v1] [--runs <run_ids>]` | `scores/retrieval_v1.csv` |
+| P7.4 | `lexroute score citations [--version v1] [--runs <run_ids>]` | `scores/citations_v1.csv` |
 | P7.5 | `lexroute sample grading --frac 0.15` | The sheet's `grading` tab, a private key file |
 | P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
 | P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
 | P7.8 | `lexroute oracle` | C8 rows in every score file |
 | P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
 | Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
+
+`score retrieval` and `score citations` (decided 2026-11-13, built for the M0 code gate):
+
+- **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it), leaving out the P0.3 dummy row (`notes: dummy`) and stub rehearsals (`notes` starting `backend stub`), which are scored only when named. Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
+- **The seeds** come from the row's `questions_version`: `level` from `spec.level`, `cs_band` from the Filipino question (blank for English), gold from `gold.statutes`. Out-of-scope seeds have no gold, so their metrics are blank (*Retrieval metrics*).
+- **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, no further cut, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
+- **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
+- Like every command that writes data, each refuses to write over an existing version's file.
+- `run` writes `overlay <file>` in the row's `notes` when an overlay was used, so a score can be traced to the data versions.
 
 ## Code acceptance checklist
 
