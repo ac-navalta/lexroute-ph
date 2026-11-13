@@ -189,8 +189,18 @@ def load_config(path: str | Path, base_path: str | Path | None = None) -> Loaded
     return LoadedConfig(config=cfg, path=str(path), sha256=config_sha256(merged))
 
 
+def check_reranker(retrieval: RetrievalCfg) -> None:
+    """Only `off` until P4.2 names a reranker model (Build specs: Route mechanics)."""
+    if retrieval.reranker != "off":
+        raise ConfigError(
+            f"retrieval.reranker is '{retrieval.reranker}': only 'off' is accepted until P4.2 "
+            "names a reranker model"
+        )
+
+
 def require_runnable(cfg: Config) -> Condition:
     """The checks `lexroute run` makes before it registers a run."""
+    check_reranker(cfg.retrieval)
     if cfg.condition is None:
         raise ConfigError("config has no condition; set `condition: C0` ... `C7`")
     if cfg.condition == "C8":

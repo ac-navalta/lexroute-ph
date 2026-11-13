@@ -1042,6 +1042,7 @@ The index check uses no hand-written questions (the question set is fully synthe
 3. **Evidence score** = the top unit's fused score ÷ the highest score possible for that route (the number of lists × 1/61).
 4. If the evidence score is below `abstain.threshold`, abstain without calling the generator.
 5. **Tuning at P4.5:** first agree the most in-scope questions you will tolerate refusing. Then pick the threshold that catches the most out-of-scope questions within that limit.
+6. **Open for P4.5 (found 2026-11-13, P3.2):** the evidence score reads ranks only. With one list (C1) the top unit is always rank 1, so the score is 1 for every question and C1 can never abstain; with two lists it is also 1 whenever both put the same unit first, however weak the match. P4.5 decides whether that stands (a test pins the current behaviour).
 
 ### Router features (`features.py`; P3.1)
 

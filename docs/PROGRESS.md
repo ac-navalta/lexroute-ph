@@ -427,6 +427,8 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 - [ ] Features, routes R1–R3, the rule router, and configs `c0.yaml`–`c5.yaml`. *(The configs already exist and load; their runs don't yet.)*
   - [x] P3.1 features (2026-11-12): `features.py` (language, code-switch ratio for every question, tokens, clauses, connectives, glossary hits, article references, question-type cues, probe features from R1's two lists) and `tests/unit/test_features.py` (100% coverage). Rules in CONVENTIONS, *Router features*. The glossary's everyday words wait for the team's boxes in CONVENTIONS.
+  - [x] P3.2 route R1 (2026-11-13): `routes/__init__.py` (`Searcher`, `RankedList`, `RouteResult`) and `routes/r1.py`; C1 runs R1's code with the dense list only, and logs route `none`; the reranker accepts only `off` until P4.2 (also checked by `require_runnable`). `tests/unit/test_routes.py` and `tests/integration/test_routes_r1.py`, 100% coverage of `routes/`.
+    - Open for P4.5: the rank-based evidence score is 1 for every C1 question, so C1 never abstains (Build specs, *Context assembly and abstention*, item 6; pinned by `test_c1_evidence_score_is_always_1`).
 - [ ] The generator wrapper, with vLLM, API and stub backends, and the `thinking`, `decoding` and `aux_thinking` settings. *(The interface and stub are done.)*
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
@@ -549,3 +551,7 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
   - **Glossary hits:** every occurrence counts; an English entry also hits with *-s* or *-es*; a hyphenated word also hits by its last part (*i-evict* → *evict*); unhyphenated affixed forms (*nagrent*) are a known miss.
   - **Probe:** `probe_agree` compares the raw lists' top 10s (before the `per_list_k` cut); the law of a statute is its `cite_id` before the dash, so the probe needs only `cite_id` and `type` from a unit.
   - **Not changed:** the code-switch counter reads the period inside *G.R.* as a sentence end, so *R* and *No* there are counted as English words. It is P2.4's counter, used unchanged; generated questions rarely contain G.R. numbers.
+- Session 5, P3.2 (route R1):
+  - **The shared search code** lives in `routes/__init__.py`, so R2 and R3 call the same BM25 and dense search as R1.
+  - **A ranked list refuses a repeated unit**, and fusing two lists with one name is refused, so no unit can be counted twice.
+  - **The query encoder** must name the same embedder as the dense index's `meta.json` (when both name one), and give vectors of the index's size, normalized.
