@@ -217,7 +217,7 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | --- | --- | --- |
 | `run_id`, `condition`, `split` | `C7_test_20261215_a1b2c3d`, `C7`, `test` |  |
 | `question_id`, `seed_id`, `lang` | `S0142-FIL`, `S0142`, `FIL` |  |
-| `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 |
+| `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 and C1, where no router chooses a route (C1 runs R1's code in dense-only mode; decided 2026-11-13); `router_confidence` is null for every condition without a learned router |
 | `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite`, `hyde`, `sub1`…) |
 | `context_units` | list of `unit_id` | What the generator saw, in order |
 | `abstained` | `false` |  |
@@ -1025,7 +1025,10 @@ The index check uses no hand-written questions (the question set is fully synthe
 
 ### Route mechanics (`routes/`; P3.2–P3.4)
 
-- **R1 lists:** BM25 on the question; dense on the question.
+- **R1 lists:** BM25 on the question; dense on the question. Each list keeps its top `retrieval.per_list_k` units, ranked from 1, and the two are fused by RRF. Two retrieval operations.
+- **C1 lists** (`retrieval.mode: dense_only`): dense on the question only, through R1's code: no BM25 list and nothing to fuse with. RRF over one list keeps that list's order exactly, so C1's ranking is the dense ranking, and the evidence score has one list in its denominator. One retrieval operation (decided 2026-11-13).
+- **Reranker:** `retrieval.reranker` accepts only `off` until P4.2 names a reranker model. Any other value stops `run` before it registers the run (decided 2026-11-13).
+- **Dense search** encodes the query with the same embedder that built the dense index; a route refuses an index whose `meta.json` names a different embedder from its encoder.
 - **R2 lists:** BM25 on the rewrite; dense on the rewrite; dense on the HyDE passage (if on); dense on the original question.
 - **R3:**
   1. Run the R1 lists for each sub-query.
