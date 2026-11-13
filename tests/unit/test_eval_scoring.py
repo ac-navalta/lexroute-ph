@@ -125,7 +125,7 @@ def test_named_runs(ws):
     add("R_b", [line("R_b", "S0002-EN", retrieved=LISTS)])
     out = scoring.write("retrieval", "v9", ["R_b"], say=lambda s: None)
     assert [r.run_id for r in io.read_csv(out, scoring.RetrievalScore)] == ["R_b"]
-    with pytest.raises(scoring.ScoreError, match="not in runs/registry.csv: R_x"):
+    with pytest.raises(scoring.ScoreError, match=r"not in runs[\\/]registry.csv: R_x"):
         scoring.write("retrieval", "v8", ["R_x"])
 
 
