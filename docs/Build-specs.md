@@ -251,6 +251,8 @@ Columns: run\_id, condition, split, step, code\_tag, config\_path, config\_sha25
 
 P2 happens in one shared Google Sheet. Commands fill most columns; people fill the review columns with dropdowns. The JSONL files stay the source of truth: the sheet is just where people work. *(P2.1–P2.9, P7)*
 
+**One sheet per version, checked** (added 2026-11-13). Each questions version has its own sheet. Before writing, `sheet push` refuses a tab that already holds seed IDs not in the version being pushed: `LEXROUTE_SHEET_ID` then points at another version's sheet, and writing would replace that version's rows and ratings. A sheet that can't be opened gives one line saying what to check (the ID, the duplicate-line pitfall, sharing with the service account).
+
 **Tabs**
 
 | Tab | Who works in it | When |
@@ -276,7 +278,7 @@ P2 happens in one shared Google Sheet. Commands fill most columns; people fill t
 **M0-scale rating tabs** (P2.4a). Each M0-scale seed is rated by two of the three members, each in their own `rate_<initials>` tab (`rate_CN`, `rate_LC`, `rate_EE`), so no rater sees another's answers. Columns: seed\_id, en\_text, fil\_text, naturalness\_en, naturalness\_fil (pass / fix / reject), equivalent (yes / no), minutes, notes.
 
 - **Blind.** The tabs show no writer, level, band, book, persona or situation. Each tab lists its rows in its own shuffled order (seed 2026 and the tab name). `questions plan` numbers seeds in a shuffled order, so a seed ID says nothing about its writer.
-- **Who rates what.** `sheet push --tab rate --raters CN,LC,EE` gives each seed whose status is `PASS` (its questions are final) to a pair of raters, cycling through the three pairs over each writer's seeds in seed-ID order, so each member rates about a third of each writer's seeds. Seed IDs are shuffled, so the levels spread evenly too, and a seed keeps its raters even if it is relabelled. Existing rows keep their place and their ratings; new rows are added at the end.
+- **Who rates what.** `sheet push --tab rate --raters CN,LC,EE` gives each seed whose status is `PASS` (its questions are final) to a pair of raters, cycling through the three pairs over each writer's seeds in seed-ID order, so each member rates about a third of each writer's seeds. Seed IDs are shuffled, so the levels spread evenly too, and a seed keeps its raters even if it is relabelled. Existing rows keep their place and their ratings; new rows are added at the end. A rating cell that is blank in the sheet but already pulled into the seed file is filled from the seed file, so a tab that lost its ratings gets them back (added 2026-11-13).
 - **Settling.** For each seed, naturalness is settled per language and equivalence once. Two raters agree on a reject when both or neither say reject; they agree on equivalence when they give the same answer. Where they disagree, the next `sheet push --tab rate` adds the seed to the third member's tab, and the majority of the three settles it. A non-reject settles as `fix` if any of its raters said fix, otherwise `pass`. `review.naturalness` is the worse of the two languages' settled values; `review.equivalent` is the settled equivalence; `review.reviewer` lists the raters (`CN+LC`).
 - `sheet pull --tab rate --raters CN,LC,EE` collects the three `rate_*` tabs into `review.ratings`, then prints the seeds still waiting for a rating or a settling vote. A cell that is not one of the dropdown values stops the pull, with its tab and row, and nothing is written.
 

@@ -33,6 +33,8 @@ The first three bars come from the checks (RS-06), the last two from the ratings
 
 `cd "C:\Users\My PC\Thesis\lexroute-ph"`, `git checkout main`, `git pull`, `uv sync --extra sheets`.
 
+**For the `v0d` rerun, change every `v0b` below to `v0d`** (RS-10, *After this sheet*), and check that `.env`'s `LEXROUTE_SHEET_ID` is the `v0d` sheet's ID. A command with the wrong version or the wrong sheet now stops with `… may point to another version's sheet; nothing written` instead of writing.
+
 ### 1. Pull the ratings
 
 ```powershell
