@@ -42,6 +42,7 @@ lexroute-ph/
     models.yaml           every model the study may call: family, roles, pinned revision
     c0.yaml … c8.yaml     one per condition; only what differs from base
     m0.yaml               the M0-scale data versions, for `run --overlay` (P3.9, M0.1)
+    m0d.yaml              the same with questions v0d (the M0 rerun's seeds), for M0.1
     frozen_v1.yaml        written at P4.6
   prompts/                one versioned text file per prompt (see Prompt templates)
   src/lexroute/
@@ -1290,7 +1291,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 
 | Step | Command | Writes |
 | --- | --- | --- |
-| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml [--config …] --split m0 --step P3.9 [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--limit N] [--resume RUN_ID] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row per config. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun; refused until then) |
+| P3.9, M0.1, P5.1, P6.3 | `lexroute run --config configs/c2.yaml [--config …] --split m0 --step P3.9 [--overlay configs/m0.yaml [--overlay …]] [--model <key>] [--backend vllm\|api\|stub] [--limit N] [--resume RUN_ID] [--sample-seeds 0.25]` | `runs/<run_id>.jsonl`, a registry row per config. `--model` picks the generator (each condition runs with all three); `--sample-seeds` runs a stratified share of seeds (the P6.3 rerun; refused until then) |
 | P4.1–P4.5 | `lexroute pilot embedder` / `retrieval` / `generator` / `judge` / `relevance` / `abstain --split dev` | Sections of `pilot_report.md`, each ending with the decision its rule gives |
 | P4.6 | `lexroute freeze --out configs/frozen_v1.yaml` | The frozen config |
 | P5.2 | `lexroute router labels --runs <run_ids>` (one generator's three train runs) | `silver_labels_<model>_v1.csv` |
@@ -1302,11 +1303,12 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 `run` (decided 2026-11-13, P3.8):
 
 - **Several configs, one model load.** `--config` may be given more than once; each config is its own run, with its own run ID, registry row and log, in the order given. The generator loads once for the command, so the six smoke-run conditions don't load a 31B model six times.
-- **`--overlay`** merges a data file over each config: it may set only `corpus_version`, `questions_version` and `index`, and is part of the config hash. `configs/m0.yaml` holds the M0-scale versions (corpus `v0c`, questions `v0b`, `index/bm25_v0c`, `index/dense_v0c`). A condition file still decides everything else.
+- **`--overlay`** merges a data file over each config: it may set only `corpus_version`, `questions_version` and `index`, and is part of the config hash. `configs/m0.yaml` holds the M0-scale versions (corpus `v0c`, questions `v0b`, `index/bm25_v0c`, `index/dense_v0c`). A condition file still decides everything else. `--overlay` may be given more than once (decided 2026-11-13, M0.1): every `--config` then runs once per overlay, all configs with the first overlay and then with the next, in the same model load, each its own run. `configs/m0d.yaml` is `m0.yaml` with questions `v0d`, so M0.1 covers both M0 question versions (`v0b`'s 39 PASS seeds and `v0d`'s accepted ones; seed IDs don't overlap).
 - **`--step`** (required) is the registry row's step, e.g. `P3.9` or `M0.1`.
 - **The questions** are the seeds of `--split` whose `checks.status` is `PASS`, out-of-scope seeds included, in seed-ID order, English then Filipino. `--limit N` keeps the first N questions in that order (the P3.9 smoke run uses 10). The `test` split is refused until P6, since it is sealed.
 - **The data must agree:** the BM25 and dense indexes must both name the config's `corpus_version`, and the dense index's embedder must be `index.embedder`; otherwise nothing is registered.
-- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config`. Questions whose latest log line has no error are skipped; failed ones are run again.
+- **A rerun is its own command** (decided 2026-11-13, M0.1 step 2): the C2 rerun that measures run-to-run flips is a separate `run`, so the model loads afresh. Within one load, greedy answers repeat character for character (RS-11, C5 against the fixed routes), so a rerun inside the same load would always show no flips; across loads they can differ (Evidence, *vLLM context length*).
+- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config` and at most one `--overlay` (the run's own). Questions whose latest log line has no error are skipped; failed ones are run again.
 - **`--backend`** overrides `generator.backend`; a stub run says `backend stub` in the row's notes, so a rehearsal is never mistaken for a model run.
 - **At the end of each run** it prints (screen only) the numbers P3.9 records: answers cut off at the cap, abstentions, seconds per question (mean and max), model calls, and tokens in, out and thinking.
 - **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
