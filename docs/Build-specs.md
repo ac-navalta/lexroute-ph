@@ -65,7 +65,7 @@ lexroute-ph/
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
-                          judge.py  stats.py  cost.py
+                          judge.py  stats.py  cost.py  scoring.py (the score files from run logs)
   notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run
   tests/
     unit/  integration/
@@ -1261,14 +1261,23 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | Step | Command | Writes |
 | --- | --- | --- |
 | P7.1 | `lexroute pool --split test` | `pools_v1.jsonl`, the sheet's `pooling` tab |
-| P7.3 | `lexroute score retrieval` | `scores/retrieval_v1.csv` |
-| P7.4 | `lexroute score citations` | `scores/citations_v1.csv` |
+| P7.3 | `lexroute score retrieval [--version v1] [--runs <run_ids>]` | `scores/retrieval_v1.csv` |
+| P7.4 | `lexroute score citations [--version v1] [--runs <run_ids>]` | `scores/citations_v1.csv` |
 | P7.5 | `lexroute sample grading --frac 0.15` | The sheet's `grading` tab, a private key file |
 | P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
 | P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
 | P7.8 | `lexroute oracle` | C8 rows in every score file |
 | P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
 | Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
+
+`score retrieval` and `score citations` (decided 2026-11-13, built for the M0 code gate):
+
+- **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it). Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
+- **The seeds** come from the row's `questions_version`: `level` from `spec.level`, `cs_band` from the Filipino question (blank for English), gold from `gold.statutes`. Out-of-scope seeds have no gold, so their metrics are blank (*Retrieval metrics*).
+- **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, no further cut, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
+- **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
+- Like every command that writes data, each refuses to write over an existing version's file.
+- `run` writes `overlay <file>` in the row's `notes` when an overlay was used, so a score can be traced to the data versions.
 
 ## Code acceptance checklist
 
