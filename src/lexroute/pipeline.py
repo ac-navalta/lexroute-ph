@@ -10,7 +10,7 @@ or replay saved log lines, which hold the same fields.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -417,7 +417,27 @@ def _loop(pipe, run_id, c, split, qs, runs_dir, reg, hardware, say) -> bool:
     registry.update_status(reg, run_id, status, n_questions=len(qs))
     say(f"{run_id}: {status}; {len(qs) - missing} of {len(qs)} answered"
         + (f", {missing} to retry with --resume {run_id}" if missing else ""))  # fmt: skip
+    say("  " + summary(iter_lines(log.path)))
     return status == "done"
+
+
+def summary(lines: Iterable[RunLogLine]) -> str:
+    """The smoke run's numbers (Runbook P3.9): answers cut off at the cap, seconds per
+    question, and tokens with thinking apart. Screen only."""
+    ok = [x for x in lines if x.error is None]
+    if not ok:
+        return "no answered questions"
+    answers = [c for x in ok for c in x.llm_calls if c.purpose == "answer"]
+    cut = sum(c.finish_reason == "length" for c in answers)
+    secs = [x.total_ms / 1000 for x in ok]
+    calls = [c for x in ok for c in x.llm_calls]
+    t_in, t_out, t_think = (sum(getattr(c, f) for c in calls)
+                            for f in ("tokens_in", "tokens_out", "tokens_thinking"))  # fmt: skip
+    abstained = sum(x.abstained for x in ok)
+    return (f"answers cut off at the cap: {cut} of {len(answers)}; abstained {abstained}; "
+            f"seconds per question: mean {sum(secs) / len(secs):.1f}, max {max(secs):.1f}; "
+            f"{len(calls)} model calls; "
+            f"tokens in {t_in:,}, out {t_out:,}, thinking {t_think:,}")  # fmt: skip
 
 
 def iter_lines(path: Path) -> Iterator[RunLogLine]:

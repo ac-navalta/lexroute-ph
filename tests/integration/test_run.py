@@ -260,8 +260,10 @@ def test_one_question_for_a_demo(overlay):
 def test_m0_code_gate_ci_half(overlay):
     """M0 code gate, in CI: run C1-C5 with the stub, then both score files are written."""
     assert run(overlay, "c1", "c2", "c3", "c4", "c5") == 0
-    assert cli.main(["score", "retrieval", "--version", "vt"]) == 0
-    assert cli.main(["score", "citations", "--version", "vt"]) == 0
+    ids = ",".join(r["run_id"] for r in rows())  # stub runs are scored only when named
+    assert cli.main(["score", "retrieval", "--version", "vt"]) == 1
+    assert cli.main(["score", "retrieval", "--version", "vt", "--runs", ids]) == 0
+    assert cli.main(["score", "citations", "--version", "vt", "--runs", ids]) == 0
     with open("scores/retrieval_vt.csv", encoding="utf-8") as f:
         ret = list(csv.DictReader(f))
     with open("scores/citations_vt.csv", encoding="utf-8") as f:
@@ -276,3 +278,10 @@ def test_m0_code_gate_ci_half(overlay):
     assert mrr["C1"] == mrr["C2"] == mrr["C5"] == 1.0
     assert mrr["C3"] < 1.0 and mrr["C4"] < 1.0
     assert all(r["recall_at_5"] == "" for r in ret if r["question_id"].startswith("S0004"))
+
+
+def test_each_run_ends_with_the_smoke_run_numbers(overlay, capsys):
+    assert run(overlay, "c3", extra=["--limit", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "answers cut off at the cap: 0 of 2; abstained 0; seconds per question: mean " in out
+    assert "4 model calls; tokens in " in out and ", thinking 0" in out  # 2 rewrites + 2 answers

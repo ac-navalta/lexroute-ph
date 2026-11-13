@@ -50,8 +50,15 @@ def latest_lines(path: Path) -> list[RunLogLine]:
     return list(latest.values())
 
 
+def real(row: RegistryRow) -> bool:
+    """Not the P0.3 dummy row and not a stub rehearsal (both say so in `notes`)."""
+    notes = row.notes or ""
+    return notes != "dummy" and not notes.startswith("backend stub")
+
+
 def pick_runs(reg: Path, runs_dir: Path, run_ids: Sequence[str] | None) -> list[Run]:
-    """`--runs`, or every `done` registry row whose split is not test."""
+    """`--runs`, or every `done` registry row whose split is not test, leaving out the dummy
+    row and stub rehearsals (name them with `--runs` to score them)."""
     rows = registry.read(reg)
     if run_ids:
         by_id = {r.run_id: r for r in rows}
@@ -60,7 +67,7 @@ def pick_runs(reg: Path, runs_dir: Path, run_ids: Sequence[str] | None) -> list[
             raise ScoreError(f"not in {reg}: {', '.join(missing)}")
         chosen = [by_id[r] for r in run_ids]
     else:
-        chosen = [r for r in rows if r.status == "done" and r.split != "test"]
+        chosen = [r for r in rows if r.status == "done" and r.split != "test" and real(r)]
     if not chosen:
         raise ScoreError(f"{reg}: no done runs to score")
     out = []

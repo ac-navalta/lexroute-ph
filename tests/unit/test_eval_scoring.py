@@ -175,3 +175,16 @@ def test_the_commands(ws, capsys):
     assert cli.main(["score", "citations", "--version", "v9", "--runs", "R_a"]) == 0
     assert cli.main(["score", "citations", "--version", "v9"]) == 1
     assert "never overwritten" in capsys.readouterr().err
+
+
+def test_the_dummy_row_and_stub_runs_are_left_out_unless_named(ws):
+    add("R_real", [line("R_real", "S0001-EN", retrieved=LISTS)])
+    dummy = row("R_dummy").model_copy(update={"notes": "dummy", "status": "running"})
+    registry.add_run("runs/registry.csv", dummy)
+    registry.update_status("runs/registry.csv", "R_dummy", "done")
+    add("R_stub", [line("R_stub", "S0001-EN", retrieved=LISTS)])
+    registry.update_status("runs/registry.csv", "R_stub", "done", notes="backend stub; overlay x")
+    out = scoring.write("retrieval", "v9", say=lambda s: None)
+    assert {r.run_id for r in io.read_csv(out, scoring.RetrievalScore)} == {"R_real"}
+    out = scoring.write("retrieval", "v8", ["R_stub"], say=lambda s: None)
+    assert {r.run_id for r in io.read_csv(out, scoring.RetrievalScore)} == {"R_stub"}

@@ -1253,6 +1253,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 - **The data must agree:** the BM25 and dense indexes must both name the config's `corpus_version`, and the dense index's embedder must be `index.embedder`; otherwise nothing is registered.
 - **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config`. Questions whose latest log line has no error are skipped; failed ones are run again.
 - **`--backend`** overrides `generator.backend`; a stub run says `backend stub` in the row's notes, so a rehearsal is never mistaken for a model run.
+- **At the end of each run** it prints (screen only) the numbers P3.9 records: answers cut off at the cap, abstentions, seconds per question (mean and max), model calls, and tokens in, out and thinking.
 - **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
 - **Registry row:** `code_tag` is the exact git tag of the commit if there is one, else the commit; `index_version` is the indexes' version (`none` for C0); `generator_version` is `revision`, or the weights' commit as loaded, or `unpinned`; `hardware` is the GPU name, or `cpu` for a stub run.
 
@@ -1272,7 +1273,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 
 `score retrieval` and `score citations` (decided 2026-11-13, built for the M0 code gate):
 
-- **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it). Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
+- **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it), leaving out the P0.3 dummy row (`notes: dummy`) and stub rehearsals (`notes` starting `backend stub`), which are scored only when named. Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
 - **The seeds** come from the row's `questions_version`: `level` from `spec.level`, `cs_band` from the Filipino question (blank for English), gold from `gold.statutes`. Out-of-scope seeds have no gold, so their metrics are blank (*Retrieval metrics*).
 - **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, no further cut, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
 - **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
