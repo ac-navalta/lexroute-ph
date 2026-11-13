@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import time
 import urllib.error
 import urllib.request
@@ -25,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-from lexroute.llm.base import LLMBackend, LLMError, LLMResponse
+from lexroute.llm.base import LLMBackend, LLMError, LLMResponse, clean_reply
 from lexroute.llm.families import ModelEntry
 
 # (url, headers, body, timeout seconds) -> (HTTP status, response body). Raises OSError on a
@@ -36,8 +35,6 @@ TRANSIENT = frozenset({429, 500, 502, 503, 504})
 BACKOFF_S = (2.0, 4.0, 8.0)
 TIMEOUT_S = 300.0
 ERROR_LIMIT = 2000  # most characters of a provider's error message to show
-_THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
-_FENCE = re.compile(r"^```(?:json)?\s*\n(.*)\n```$", re.DOTALL)
 
 
 def urllib_transport(
@@ -90,13 +87,6 @@ def error_text(body: bytes, limit: int = ERROR_LIMIT) -> str:
             text = err
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def clean_reply(text: str) -> str:
-    """The visible reply: drop any `<think>` block and one surrounding ```json fence."""
-    text = _THINK.sub("", text).strip()
-    m = _FENCE.match(text)
-    return m.group(1).strip() if m else text
 
 
 @dataclass
