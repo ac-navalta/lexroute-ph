@@ -53,7 +53,7 @@ generator:
   aux_thinking: off             # rewrite, decompose, HyDE calls; frozen
 
 prompts:
-  answer: prompts/answer_v1.txt
+  answer: prompts/answer_v2.txt          # v1 in P3.9; v2 from M0.1 (Build specs: Answer contract v2)
   rewrite: prompts/rewrite_v1.txt
   hyde: prompts/hyde_v1.txt
   decompose: prompts/decompose_v1.txt

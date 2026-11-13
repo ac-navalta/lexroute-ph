@@ -1,10 +1,11 @@
 """The generator wrapper: the answer contract, checkpointing and the run log (Build specs:
 Answer contract, Run log line; Design: Generator; P3.6).
 
-* `Generator` answers one question through `llm/`: it fills `answer_v1.txt` (or C0's
-  `answer_closed_v1.txt`) with the assembled context and the question, applies the
-  `thinking` and `decoding` settings, and parses the citations. When the assembler abstains
-  it returns the fixed reply in the question's language without calling the model.
+* `Generator` answers one question through `llm/`: it fills the config's answer prompt
+  (`answer_v2.txt`, or C0's `answer_closed_v2.txt`; `v1` in P3.9) with the assembled context
+  and the question, applies the `thinking` and `decoding` settings, and parses the citations.
+  When the assembler abstains it returns the fixed reply in the question's language without
+  calling the model.
 * `make_generator` refuses a model that breaks the role-family rule before anything loads.
 * `RunLog` is the checkpoint: one line per question, appended and flushed to disk as soon as
   the question is done, so a killed run resumes with nothing missing or duplicated.
