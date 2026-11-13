@@ -1,0 +1,9 @@
+# M0-scale data versions for the M0 rerun's questions (v0d), merged over a condition config by
+# `lexroute run --overlay` (Build specs: Commands by runbook step, run). M0.1 runs every
+# condition once with configs/m0.yaml (v0b) and once with this file, in one model load
+# (`--overlay configs/m0.yaml --overlay configs/m0d.yaml`). Same corpus and indexes as m0.yaml.
+corpus_version: v0c
+questions_version: v0d          # S0056-S0075, prompt set v2 (P2.4a rerun, gate G2a)
+index:
+  bm25: index/bm25_v0c
+  dense: index/dense_v0c

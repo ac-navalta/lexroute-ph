@@ -294,7 +294,7 @@ def execute(
     *,
     split: str,
     step: str,
-    overlay: str | None = None,
+    overlay: str | Sequence[str] | None = None,
     model: str | None = None,
     backend: str | None = None,
     limit: int | None = None,
@@ -305,12 +305,13 @@ def execute(
     engine: object | None = None,
     say: Callable[[str], None] = print,
 ) -> int:
-    """Run each config in turn on the split; return 0 when every run is `done`."""
-    if resume and len(config_paths) != 1:
-        raise RunError("--resume continues one run: give exactly one --config")
-    loaded = [
-        load_config(p, overlay=overlay, overrides=_overrides(model, backend)) for p in config_paths
-    ]
+    """Run each config in turn on the split, once per overlay (all configs with the first
+    overlay, then with the next); return 0 when every run is `done`."""
+    overlays = _overlays(overlay)
+    if resume and (len(config_paths) != 1 or len(overlays) != 1):
+        raise RunError("--resume continues one run: give exactly one --config and one --overlay")
+    pairs = [(o, p) for o in overlays for p in config_paths]
+    loaded = [load_config(p, overlay=o, overrides=_overrides(model, backend)) for o, p in pairs]
     for lc in loaded:
         require_runnable(lc.config)
     first = loaded[0].config
@@ -335,7 +336,7 @@ def execute(
         registry.init(reg)
         say(f"created {reg}")
     ok = True
-    for lc in loaded:
+    for (ov, _), lc in zip(pairs, loaded, strict=True):
         c = lc.config
         data = (
             None
@@ -345,9 +346,18 @@ def execute(
         gen = Generator(shared.backend, c)
         pipe = Pipeline(c, gen, data)
         qs = questions_of[c.questions_version][: limit or None]
-        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, overlay)
+        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, ov)
         ok &= _loop(pipe, run_id, c, split, qs, runs_dir, reg, _hardware(gen), say)
     return 0 if ok else 1
+
+
+def _overlays(overlay: str | Sequence[str] | None) -> list[str | None]:
+    """`--overlay` may be given more than once (Build specs: run); none means no overlay."""
+    if overlay is None or isinstance(overlay, str):
+        return [overlay]
+    if len(set(overlay)) != len(overlay):
+        raise RunError("an --overlay is given twice; each one is run once")
+    return list(overlay) or [None]
 
 
 def _register(lc, c, gen, reg, split, step, resume, n, data, overlay) -> str:
@@ -456,7 +466,7 @@ def dry_run(
     config_paths: Sequence[str],
     *,
     split: str,
-    overlay: str | None = None,
+    overlay: str | Sequence[str] | None = None,
     model: str | None = None,
     backend: str | None = None,
     limit: int | None = None,
@@ -465,8 +475,8 @@ def dry_run(
     say: Callable[[str], None] = print,
 ) -> int:
     """What `run` would read and write; nothing is loaded, registered or written."""
-    for p in config_paths:
-        lc = load_config(p, overlay=overlay, overrides=_overrides(model, backend))
+    for o, p in [(o, p) for o in _overlays(overlay) for p in config_paths]:
+        lc = load_config(p, overlay=o, overrides=_overrides(model, backend))
         c = lc.config
         require_runnable(c)
         qs = run_questions(c, split, data_dir)[: limit or None]
@@ -477,7 +487,8 @@ def dry_run(
                       data_dir / f"graph_{c.corpus_version}.json")]  # fmt: skip
             reads += [c.index.bm25, c.index.dense]
         say(f"{p}: {c.condition}, generator {c.generator.model} ({c.generator.backend}), "
-            f"{len(qs)} questions of split {split}; config {lc.sha256[:12]}…")  # fmt: skip
+            f"{len(qs)} questions of split {split} from questions {c.questions_version}; "
+            f"config {lc.sha256[:12]}…")  # fmt: skip
         say(f"  reads: {', '.join(reads)}")
         say(f"  writes: {runs_dir / '<run_id>.jsonl'} and a row in {runs_dir / 'registry.csv'}")
     return 0
