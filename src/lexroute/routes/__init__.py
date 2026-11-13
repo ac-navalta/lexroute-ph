@@ -140,6 +140,13 @@ class Searcher:
         hits = self._dense.search(self.encode(query), k=self.k)  # type: ignore[union-attr]
         return RankedList(name, tuple(h.unit_id for h in hits), tuple(h.score for h in hits))
 
+    def similarity(self, vec: np.ndarray, unit_ids: Sequence[str]) -> dict[str, float]:
+        """Dense similarity of a query vector to given units (those in the dense index)."""
+        if not hasattr(self, "_rows"):
+            self._rows = {u: i for i, u in enumerate(self._dense.unit_ids)}  # type: ignore[union-attr]
+        emb = self._dense.emb  # type: ignore[union-attr]
+        return {u: float(emb[self._rows[u]] @ vec) for u in unit_ids if u in self._rows}
+
     def fuse(self, lists: Sequence[RankedList]) -> list[Fused]:
         names = [x.name for x in lists]
         if len(set(names)) != len(names):

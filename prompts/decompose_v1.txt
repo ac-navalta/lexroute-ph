@@ -1,0 +1,6 @@
+Split the user's legal question into at most 3 short English search queries.
+Each query asks for one rule, exception, procedure or court ruling the answer needs.
+If one query is enough, return one.
+
+QUESTION: {question}
+Return only JSON: {"subqueries": ["...", "..."]}

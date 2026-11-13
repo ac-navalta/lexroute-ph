@@ -30,6 +30,7 @@ r3:
   max_subqueries: 3             # frozen
   link_hops: 1                  # frozen
   decisions_per_article: 2      # default; P4.2
+  link_window: 10               # default; links start from each sub-query's fused top 10; P4.2
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:

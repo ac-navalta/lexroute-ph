@@ -66,6 +66,7 @@ class R3Cfg(_Section):
     max_subqueries: int = Field(ge=1, le=3)
     link_hops: int = Field(ge=0, le=1)
     decisions_per_article: int = Field(ge=0)
+    link_window: int = Field(ge=1)
     max_iterations: int = Field(ge=1, le=3)
 
 
@@ -198,9 +199,19 @@ def check_reranker(retrieval: RetrievalCfg) -> None:
         )
 
 
+def check_iterations(r3: R3Cfg) -> None:
+    """Only one R3 round until a later step specifies a second (Build specs: Route mechanics)."""
+    if r3.max_iterations != 1:
+        raise ConfigError(
+            f"r3.max_iterations is {r3.max_iterations}: only 1 is accepted until a later step "
+            "specifies what a second round does (P4.2 decides whether to pilot it)"
+        )
+
+
 def require_runnable(cfg: Config) -> Condition:
     """The checks `lexroute run` makes before it registers a run."""
     check_reranker(cfg.retrieval)
+    check_iterations(cfg.r3)
     if cfg.condition is None:
         raise ConfigError("config has no condition; set `condition: C0` ... `C7`")
     if cfg.condition == "C8":
