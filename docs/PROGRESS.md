@@ -419,9 +419,11 @@ Follow-ups from the report: confirm that GR-260219 and GR-279436 (the top out-of
 
 - [x] Prompt set `v2` and `questions plan --after --prompts` (Build specs, *Code acceptance checklist*, Session 4), 2026-11-12: the four `_v2` prompt files; `StageA.ask`, `key_facts`, `provenance.prompts`, `planned_after`; the v2 reply checks and banned terms (`stage_a.py`); the brief into Stage B (`stage_b.py`); the rerun grid, `--after`, one writer and the L3 quote filter (`plan.py`); the brief's sheet columns, only in a v2 version (`sheet.py`); the rerun decision and strict equivalence (`report.py`). Tests in `test_questions_plan.py`, `test_questions_stages.py` (including rule 7 for set v2), `test_questions_sheet.py`, `test_questions_checks.py`, `test_prompts.py`.
 - [x] Run sheet RS-10 (plan, Stage A and B for `v0d`), its commands and scripts tested on the fake corpus; its *After this sheet* table lists what changes in RS-06 to RS-08 for `v0d`. The questions notebook moves to tag `m0-p2.4f` and `VERSION = "v0d"`.
-- [ ] The rerun: `v0d` planned, generated, checked, rated (RG-03), reported; the team's decision; gate G2a.
+- [x] The rerun: `v0d` planned, generated, checked, rated (RG-03), reported; the team's decision; gate G2a (2026-11-13). Reports: RS-10 ac-navalta/lexroute-ph#36, RS-06 ac-navalta/lexroute-ph#37, RS-08 (see its run report). GLM 5.2 with prompt set v2 clears all five bars (first-try 75%, tries 1.21, band 100%, rejected 5% / 5%, equivalent 95%). Decision: GLM 5.2 qualified; MiniMax M3 may qualify until full-scale P2.1 starts (20 seeds, prompt set v2, checked by GLM), otherwise GLM writes every full-scale seed.
+- [ ] Before full-scale P2.1: MiniMax M3's qualification (a paid route to it; then a spec and code change so GLM checks MiniMax's seeds), or the record that it did not qualify.
+- [ ] Tag `gate-G2a` on the commit that merges this.
 
-**Next (the user's real runs, in order):** merge the prompt set v2 PR and tag `m0-p2.4f` on `main`; RS-10; RS-06, RS-07, RG-03 and RS-08 for `v0d` (the changes are in RS-10, *After this sheet*); the team's decision; gate G2a.
+**Next:** commit `docs/cards/writer_check_v0d.md` (RS-08 step 5) and do RS-06's check 4 (the overlap read); tag `gate-G2a`. Gate G2a is passed (2026-11-13); M0 continues with P3 (Session 5) and the M0 run.
 
 ## Session 5: runs (P3.1–P3.4, P3.6, P3.8–P3.9, M0.1)
 
@@ -525,6 +527,7 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 | 2026-11-13 | Build specs: `score retrieval` and `score citations` (`--runs`, which runs and seeds, rescoring from the logged lists, C0's rows, citations against the row's corpus), `eval/scoring.py` in the layout, `overlay` in the row's notes. Evidence: one Generation row | The CI half of the M0 code gate names both commands; the user accepted building them in Session 5 |
 | 2026-11-13 | Build specs, *Every tunable number*: vLLM context length 8,192 (was 16,384); tag `m0-p3.9b`. Evidence: one Generation row. RS-11: an A100 works at `m0-p3.9b`; Gemma's session and the Qwen check | RS-11: Gemma 4 31B did not fit an A100 at 16,384, no G4 was available, and the longest real prompt was 2,400 tokens (user chose option B) |
 | 2026-11-13 | Build specs, *Route mechanics*: helper replies are read as JSON after removing any `<think>` block and one wrapping code fence (as for the writers); a final failure shows the reply's first 80 characters; tag `m0-p3.9c`. Evidence: one Generation row. RS-11 step 5b: Gemma's six conditions again at `m0-p3.9c` | RS-11 at `m0-p3.9b`: Gemma failed all 25 questions that needed a rewrite or decompose call at the reply's first character (user chose option A) |
+| 2026-11-13 | Runbook P2.4a (the `v0d` result and the decision), gate G2a ticked, P2.1 step 3 (MiniMax's qualification before full-scale P2.1); Design (*At M0 scale, one writer*: outcome); Evidence (writer decision after the rerun); Build specs (*M0 writer* row) | Team decision after the `v0d` rerun |
 
 ## Small choices made in code (veto any of them)
 

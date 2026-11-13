@@ -229,6 +229,11 @@ def test_a_seed_covered_by_its_decision_alone_is_dropped(generated, monkeypatch)
         if s.spec.level == "L3":
             assert s.checks.status == "DROP" and s.checks.necessity == "fail"
             assert any("only the decision" in h.change for h in s.history)
+    # The check report names each dropped seed (the v0d card's line had no ID).
+    card = Path("docs/cards/check_report_v0.md").read_text(encoding="utf-8")
+    section = card.split("## Relabelled and dropped", 1)[1].split("\n## ", 1)[0]
+    l3 = [s.seed_id for s in load_seeds("v0") if s.spec.level == "L3"]
+    assert all(f"- {sid}: dropped" in section for sid in l3)
 
 
 def test_a_band_miss_regenerates_stage_b(generated):
