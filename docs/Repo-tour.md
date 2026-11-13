@@ -133,6 +133,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | --- | --- | --- |
 | `base.yaml` | ✅ | Defaults every condition shares: keep 20 results per search, give the AI at most 5 articles and 3 passages, the answering model (Gemma 4 31B unless `run --model` says otherwise), thinking off, greedy decoding (the same answer every time), random seed 2026 |
 | `m0.yaml` | ✅ | The M0-scale data names (corpus v0c, questions v0b, the v0c indexes), merged in by `run --overlay configs/m0.yaml`. It may set only data names, never how a condition works |
+| `m0d.yaml` | ✅ | The same for questions v0d (the M0 rerun's seeds). M0.1 gives both: `--overlay configs/m0.yaml --overlay configs/m0d.yaml` runs every condition on both question versions in one model load |
 | `models.yaml` | ✅ | Every AI model the study may call: its family, its roles (answering, writing, judging), its licence, and for the hosted writers the API details to copy from the provider's page (RS-05 step 1). The code refuses a job where one family would play two roles |
 | `c0.yaml` … `c8.yaml` | ✅ | Only what differs. C0 no search (closed book); C1 plain meaning search (standard baseline); C2/C3/C4 always route R1/R2/R3; C5 hand-written rule router; C6 learned router, complexity only; **C7 learned router, complexity + language: the proposed system**; C8 perfect router, computed from C2–C4. C0–C5 run today (`lexroute run`); C6 and C7 wait for their routers (P5) |
 
@@ -231,14 +232,14 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | --- | --- | --- |
 | `colab_index.ipynb` | ✅ | Built and checked the meaning index on Colab |
 | `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writer's key from Colab's Secrets): RS-06 |
-| `colab_run.ipynb` | 👥 | The P3.9 smoke run: C0–C5 on 10 M0 questions with one answering model per session, in one command (RS-11) |
+| `colab_run.ipynb` | ✅ | One `lexroute run` per session on Colab, with one answering model: the P3.9 smoke run (RS-11) and the M0 run (RS-12, which gives the commands for cell 2) |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 
 ### `runs/`
 
 | File | | What it is |
 | --- | --- | --- |
-| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub. One dummy row so far; real rows start with the smoke run (RS-11) |
+| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub: the P0.3 dummy, the smoke run's rows (RS-11), then the M0 run's (RS-12) |
 
 ### Not built yet (station 4 and the questions)
 

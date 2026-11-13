@@ -1,0 +1,196 @@
+# RS-12: The M0 run on Colab (M0.1): answer v2 check, then C1–C5 × three models on every M0 question
+
+| | |
+| --- | --- |
+| **Step** | Part 1 closes gate G3 (`gate-P3`); parts 2 and 3 are M0.1 (the M0 run and the C2 rerun) |
+| **Produces** | On Drive: run logs `runs/C<n>_m0_<date>_<commit>[_k].jsonl` and their rows in `runs/registry.csv`. Part 1: 2 runs per model (C0, C2; 10 questions). Part 2: 10 runs per model (C1–C5 on `v0b`, then on `v0d`). Part 3: 2 runs per model (C2 again on `v0b` and `v0d`). The registry is committed at the end |
+| **Who** | Cedric, or any member with Colab Pro and a Hugging Face account |
+| **Time** | On an A100 (RS-11's speeds): part 1 about 15 min per model (about 45 min for all three in one runtime); part 2 about 2 h per model (580 answers at about 12 s); part 3 about 30 min per model, load included. About 9 hours in all: plan three or four sessions |
+| **Cost** | Colab compute units only; no paid API |
+| **Written for** | Tag `m0-m0.1` (see *Before you start*) |
+| **You need** | Everything RS-11 needed on Drive, plus `data/questions_v0d.jsonl` and the new `configs/` |
+
+## What this run does
+
+**Part 1** checks the new answer prompt (`answer_v2`) before spending hours on it: 10 questions, C0 and C2, each model. Under v1, Gemma answered 29 of 30 English questions in Filipino, and SEA-LION and Qwen ended every Filipino answer with the English line (RS-11, ac-navalta/lexroute-ph#48). Part 1 passes when, for each model, every English question gets an English answer, at least 9 of 10 Filipino answers end with `Ito ay impormasyong legal, hindi legal na payo.`, and no answer copies `[CC-<article number>]`. It closes gate G3.
+
+**Part 2** is the M0 run: every condition C1–C5 answers every M0 question with every model. The questions are `v0b`'s 39 PASS seeds (78 questions, out-of-scope included) and `v0d`'s 19 PASS seeds (38 questions): 116 in all. One command per model runs all ten (5 conditions × 2 question versions) in one model load.
+
+**Part 3** reruns C2 on all 116 questions **in a new command**, so the model loads afresh. Within one load, greedy answers repeat exactly (RS-11), so only a fresh load can show how often an answer changes between runs (the run-to-run flip rate, measured at M0.2).
+
+Nothing here is a thesis result. M0.2 scores these logs; M0.3 sets the test size and budget from them.
+
+## Before you start
+
+### The tag
+
+The run sheet's PR is merged; Claude names the merge commit when it asks for the tag. On your laptop (or in a laptop Claude session), tag that exact commit:
+
+```powershell
+git fetch origin
+```
+
+```powershell
+git tag m0-m0.1 <merge commit>
+```
+
+```powershell
+git push origin m0-m0.1
+```
+
+### Drive
+
+The folder `lexroute-ph/` on Drive holds what RS-11 used, plus:
+
+- `data/questions_v0d.jsonl`: the final copy from RS-08 (after the settling round). Take its fingerprint on the laptop with `(Get-FileHash data\questions_v0d.jsonl).Hash` and write it in your report.
+- `configs/`: **replace the whole folder** with a fresh copy from the repository at the tag. It has the new `m0d.yaml`, and `base.yaml` and `c0.yaml` now name the v2 answer prompts.
+- `runs/registry.csv`: the one on Drive already has RS-11's 32 rows. Keep it; every run adds its row.
+
+## Steps
+
+### 1. Open the notebook and set the tag
+
+As in RS-11: open `notebooks/colab_run.ipynb` from GitHub, pick an A100 or G4 runtime, and in cell 2 set `TAG = "m0-m0.1"`. Run cells 1–5. Cell 4 must show `lexroute 0.1.0 at m0-m0.1 <commit>`.
+
+Change the last line of cell 6 to save the screen on Drive:
+
+```python
+!lexroute {COMMAND} 2>&1 | tee rs12_{MODEL}_{PART}_screen.txt
+```
+
+and add `PART = "check"` (later `"main"`, `"rerun"`) to cell 2.
+
+**Keep the tab open and the laptop awake for the whole session.** If Colab stops, nothing finished is lost; see *If Colab stops*.
+
+### 2. Part 1: the answer v2 check (all three models, one runtime)
+
+In cell 2, replace the `COMMAND = (…)` lines with:
+
+```python
+PART = "check"
+COMMAND = (
+    "run --config configs/c0.yaml --config configs/c2.yaml --split m0 --step P3.9 "
+    f"--overlay configs/m0.yaml --model {MODEL} --backend vllm --limit 10"
+)
+```
+
+Set `MODEL = "gemma-4-31b"`, run cells 2 and 6. Then `MODEL = "sea-lion-v4.5-27b"`, cells 2 and 6; then `MODEL = "qwen-3.6-27b"`, cells 2 and 6. Each is about 10 minutes of loading and 4 minutes of answers.
+
+**Expect**, per model, two runs shaped like RS-11's:
+
+```
+C0_m0_<date>_<commit>: C0, 10 questions (0 already done) -> runs/C0_m0_<date>_<commit>.jsonl
+…
+C0_m0_<date>_<commit>: done; 10 of 10 answered
+  answers cut off at the cap: 0 of 10; abstained 0; seconds per question: mean …; 10 model calls; tokens in …, out …, thinking 0
+C2_m0_<date>_<commit>: C2, 10 questions (0 already done) -> …
+…
+C2_m0_<date>_<commit>: done; 10 of 10 answered
+```
+
+The second and third models' run IDs end in `_2` and `_3`.
+
+**Then stop and report.** Claude reads the six logs from Drive (or a laptop session runs the check in *Checks*, part 1) and says whether v2 passes. Part 2 starts only after it does.
+
+### 3. Part 2: the M0 run (one model per session)
+
+In cell 2:
+
+```python
+PART = "main"
+CONFIGS = " ".join(f"--config configs/c{n}.yaml" for n in range(1, 6))
+COMMAND = (
+    f"run {CONFIGS} --split m0 --step M0.1 "
+    f"--overlay configs/m0.yaml --overlay configs/m0d.yaml --model {MODEL} --backend vllm"
+)
+```
+
+No `--limit`: every PASS question. Set `MODEL`, run cells 2 and 6. One model per session; the order doesn't matter.
+
+**Expect** ten runs, C1–C5 on `v0b` first, then C1–C5 on `v0d`:
+
+```
+C1_m0_<date>_<commit>: C1, 78 questions (0 already done) -> …
+…
+C1_m0_<date>_<commit>: done; 78 of 78 answered
+  answers cut off at the cap: 0 of 78; …; 78 model calls; …; thinking 0
+…
+C1_m0_<date>_<commit>_2: C1, 38 questions (0 already done) -> …
+…
+C5_m0_<date>_<commit>_2: done; 38 of 38 answered
+```
+
+C3 and C4 show twice as many model calls as questions (one helper call and one answer each), more if a helper reply needed a retry. **Write down all ten summary lines** and the clock time of the first run's first line and the last summary line.
+
+### 4. Part 3: the C2 rerun (same session as part 2 is fine)
+
+After part 2's last summary line, in cell 2:
+
+```python
+PART = "rerun"
+COMMAND = (
+    "run --config configs/c2.yaml --split m0 --step M0.1 "
+    f"--overlay configs/m0.yaml --overlay configs/m0d.yaml --model {MODEL} --backend vllm"
+)
+```
+
+Run cells 2 and 6. This is a new command, so the model loads again (about 10 minutes): that is the point. **Expect** two runs, `78 of 78` and `38 of 38`, with new `_k` run IDs.
+
+Then **Runtime → Disconnect and delete runtime.**
+
+### 5. After all three models: the registry
+
+On the laptop (in a branch from GitHub's `main`, CLAUDE.md *Two sessions at once*), copy Drive's `runs/registry.csv` over the repository's, then:
+
+```powershell
+git fetch origin
+```
+
+```powershell
+git switch -c rs-12-m0-run origin/main
+```
+
+```powershell
+git add runs/registry.csv
+```
+
+```powershell
+git commit -m "M0.1: M0 run registry rows (RS-12)"
+```
+
+```powershell
+git push -u origin rs-12-m0-run
+```
+
+Claude opens the PR. Logs stay on Drive.
+
+## If Colab stops or a question fails
+
+As in RS-11: nothing finished is lost. Find the stopped run's ID in the last screen lines or in Drive's `runs/registry.csv` (status `running` or `failed`). `--resume` takes one config and one overlay, so use the run's own:
+
+```python
+COMMAND = (
+    "run --config configs/c3.yaml --split m0 --step M0.1 --overlay configs/m0d.yaml "
+    f"--model {MODEL} --backend vllm --resume C3_m0_<date>_<commit>_2"
+)
+```
+
+Then start the runs that never began with their own `--config` and `--overlay` lines, without `--resume`. A red line that ends `reply starts '…'` shows what the model wrote: copy it whole.
+
+## Checks
+
+1. **Part 1 (gate G3).** For each model, in its C0 and C2 logs: English questions answered in English 10 of 10; Filipino answers ending with `Ito ay impormasyong legal, hindi legal na payo.` at least 9 of 10; no `[CC-<article number>]` in any answer; `thinking 0`.
+2. **Part 2.** Ten `done` runs per model: 78 and 38 questions; `thinking 0`; the registry's `questions_version` is `v0b` for the first five and `v0d` for the next five; `step` M0.1; `notes` names the overlay.
+3. **Part 3.** Two `done` runs per model (C2, 78 and 38).
+4. **Cut off and looping (MS4).** Note every `answers cut off at the cap` above 0. Claude reads the logs for looping. If more than 2% of a model's part-2 answers loop or hit the cap, decoding switches for M0 and part 2 reruns with the model card's sampling (MS4); "loop" is defined before that decision is taken.
+5. **Time.** Load time and the six-run time per session, from the screen.
+
+## Report
+
+**Issues → New issue → Run report**, one per session or one at the end:
+
+- the tag and commit from cell 4, and the GPU line, for each session;
+- the summary lines (part 1: 6; part 2: 30; part 3: 6);
+- `questions_v0d.jsonl`'s fingerprint;
+- load and run times;
+- anything red, copied whole.

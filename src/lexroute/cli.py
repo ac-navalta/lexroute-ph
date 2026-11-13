@@ -309,7 +309,14 @@ COMMANDS: tuple[Command, ...] = (
             ),
             SPLIT,
             Arg(("--step",), {"required": True, "help": "the registry row's step, e.g. P3.9"}),
-            Arg(("--overlay",), {"help": "data versions to merge in, e.g. configs/m0.yaml"}),
+            Arg(
+                ("--overlay",),
+                {
+                    "action": "append",
+                    "help": "data versions to merge in, e.g. configs/m0.yaml; repeat it to run "
+                    "every --config once per overlay in the same model load",
+                },
+            ),
             Arg(("--model",), {"help": "the generator, a key in configs/models.yaml"}),
             Arg(
                 ("--backend",),

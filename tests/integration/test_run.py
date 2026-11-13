@@ -285,3 +285,63 @@ def test_each_run_ends_with_the_smoke_run_numbers(overlay, capsys):
     out = capsys.readouterr().out
     assert "answers cut off at the cap: 0 of 2; abstained 0; seconds per question: mean " in out
     assert "4 model calls; tokens in " in out and ", thinking 0" in out  # 2 rewrites + 2 answers
+
+
+def second_overlay(overlay):
+    """A second question version over the same corpus and indexes, like configs/m0d.yaml:
+    `vt2` keeps only the first two PASS seeds, so its runs are visibly shorter."""
+    lines = Path("data/questions_vt.jsonl").read_text(encoding="utf-8").splitlines()
+    keep = [x for x in lines if json.loads(x)["seed_id"] in ("S0001", "S0002")]
+    Path("data/questions_vt2.jsonl").write_text("\n".join(keep) + "\n", encoding="utf-8")
+    text = (
+        Path(overlay)
+        .read_text(encoding="utf-8")
+        .replace("questions_version: vt", "questions_version: vt2")
+    )
+    second = Path(overlay).with_name("overlay_vt2.yaml")
+    second.write_text(text, encoding="utf-8")
+    return second
+
+
+def test_two_overlays_run_every_config_once_per_overlay_in_one_load(overlay, monkeypatch):
+    """M0.1: `--overlay m0.yaml --overlay m0d.yaml` runs each condition on both question
+    versions, all configs with the first overlay first, loading the model once."""
+    second = second_overlay(overlay)
+    loads = []
+    real = pipeline.make_generator
+    monkeypatch.setattr(
+        pipeline, "make_generator", lambda *a, **k: loads.append(1) or real(*a, **k)
+    )
+    assert run(overlay, "c1", "c2", extra=["--overlay", str(second)]) == 0
+    reg = rows()
+    assert [(r["condition"], r["questions_version"], r["n_questions"]) for r in reg] == [
+        ("C1", "vt", "8"),
+        ("C2", "vt", "8"),
+        ("C1", "vt2", "4"),
+        ("C2", "vt2", "4"),
+    ]
+    assert [r["notes"].split("overlay ")[1] for r in reg] == [
+        str(overlay),
+        str(overlay),
+        str(second),
+        str(second),
+    ]
+    assert reg[2]["run_id"] == reg[0]["run_id"] + "_2"  # same condition, same day
+    assert len(loads) == 1
+    assert [x.question_id for x in log_of(reg[3]["run_id"])] == QIDS[:4]
+
+
+def test_resume_takes_one_overlay_and_an_overlay_once(overlay, capsys):
+    second = second_overlay(overlay)
+    assert run(overlay, "c2", extra=["--overlay", str(second), "--resume", "X"]) == 1
+    assert "exactly one --config and one --overlay" in capsys.readouterr().err
+    assert run(overlay, "c2", extra=["--overlay", str(overlay)]) == 1
+    assert "an --overlay is given twice" in capsys.readouterr().err
+
+
+def test_dry_run_names_each_overlays_questions(overlay, capsys):
+    second = second_overlay(overlay)
+    assert run(overlay, "c2", extra=["--overlay", str(second), "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "8 questions of split m0 from questions vt;" in out
+    assert "4 questions of split m0 from questions vt2;" in out
