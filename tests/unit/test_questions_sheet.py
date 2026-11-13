@@ -347,3 +347,61 @@ def test_opening_the_sheet_explains_what_to_check(error, says):
     if not isinstance(error, (FileNotFoundError, _FakeGspread.exceptions.APIError)):
         assert "client_email" in str(e.value)
     assert sh.open_book(_FakeGspread(None), "k.json", "ABC") == "book ABC"
+
+
+# Wrong sheet, and a tab that lost its ratings (RS-07 / RS-08 for v0d, 2026-11-13) ----------
+
+
+def _rate_and_pull(fake):
+    seeds = load_seeds("v0")
+    sh.push_rate(fake, seeds, RATERS)
+    pair = sh.assignment(seeds, RATERS)
+    for s in seeds:
+        a, b = pair[s.seed_id]
+        fill(fake, a, s.seed_id, minutes="1.5")
+        fill(fake, b, s.seed_id, minutes="2")
+    first = seeds[0].seed_id
+    fill(fake, pair[first][1], first, fil="reject", eq="no")
+    assert cli.main([*PULL, *RATE]) == 0
+    return first, pair
+
+
+def test_a_rate_tab_that_lost_its_ratings_gets_them_back_from_the_seed_file(fake, capsys):
+    first, pair = _rate_and_pull(fake)
+    rated = {t: {r[0]: r for r in fake.read(t)[1:]} for t in ("rate_CN", "rate_LC", "rate_EE")}
+    # What happened on 2026-11-13: the tabs were rewritten with blank rows in a new order.
+    for t in rated:
+        head, *rows = fake.read(t)
+        fake.data[t] = [head] + [r[:3] + [""] * 5 for r in reversed(rows)]
+    capsys.readouterr()
+    assert cli.main([*PUSH, *RATE]) == 0
+    third = next(r for r in RATERS if r not in pair[first])
+    for t, before in rated.items():
+        after = {r[0]: r for r in fake.read(t)[1:]}
+        for sid, row in before.items():
+            assert after[sid] == row, (t, sid)  # every first-round rating is back
+    # The settling row is added, blank, for the third member only.
+    assert fake.read(f"rate_{third}")[-1][0] == first
+    assert fake.read(f"rate_{third}")[-1][3:] == [""] * 5
+    # Pushing again changes nothing, and a pull still settles as before.
+    assert cli.main([*PUSH, *RATE]) == 0
+    assert "changed: nothing" in capsys.readouterr().out
+
+
+def test_a_push_refuses_a_sheet_holding_another_versions_seeds(fake, capsys):
+    seeds = load_seeds("v0")
+    for tab in ("questions", "rate_LC"):
+        client = sh.FakeSheet()
+        client.data[tab] = [["seed_id", "x"], ["S9001", "y"], ["S9002", "z"]]
+        writes = client.writes
+        with pytest.raises(sh.SheetError, match=rf"tab {tab} holds 2 seeds that aren't in"):
+            if tab == "questions":
+                sh.push_questions(client, seeds)
+            else:
+                sh.push_rate(client, seeds, RATERS)
+        assert client.writes == writes  # nothing written, not even the other rate tabs
+    capsys.readouterr()
+    fake.data["review"] = [sh.COLUMNS, ["S9001"] + [""] * (len(sh.COLUMNS) - 1)]
+    assert cli.main([*PUSH, "--tab", "review"]) == 1
+    err = capsys.readouterr().err
+    assert "may point to another version's sheet; nothing written" in err

@@ -201,7 +201,23 @@ def _write_if_changed(client: SheetClient, tab: str, rows: list[list[str]], colu
 # Push ----------------------------------------------------------------------------------------
 
 
+def _refuse_other_version(client: SheetClient, tab: str, seeds: list[Seed]) -> None:
+    """A tab that already holds seed IDs not in this version belongs to another version's
+    sheet (LEXROUTE_SHEET_ID pointing at the wrong sheet). Writing would replace that
+    version's rows, and on a rate tab its ratings, so refuse before anything is written."""
+    ids = {s.seed_id for s in seeds}
+    rows = client.read(tab)
+    foreign = [r[0] for r in rows[1:] if r and r[0] and r[0] not in ids]
+    if foreign:
+        shown = ", ".join(foreign[:3]) + (" …" if len(foreign) > 3 else "")
+        raise SheetError(
+            f"tab {tab} holds {len(foreign)} seeds that aren't in this version ({shown}): "
+            "LEXROUTE_SHEET_ID in .env may point to another version's sheet; nothing written"
+        )
+
+
 def push_questions(client: SheetClient, seeds: list[Seed]) -> bool:
+    _refuse_other_version(client, "questions", seeds)
     cols = columns_for(seeds)
     return _write_if_changed(
         client, "questions", _grid(cols, [seed_row(s, cols) for s in seeds]), cols
@@ -211,6 +227,7 @@ def push_questions(client: SheetClient, seeds: list[Seed]) -> bool:
 def push_review(client: SheetClient, seeds: list[Seed]) -> bool:
     """Command columns from the JSONL; review columns and fil_text kept from the sheet for a
     row whose generated Filipino is unchanged (a regenerated row takes the new text)."""
+    _refuse_other_version(client, "review", seeds)
     cols = columns_for(seeds)
     old = {d["seed_id"]: d for d in _as_dicts(client.read("review"), cols, "review")}
     rows = []
@@ -272,12 +289,32 @@ def rate_members(seeds: list[Seed], raters: list[str]) -> dict[str, list[str]]:
     return tabs
 
 
+def _saved_cells(seed: Seed, rater: str) -> dict[str, str]:
+    """The rater's rating of this seed as already pulled into the seed file, as cells."""
+    r = next((x for x in seed.review.ratings if x.rater == rater), None)
+    if r is None:
+        return {}
+    eq = None if r.equivalent is None else ("yes" if r.equivalent else "no")
+    return {
+        "naturalness_en": r.naturalness_en or "",
+        "naturalness_fil": r.naturalness_fil or "",
+        "equivalent": eq or "",
+        "minutes": _cell(r.minutes),
+        "notes": r.notes or "",
+    }
+
+
 def push_rate(client: SheetClient, seeds: list[Seed], raters: list[str]) -> list[str]:
     """Write every rater's tab; existing rows keep their place and their ratings, new rows
-    are added at the end in the tab's shuffled order. Returns the tabs that changed."""
+    are added at the end in the tab's shuffled order. A cell the sheet has blank but the
+    seed file holds (a rating already pulled) is filled from the seed file, so a tab that
+    lost its ratings gets them back. Returns the tabs that changed."""
     by_id = {s.seed_id: s for s in seeds}
+    members = rate_members(seeds, raters)
+    for rater in members:  # check every tab before writing any
+        _refuse_other_version(client, rate_tab(rater), seeds)
     changed = []
-    for rater, ids in rate_members(seeds, raters).items():
+    for rater, ids in members.items():
         tab = rate_tab(rater)
         old = _as_dicts(client.read(tab), RATE_COLUMNS, tab)
         kept = [d["seed_id"] for d in old if d["seed_id"] in ids]
@@ -286,7 +323,10 @@ def push_rate(client: SheetClient, seeds: list[Seed], raters: list[str]) -> list
         rows = []
         for sid in kept + new:
             s = by_id[sid]
-            row = {c: prev.get(sid, {}).get(c, "") for c in RATING_CELLS}
+            saved = _saved_cells(s, rater)
+            row = {
+                c: prev.get(sid, {}).get(c, "").strip() or saved.get(c, "") for c in RATING_CELLS
+            }
             row.update(seed_id=sid, en_text=s.questions.EN.text, fil_text=s.questions.FIL.text)
             rows.append(row)
         if _write_if_changed(client, tab, _grid(RATE_COLUMNS, rows), RATE_COLUMNS):
