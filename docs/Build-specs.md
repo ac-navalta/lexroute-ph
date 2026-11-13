@@ -344,6 +344,7 @@ r3:
   max_subqueries: 3             # frozen
   link_hops: 1                  # frozen
   decisions_per_article: 2      # default; P4.2
+  link_window: 10               # default; links start from each sub-query's fused top 10; P4.2
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:
@@ -439,6 +440,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | Reranker, HyDE | off | default | P4.2 |
 | R3 sub-queries / hops / iterations | 3 / 1 / 1 (≤ 3) | frozen / frozen / default | P4.2 |
 | Decisions added per article | 2 | default | P4.2 |
+| R3 link window | each sub-query's fused top 10 | default | P4.2 |
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none; one value per generator | tuned | P5.4 |
 | Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
@@ -1038,6 +1040,16 @@ The index check uses no hand-written questions (the question set is fully synthe
   1. Run the R1 lists for each sub-query.
   2. **Link expansion.** For each article in the fused top results, add up to `decisions_per_article` citing decisions, using each one's best passage by dense similarity to the sub-query. For each decision passage, add the articles it cites.
   3. **Links list.** Linked units enter fusion as an extra list called `links`, ranked by their parent's rank.
+
+  In detail (decided 2026-11-13, P3.4):
+  - **Sub-queries:** one call to `decompose_v1.txt`. Blank and repeated sub-queries (ignoring case and spacing) are dropped, and the first `r3.max_subqueries` (3) are kept; a reply with none left is a bad reply (retried, then the question fails).
+  - **The fused top results** are each sub-query's own fused top `r3.link_window` units (default 10), from its two lists. Each sub-query links from its own window, using its own query vector.
+  - **Article → decisions** comes from `data/graph_vN.json` (`article_to_decisions`, P1.5). When more decisions cite an article than `decisions_per_article`, the ones whose best passage is most similar to the sub-query are kept (ties by `cite_id`).
+  - **Passage → articles** comes from the passage's own `cites`, in order. An article split into parts adds every part, in order. A cited article that is not in the corpus is skipped.
+  - **The `links` list** is ordered by the parent's rank in its sub-query's fused ranking, then by sub-query, then by the order the parent gave (decisions by similarity, articles as cited), then by `unit_id`. A unit linked twice keeps its first place. Each item's logged `score` is its parent's fused score. With no linked unit, there is no `links` list, so the evidence score's denominator counts only lists that exist.
+  - **One hop only:** a linked unit is never expanded again. `r3.link_hops: 0` turns linking off.
+  - **Iterations:** `r3.max_iterations` above 1 is refused until a later step specifies what a second round does; P4.2 decides whether to pilot it. The cap stays at 3.
+  - **Retrieval operations** = the number of ranked lists (two per sub-query, plus `links`), as in R1 and R2.
 
 ### Context assembly and abstention (`assemble.py`; P3.5, P4.5)
 
