@@ -69,7 +69,7 @@ def test_c0_to_c5_end_to_end(overlay):
     for r in reg:
         assert r["status"] == "done" and r["n_questions"] == "8" and r["step"] == "P3.9"
         assert r["generator"] == "gemma-4-31b" and r["generator_version"] == "stub"
-        assert r["notes"] == "backend stub" and r["hardware"] == "cpu"
+        assert r["notes"].startswith("backend stub; overlay ") and r["hardware"] == "cpu"
         assert (r["corpus_version"], r["questions_version"]) == ("vt", "vt")
         assert r["index_version"] == ("none" if r["condition"] == "C0" else "vt")
         assert r["started"] and r["finished"] and len(r["config_sha256"]) == 64
@@ -255,3 +255,24 @@ def test_one_question_for_a_demo(overlay):
     assert res.features.query.connectives == ("if", "and", "then")
     assert res.route.queries and res.assembly.context_units
     assert res.answer.text and res.llm_calls[-1].purpose == "answer"
+
+
+def test_m0_code_gate_ci_half(overlay):
+    """M0 code gate, in CI: run C1-C5 with the stub, then both score files are written."""
+    assert run(overlay, "c1", "c2", "c3", "c4", "c5") == 0
+    assert cli.main(["score", "retrieval", "--version", "vt"]) == 0
+    assert cli.main(["score", "citations", "--version", "vt"]) == 0
+    with open("scores/retrieval_vt.csv", encoding="utf-8") as f:
+        ret = list(csv.DictReader(f))
+    with open("scores/citations_vt.csv", encoding="utf-8") as f:
+        cit = list(csv.DictReader(f))
+    assert len(ret) == len(cit) == 5 * 8
+    assert {r["condition"] for r in ret} == {"C1", "C2", "C3", "C4", "C5"}
+    # S0001-EN is made of CC-9001's own FAKE words. The routes that search the question as
+    # written (C1, C2, and C5, which sends it to R1) find it first. C3 and C4 search the
+    # stub's fixed rewrite and sub-queries, which are not about the question, so they rank
+    # it lower: the generated search text, not the question, drives those routes.
+    mrr = {r["condition"]: float(r["mrr"]) for r in ret if r["question_id"] == "S0001-EN"}
+    assert mrr["C1"] == mrr["C2"] == mrr["C5"] == 1.0
+    assert mrr["C3"] < 1.0 and mrr["C4"] < 1.0
+    assert all(r["recall_at_5"] == "" for r in ret if r["question_id"].startswith("S0004"))

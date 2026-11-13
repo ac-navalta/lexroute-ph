@@ -128,6 +128,8 @@ def test_built_commands_listed():
         "questions stage-b",
         "registry init",
         "run",
+        "score citations",
+        "score retrieval",
         "scrape decisions",
         "scrape statutes",
         "sheet pull",

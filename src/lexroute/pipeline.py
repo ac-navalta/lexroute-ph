@@ -345,12 +345,12 @@ def execute(
         gen = Generator(shared.backend, c)
         pipe = Pipeline(c, gen, data)
         qs = questions_of[c.questions_version][: limit or None]
-        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, backend)
+        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, overlay)
         ok &= _loop(pipe, run_id, c, split, qs, runs_dir, reg, _hardware(gen), say)
     return 0 if ok else 1
 
 
-def _register(lc, c, gen, reg, split, step, resume, n, data, backend) -> str:
+def _register(lc, c, gen, reg, split, step, resume, n, data, overlay) -> str:
     if resume:
         row = registry.get(reg, resume)
         if row.config_sha256 != lc.sha256:
@@ -361,7 +361,17 @@ def _register(lc, c, gen, reg, split, step, resume, n, data, backend) -> str:
     import datetime as dt
 
     run_id = registry.new_run_id(reg, c.condition, split, dt.date.today(), registry.git_commit())
-    notes = "backend stub" if kind(gen) == "stub" else None
+    notes = (
+        "; ".join(
+            x
+            for x in (
+                "backend stub" if kind(gen) == "stub" else "",
+                f"overlay {overlay}" if overlay else "",
+            )
+            if x
+        )
+        or None
+    )
     registry.add_run(reg, RegistryRow(
         run_id=run_id, condition=c.condition, split=split, step=step,
         code_tag=registry.code_tag(), config_path=lc.path, config_sha256=lc.sha256,

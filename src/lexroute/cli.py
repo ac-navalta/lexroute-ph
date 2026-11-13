@@ -365,10 +365,21 @@ COMMANDS: tuple[Command, ...] = (
     # Scoring and analysis
     Command(("pool",), "P7.1", "pool top units for annotation", (SPLIT, VERSION_OPT)),
     *(
+        Command(
+            ("score", name),
+            step,
+            f"score {name}",
+            (
+                VERSION_OPT,
+                Arg(("--runs",), {"help": "comma-separated run IDs (default: every done run)"}),
+            ),
+            handler="score_runs",
+        )
+        for name, step in (("retrieval", "P7.3"), ("citations", "P7.4"))
+    ),
+    *(
         Command(("score", name), step, f"score {name}", (VERSION_OPT,))
         for name, step in (
-            ("retrieval", "P7.3"),
-            ("citations", "P7.4"),
             ("answers", "P7.6"),
             ("language", "P7.7"),
             ("abstention", "P7.7"),
@@ -1375,9 +1386,28 @@ def _run(ns: argparse.Namespace) -> int:
         return 130
 
 
+def _score_runs(ns: argparse.Namespace) -> int:
+    from lexroute.eval import scoring
+
+    kind = ns.subcommand
+    runs = [r.strip() for r in ns.runs.split(",") if r.strip()] if ns.runs else None
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv and the run logs; write scores/{kind}_{ns.version}.csv"
+        )
+        return 0
+    try:
+        scoring.write(kind, ns.version, runs)
+    except (scoring.ScoreError, FileNotFoundError, KeyError) as e:
+        print(f"lexroute score {kind}: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "run": _run,
+    "score_runs": _score_runs,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
     "ingest_statutes": _ingest_statutes,
