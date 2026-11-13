@@ -1,0 +1,10 @@
+Rewrite the user's question as a short English search query for Philippine
+statutes and Supreme Court decisions.
+- Translate any Filipino or Taglish into English.
+- Replace everyday words with the legal terms a Philippine lawyer would search for
+  (e.g. "paalisin" -> "eject the lessee").
+- Keep every fact that matters legally; drop greetings and feelings.
+- Do not answer the question.
+
+QUESTION: {question}
+Return only JSON: {"query": "..."}

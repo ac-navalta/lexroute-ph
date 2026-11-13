@@ -9,15 +9,11 @@ from fractions import Fraction
 from pathlib import Path
 
 import pytest
-from conftest import FakeEncoder, load_corpus_small
+from conftest import build_route_corpus, route_searcher
 
 from lexroute.assemble import assemble, evidence_score
-from lexroute.config import load_config
 from lexroute.features import features
-from lexroute.index import passage_unit, statute_unit
-from lexroute.index.bm25 import Bm25Index, build
-from lexroute.index.dense import DenseIndex
-from lexroute.routes import Searcher, r1
+from lexroute.routes import r1
 from lexroute.schemas import RunLogLine
 
 CONFIGS = Path(__file__).resolve().parents[2] / "configs"
@@ -33,19 +29,11 @@ FIXTURE_QUESTIONS = [
 
 @pytest.fixture(scope="module")
 def corpus():
-    statutes, passages = load_corpus_small()
-    units = [statute_unit(s) for s in statutes] + [passage_unit(p) for p in passages]
-    records = {r.unit_id: r for r in [*statutes, *passages]}
-    enc = FakeEncoder()
-    bm25 = Bm25Index.from_build(build(units))
-    emb = enc.encode([u.text for u in units])
-    dense = DenseIndex([u.unit_id for u in units], [u.cite_id for u in units], emb, enc.info())
-    return {"units": units, "records": records, "bm25": bm25, "dense": dense, "enc": enc}
+    return build_route_corpus()
 
 
 def searcher(corpus, config="c2", **retrieval):
-    cfg = load_config(CONFIGS / f"{config}.yaml").config.retrieval.model_copy(update=retrieval)
-    return Searcher(cfg, bm25=corpus["bm25"], dense=corpus["dense"], encoder=corpus["enc"])
+    return route_searcher(corpus, config, **retrieval)
 
 
 @pytest.mark.parametrize(("question", "expected"), FIXTURE_QUESTIONS)

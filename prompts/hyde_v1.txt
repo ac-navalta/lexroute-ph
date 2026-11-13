@@ -1,0 +1,6 @@
+Write a short passage (60-100 words) in the style of a Philippine Civil Code
+article that would answer this question. It is used only for searching and does
+not need to be exactly right.
+
+QUESTION: {query}
+Return only JSON: {"passage": "..."}

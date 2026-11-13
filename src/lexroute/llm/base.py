@@ -58,6 +58,7 @@ class LLMResponse:
     latency_ms: int
     tokens_thinking: int = 0
     provider: str = "stub"  # `vllm`, `stub`, or the API host (logged on every call)
+    finish_reason: str = "stop"  # `stop`, or `length` when cut off at max_output_tokens
 
 
 @dataclass
@@ -67,6 +68,10 @@ class LLMBackend(ABC):
     model: str = "unknown"
     temperature: float = 0.0
     max_output_tokens: int = 700
+    # Thinking for the next call (generator.thinking for answers, aux_thinking for the
+    # rewrite, HyDE and decompose calls); the caller sets it. Backends that can't switch
+    # thinking per call ignore it (the stub; the writers' API calls take it from models.yaml).
+    thinking: bool = False
     calls: list[LLMResponse] = field(default_factory=list, repr=False)
 
     @abstractmethod

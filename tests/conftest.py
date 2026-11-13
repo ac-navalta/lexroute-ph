@@ -241,3 +241,40 @@ def repo_configs(tmp_path):
 
     shutil.copytree(REPO / "configs", tmp_path / "configs")
     return tmp_path / "configs"
+
+
+# Route tests (P3.2-P3.4): the fixture corpus indexed in memory ---------------------------
+
+
+def build_route_corpus():
+    """The fixture corpus with an in-memory BM25 index and a FakeEncoder dense index:
+    {"units", "records", "bm25", "dense", "enc"}. Records are the schema objects by unit_id."""
+    from lexroute.index import passage_unit, statute_unit
+    from lexroute.index.bm25 import Bm25Index, build
+    from lexroute.index.dense import DenseIndex
+
+    statutes, passages = load_corpus_small()
+    units = [statute_unit(s) for s in statutes] + [passage_unit(p) for p in passages]
+    enc = FakeEncoder()
+    emb = enc.encode([u.text for u in units])
+    return {
+        "units": units,
+        "records": {r.unit_id: r for r in [*statutes, *passages]},
+        "bm25": Bm25Index.from_build(build(units)),
+        "dense": DenseIndex(
+            [u.unit_id for u in units], [u.cite_id for u in units], emb, enc.info()
+        ),
+        "enc": enc,
+    }
+
+
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+
+
+def route_searcher(corpus, config="c2", **retrieval):
+    """A Searcher on `build_route_corpus()` with configs/<config>.yaml's retrieval settings."""
+    from lexroute.config import load_config
+    from lexroute.routes import Searcher
+
+    cfg = load_config(CONFIGS / f"{config}.yaml").config.retrieval.model_copy(update=retrieval)
+    return Searcher(cfg, bm25=corpus["bm25"], dense=corpus["dense"], encoder=corpus["enc"])

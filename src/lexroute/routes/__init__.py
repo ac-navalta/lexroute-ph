@@ -15,8 +15,10 @@ the context from corpus units only (Design: generated text is a search aid only)
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -24,6 +26,8 @@ from lexroute.assemble import Fused, rrf
 from lexroute.config import RetrievalCfg, check_reranker
 from lexroute.index.bm25 import Bm25Index
 from lexroute.index.dense import DenseIndex, Encoder, check_embeddings
+from lexroute.llm import LLMBackend, call_json
+from lexroute.questions import fill, load_prompt
 from lexroute.schemas import LlmCall, RetrievedItem
 
 
@@ -62,6 +66,9 @@ class RouteResult:
     fused: list[Fused]
     retrieval_ops: int
     llm_calls: list[LlmCall] = field(default_factory=list)
+    # The generated search text, by name (`rewrite`, `hyde`, `sub1`, ...): a search aid only,
+    # kept for the log and the demo. It never reaches the generator's context.
+    queries: dict[str, str] = field(default_factory=dict)
 
     @property
     def n_lists(self) -> int:
@@ -138,3 +145,48 @@ class Searcher:
         if len(set(names)) != len(names):
             raise RouteError(f"two lists share a name: {', '.join(names)}")
         return rrf({x.name: x.unit_ids for x in lists}, per_list_k=self.k, k=self.cfg.rrf_k)
+
+
+# The routes' own LLM calls ------------------------------------------------------------
+
+
+def prompt_name(path: str) -> str:
+    """`prompts/rewrite_v1.txt` -> `rewrite_v1` (the config names prompt files by path)."""
+    return Path(path).stem
+
+
+def json_call(
+    llm: LLMBackend,
+    purpose: str,
+    prompt_path: str,
+    calls: list[LlmCall],
+    check: Callable[[Any], bool],
+    *,
+    thinking: bool = False,
+    **values: str,
+) -> Any:
+    """Fill a JSON prompt, call it through `llm/` (retried at most twice on a bad reply), and
+    log every call as an `llm_calls` entry. A reply still bad after the retries raises
+    `LLMError`: the question fails and is retried on resume; no route falls back to another."""
+    name = prompt_name(prompt_path)
+    llm.thinking = thinking
+    data, responses = call_json(llm, name, fill(load_prompt(name), **values), check)
+    calls.extend(
+        LlmCall(
+            purpose=purpose,
+            model=r.model,
+            provider=r.provider,
+            prompt_version=name,
+            tokens_in=r.tokens_in,
+            tokens_out=r.tokens_out,
+            tokens_thinking=r.tokens_thinking,
+            latency_ms=r.latency_ms,
+        )
+        for r in responses
+    )
+    return data
+
+
+def nonempty_text(key: str) -> Callable[[Any], bool]:
+    """A reply check: a JSON object whose `key` is a non-empty string."""
+    return lambda d: isinstance(d, dict) and isinstance(d.get(key), str) and bool(d[key].strip())
