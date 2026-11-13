@@ -222,7 +222,7 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `context_units` | list of `unit_id` | What the generator saw, in order |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
-| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host |
+| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms, finish_reason}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host; `finish_reason` is `stop`, or `length` when cut off at the token cap (added 2026-11-13) |
 | `retrieval_ops`, `router_ms`, `total_ms` | integers |  |
 | `hardware` | `NVIDIA RTX PRO 6000` or an API model ID | Read at run start |
 | `error` | null | Filled if the question failed; failed lines are retried, never dropped |
@@ -386,6 +386,7 @@ gpt-oss-120b:       {hf_id: openai/gpt-oss-120b, family: OpenAI, roles: [judging
 deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_model: null, base_url: null, key_env: DEEPSEEK_API_KEY}
 ```
 
+- `sampling` (optional, answering models): the model card's sampling values (`temperature`, `top_p`, `top_k`, …), copied by a person with the date read; used only when `generator.decoding` is `model_card` (added 2026-11-13).
 - `revision` (a weights commit or a dated API version) is added when a model is pinned (P4.6 for answering and judging; before M0-scale generation for writers).
 - Hosted models use the official API: `base_url` is the provider's OpenAI-compatible chat endpoint, `api_model` the provider's model ID, and `key_env` the environment variable that holds the key (from `.env`, never git). Both are copied from the provider's own documentation page and stay null until then; the API backend refuses a model whose `api_model` or `base_url` is null. `request_extra` (optional) holds any extra request fields the provider's page gives, such as its switch for thinking; `max_output_tokens` covers the visible reply and the thinking. The reply's `<think>` block, if any, and one surrounding code fence are removed before the JSON is read; OpenAI-style usage counts thinking inside `completion_tokens`, so `tokens_out` is logged without it when the provider reports `completion_tokens_details.reasoning_tokens`. Z.ai's documentation doesn't list that field (read 2026-11-06), but its replies carry it (RS-05's first two GLM calls, 2026-11-07: 2,381 thinking tokens), and OpenRouter's documentation lists it (read 2026-11-07); when it is absent, `tokens_thinking` is 0 and `tokens_out` is the whole completion, thinking included, so `tokens_out + tokens_thinking` is always the billed output. A reply whose `finish_reason` is `length` was cut off at `max_output_tokens`: the backend stops the run with that call's token counts in the error, so no cut-off reply is used (added 2026-11-09). The writers' values were copied from the providers' pages on 2026-11-06 (the URLs are in `configs/models.yaml`). Both thinking switches let the model decide how much to think (Z.ai `enabled`, MiniMax `adaptive`); reasoning effort stays at each provider's default. If a model is only reachable through OpenRouter, the provider is pinned (`provider.order` with fallbacks off), and every call logs the provider. **Exception, MiniMax M3 (decided 2026-11-07):** it goes through OpenRouter, pinned to MiniMax as the provider, because MiniMax's own API needs a US$25 minimum top-up the team cannot make now (OpenRouter's is $5). It is the same model at the same price, served by MiniMax itself. `served_by: MiniMax` makes the backend refuse any reply whose reported provider is not MiniMax, or that names none, and the log records `openrouter.ai/<provider>`. Through OpenRouter, thinking is `reasoning: {effort: max}`, matching GLM 5.2's default effort (decided 2026-11-07). MiniMax's own documentation says effort levels apply to MiniMax-M3.1-Flash only, so plain M3 may simply think adaptively whatever the level.
 - **Writers think** (`thinking: on`, decided 2026-11-06): one setting for both writers and every writer call (Stage A, Stage B, the checks), so the writer comparison doesn't mix models with settings. Temperature is left at the provider's default, so a regeneration can differ from the first try. Every call logs `tokens_thinking`.
@@ -444,6 +445,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none; one value per generator | tuned | P5.4 |
 | Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
+| vLLM context length | 16,384 tokens (prompt + answer): the 5 + 3 budget is a few thousand tokens; the models' full windows would reserve far more GPU memory for nothing | default | P3.9 |
 | Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |
 | Judge calibration set | 120 answers (40 dev questions × 3 generators); shared 30 for the students' κ | frozen | P4.4 |
 | Judge bar and order | students κ ≥ 0.60; judge κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10; tried in order: Muse Glimmer 30B, gpt-oss-120b, the pair, DeepSeek V4 Pro | frozen | P4.4 |
@@ -812,9 +814,36 @@ SOURCES:
 QUESTION: {question}
 ```
 
-- Each `{context}` entry is written as `[cite_id] (statute, in force) text` or `[cite_id] (decision, ruling) text`.
-- **C0 uses `answer_closed_v1.txt`.** It is the same, except rule 1 says to answer from the model's own knowledge, and rule 2 says to cite article numbers only when sure.
-- **When the assembler abstains, no LLM is called.** The system returns a fixed "the sources do not cover this" reply in the question's language.
+- Each `{context}` entry is written as `[cite_id] (statute, in force) text` or `[cite_id] (decision, ruling) text`. A statute's label is its corpus `validity` as written (`in force`, `amended`, `repealed`, `unverified`); an M0 article is mostly `unverified`, and the label is not changed to `in force` (decided 2026-11-13).
+- **C0 uses `answer_closed_v1.txt`.** It is the same, except rule 1 says to answer from the model's own knowledge, and rule 2 says to cite article numbers only when sure. With no sources, it has no `SOURCES:` block, and rule 4 drops the quoting clause (block below, written 2026-11-13).
+- **When the assembler abstains, no LLM is called.** The system returns a fixed "the sources do not cover this" reply in the question's language (the two replies below; the Filipino one is *proposed* until a member agrees it, like the disclaimer in ETHICS.md).
+- **Messages** (decided 2026-11-13): a prompt with `SYSTEM:` and `USER:` sections is sent as a system message and a user message (the text after each marker, trimmed); any other prompt is one user message. The model's own chat template decides how a system message is shown.
+- **One question at a time** (decided 2026-11-13): the generator answers each question on its own, never in a batch, so each log line's latency is that question's alone. The model is loaded once per `run` command.
+- **A cut-off answer is kept** (decided 2026-11-13): unlike the writers (whose cut-off replies stop the run), an answer that reaches `max_output_tokens` is logged with `finish_reason: length`, because the answer gates count such answers (*Every tunable number*, Answer gates).
+- **Decoding:** `greedy` is temperature 0. `model_card` uses the model's `sampling` values in `configs/models.yaml`, copied by a person from its model card (null until then; `run` refuses `model_card` for a model without them), with a seed per question: the first 8 hex digits of SHA-256 of `<seed>:<question_id>`, as an integer (decided 2026-11-13).
+
+```
+SYSTEM:
+You answer questions about Philippine civil law for ordinary people.
+1. Answer from your own knowledge of Philippine law. No sources are given.
+2. Cite an article as [CC-1673] or a decision as [GR-123456] only when you are sure
+   of its number. Never make up an ID.
+3. If you do not know the answer, say so plainly and do not guess.
+   Start that reply with "INSUFFICIENT:".
+4. Reply in the language of the question. For Filipino or Taglish questions,
+   answer in natural Filipino.
+5. Under 250 words, plain words; explain any legal term you must use.
+6. End with this line, in the reply's language:
+   "This is legal information, not legal advice."
+
+USER:
+QUESTION: {question}
+```
+
+**The fixed abstention replies:**
+
+- English: `INSUFFICIENT: The sources available do not cover this question, so it is not answered here. This is legal information, not legal advice.`
+- Filipino (*proposed*): `INSUFFICIENT: Hindi sakop ng mga sangguniang hawak ko ang tanong na ito, kaya hindi ko ito masasagot dito. Ito ay impormasyong legal, hindi legal na payo.`
 
 ### Judge: `judge_v1.txt` (P4.4, P7.6)
 
