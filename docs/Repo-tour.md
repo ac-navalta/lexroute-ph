@@ -88,7 +88,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | File | | What it is |
 | --- | --- | --- |
 | `README.md` | ✅ | The front page on GitHub: what the project is, the team, where to start |
-| `CLAUDE.md` | ✅ | Instructions for Claude Code: the hard rules (no internet unless allowed, never overwrite data, never open test questions, no invented law) and the working agreement (briefs before building, run sheets, review outputs not diffs) |
+| `CLAUDE.md` | ✅ | Instructions for Claude Code: the hard rules (no internet unless allowed, never overwrite data, never open test questions, no invented law), the working agreement (briefs before building, run sheets, review outputs not diffs), and the rules for two sessions at once (one branch per task from GitHub's `main`, who owns which files) |
 | `CONVENTIONS.md` | 👥 | The naming rulebook: IDs (`CC-1673`, `GR-260233:ruling:3`), versions, run names, tags, how to count code-switching. All three members tick the boxes at the end |
 | `ETHICS.md` | 👥 | Sources and terms of use, polite-scraping rules, personal data, the "not legal advice" line. Has TO CHECK cells for a person to fill |
 | `pyproject.toml` | ⚙️ | The package's ID card: name, Python version, libraries, the `lexroute` command |

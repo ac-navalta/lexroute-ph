@@ -104,3 +104,33 @@ result well enough to defend it to the panel.
    show the evidence so the user can see it themselves.
 6. **Keep the map current.** When a file or folder is added, renamed or removed, update
    `docs/Repo-tour.md` (and the README layout if it changes) in the same PR.
+
+## Two sessions at once (2026-11-13)
+
+The user may run two Claude Code sessions in parallel, one per stream of work: today a
+**questions** session (P2: question versions, sheets, RS-05 to RS-10) and a **runs** session
+(P3/M0: pipeline, routes, LLM backends, scoring, RS-11 on). On 2026-11-13 a laptop branch
+carried the other stream's commit into a PR, and a tag included a merge from the other
+session. These rules prevent both.
+
+1. **One branch per task, always from GitHub's `main`.** In the cloud: start each task with
+   `git fetch origin main` and branch from `origin/main`. On the laptop: never commit to
+   `main`; start each task with `git fetch origin`, then `git switch -c <step-topic> origin/main`.
+   Never branch from local `main`.
+2. **Who owns which files.** Questions session: `src/lexroute/questions/`, `prompts/qgen_*`,
+   `prompts/check_*`, `docs/cards/` for questions (`check_report_*`, `writer_check_*`), RS-05
+   to RS-10, RG-03. Runs session: `src/lexroute/{pipeline,generate,router,features}.py`,
+   `src/lexroute/{llm,routes,eval}/`, `configs/`, `notebooks/colab_run.ipynb`,
+   `runs/registry.csv`, RS-11 and later. Touch the other session's files only when the user
+   asks, and say so in the PR.
+3. **Shared files** (`docs/Build-specs.md`, `docs/Evidence.md`, `docs/PROGRESS.md`,
+   `docs/Repo-tour.md`, `CLAUDE.md`): add rows and short edits in your own sections; fetch and
+   rebase on `origin/main` just before opening the PR; merge promptly so the other session
+   builds on it.
+4. **Before opening a PR,** check that every commit on it is yours:
+   `git log --oneline origin/main..HEAD`. A commit from the other stream means the branch came
+   from the wrong base: rebuild it from `origin/main` with only your commits.
+5. **Tags.** Check what a tag will hold before making it: `git log --oneline -3 origin/main`
+   and the commit the run sheet names. If the other session merged in between, say which
+   merges the tag includes in the run report.
+6. **Run IDs and the registry:** only the runs session commits `runs/registry.csv`.
