@@ -82,3 +82,18 @@ def test_a_cut_off_reply_is_returned_with_its_reason(fake_vllm):
 def test_info_reports_the_version(fake_vllm):
     info = backend(fake_vllm).info()
     assert info["vllm"] == "0.0-fake" and info["revision"]
+
+
+def test_context_length_matches_build_specs(fake_vllm):
+    """The vLLM context length is the number in Build specs, *Every tunable number* (8,192
+    since P3.9; 16,384 did not fit Gemma 4 31B on an A100), and every backend uses it."""
+    import re
+    from pathlib import Path
+
+    from lexroute.llm import vllm_backend
+
+    spec = (Path(__file__).resolve().parents[2] / "docs" / "Build-specs.md").read_text("utf-8")
+    row = re.search(r"^\| vLLM context length \| ([\d,]+) tokens", spec, re.MULTILINE)
+    assert row, "Build specs has no 'vLLM context length' row"
+    assert vllm_backend.MAX_MODEL_LEN == int(row.group(1).replace(",", "")) == 8192
+    assert backend(fake_vllm).max_model_len == 8192

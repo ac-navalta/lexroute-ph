@@ -25,7 +25,7 @@ from typing import Any
 from lexroute.llm.base import LLMBackend, LLMError, LLMResponse, to_messages
 from lexroute.llm.families import ModelEntry
 
-MAX_MODEL_LEN = 16_384  # Build specs: Every tunable number, vLLM context length
+MAX_MODEL_LEN = 8_192  # Build specs: Every tunable number, vLLM context length (16,384 until P3.9)
 GPU_MEMORY_UTILIZATION = 0.90
 _THINK_END = "</think>"
 
