@@ -373,7 +373,7 @@ generator:
   aux_thinking: off             # rewrite, decompose, HyDE calls; frozen
 
 prompts:
-  answer: prompts/answer_v1.txt
+  answer: prompts/answer_v2.txt
   rewrite: prompts/rewrite_v1.txt
   hyde: prompts/hyde_v1.txt
   decompose: prompts/decompose_v1.txt
@@ -402,7 +402,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 
 | Condition | Overrides |
 | --- | --- |
-| C0 closed-book | `retrieval.mode: off`; `prompts.answer: prompts/answer_closed_v1.txt` |
+| C0 closed-book | `retrieval.mode: off`; `prompts.answer: prompts/answer_closed_v2.txt` |
 | C1 conventional | `retrieval.mode: dense_only`; question used as written; no fusion, no routing |
 | C2 always R1 | `router.type: fixed`, `fixed_route: R1` |
 | C3 always R2 | `router.type: fixed`, `fixed_route: R2` |
@@ -850,6 +850,58 @@ QUESTION: {question}
 
 - English: `INSUFFICIENT: The sources available do not cover this question, so it is not answered here. This is legal information, not legal advice.`
 - Filipino (*proposed*): `INSUFFICIENT: Hindi sakop ng mga sangguniang hawak ko ang tanong na ito, kaya hindi ko ito masasagot dito. Ito ay impormasyong legal, hindi legal na payo.`
+
+### Answer contract v2: `answer_v2.txt` (M0.1 on)
+
+Used from M0.1 on (decided 2026-11-13, after the P3.9 smoke run, RS-11, ac-navalta/lexroute-ph#48); `answer_v1.txt` and `answer_closed_v1.txt` above stay as the P3.9 record, and every log line names its `prompt_version`. Everything in *Answer contract* above still holds; only three rules change, in both prompts:
+
+- **Rule 2:** the citation example is a form, `[CC-<article number>]`, not a real ID. In P3.9, Qwen copied the old example `[CC-1673]` into two closed-book answers; a copied form is not a valid ID, so it can never count as a citation.
+- **Rule 4:** says "answer an English question in English". In P3.9, Gemma answered 29 of 30 English questions in Filipino and SEA-LION 7.
+- **Rule 6:** gives the Filipino line, as agreed in ETHICS.md. In P3.9, SEA-LION and Qwen ended every Filipino answer with the English line.
+
+```
+SYSTEM:
+You answer questions about Philippine civil law for ordinary people.
+1. Use ONLY the sources below. Do not use outside knowledge.
+2. After every claim, cite its source in square brackets with the exact ID shown,
+   in the form [CC-<article number>] or [GR-<G.R. number>]. Cite only IDs that
+   appear below.
+3. If the sources do not answer the question, say so plainly and do not guess.
+   Start that reply with "INSUFFICIENT:".
+4. Reply in the language of the question: answer an English question in English,
+   and a Filipino or Taglish question in natural Filipino; you may quote the English
+   provision before explaining it.
+5. Under 250 words, plain words; explain any legal term you must use.
+6. End with this exact line, in the reply's language.
+   English: "This is legal information, not legal advice."
+   Filipino: "Ito ay impormasyong legal, hindi legal na payo."
+
+USER:
+SOURCES:
+{context}
+QUESTION: {question}
+```
+
+**C0 v2: `answer_closed_v2.txt`**
+
+```
+SYSTEM:
+You answer questions about Philippine civil law for ordinary people.
+1. Answer from your own knowledge of Philippine law. No sources are given.
+2. Cite an article as [CC-<article number>] or a decision as [GR-<G.R. number>]
+   only when you are sure of its number. Never make up an ID.
+3. If you do not know the answer, say so plainly and do not guess.
+   Start that reply with "INSUFFICIENT:".
+4. Reply in the language of the question: answer an English question in English,
+   and a Filipino or Taglish question in natural Filipino.
+5. Under 250 words, plain words; explain any legal term you must use.
+6. End with this exact line, in the reply's language.
+   English: "This is legal information, not legal advice."
+   Filipino: "Ito ay impormasyong legal, hindi legal na payo."
+
+USER:
+QUESTION: {question}
+```
 
 ### Judge: `judge_v1.txt` (P4.4, P7.6)
 
