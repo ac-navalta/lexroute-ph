@@ -439,14 +439,15 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 - [x] The generator wrapper, with vLLM, API and stub backends, the `thinking`, `decoding` and `aux_thinking` settings, and `tokens_thinking` in every log line (2026-11-13): `generate.py`, `llm/vllm_backend.py` (CPU tests against a stand-in; `tests/integration/test_vllm_gpu.py` marked `gpu`), `prompts/answer_v1.txt`, `prompts/answer_closed_v1.txt`, the `gpu` extra (vLLM 0.32.0).
 - [x] A test where a run is killed mid-way and resumes with nothing missing or duplicated (2026-11-13): `test_killed_run_resumes_with_nothing_missing_or_duplicated` stops a C5 run at question 4, adds a torn last line, and resumes it to exactly the 8 questions in order.
 - [x] `lexroute run` end to end on the fixture corpus with the stub (2026-11-13): `pipeline.py` and `tests/integration/test_run.py` (C0–C5 from one command; each condition's route and lists; resume; failed questions; the refusals). `tests/fixtures/questions_small.jsonl`.
-- [ ] P3.9 smoke run: `notebooks/colab_run.ipynb` and run sheet [RS-11](runsheets/RS-11-smoke-run.md) are written and rehearsed on fixture data laid out like Drive; 👥 the real run waits for tag `m0-p3.9` after merging.
+- [x] P3.9 smoke run (2026-11-13): `notebooks/colab_run.ipynb` and run sheet [RS-11](runsheets/RS-11-smoke-run.md); run on Colab (A100 80 GB, no G4 free) with SEA-LION and Qwen at `m0-p3.9` and Gemma at `m0-p3.9c`, 18 runs `done`; Run report ac-navalta/lexroute-ph#48. Two fixes on the way, each with its own tag: vLLM context length 8,192 (ac-navalta/lexroute-ph#42, `m0-p3.9b`) and helper replies read after removing a code fence (ac-navalta/lexroute-ph#44, `m0-p3.9c`).
+  - Open for M0.1: `answer_v2` (decided (b) in RS-11): the Filipino disclaimer line in rule 6, "answer an English question in English" in rule 4 (Gemma 29 of 30 English questions answered in Filipino, SEA-LION 7), and an example ID in rule 2 that is not a real article (Qwen copied `[CC-1673]` twice in C0).
 - Open, for M0.1: whether the M0 run takes `v0d`'s seeds as well as `v0b`'s once they are rated (`configs/m0.yaml` has `v0b` only).
 - Open, for P4.5: the rank-based evidence score is 1 for every C1 question, so C1 never abstains (Build specs, *Context assembly and abstention*, item 6; pinned by `test_c1_evidence_score_is_always_1`).
 
 ## M0 code gate
 
 - [x] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files (`test_m0_code_gate_ci_half`, 2026-11-13).
-- [ ] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale): RS-11.
+- [x] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale): RS-11 (2026-11-13; `score retrieval` 150 rows and `score citations` 180 rows from the 18 runs; ac-navalta/lexroute-ph#48).
 
 ## Not in the checklist, still open from P0 (Gate G0)
 
