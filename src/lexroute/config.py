@@ -74,12 +74,26 @@ class AbstainCfg(_Section):
     threshold: float | None = Field(default=None, ge=0, le=1)
 
 
+def _on_off(v: Any) -> Any:
+    # `thinking: off` / `on` in YAML (read as False / True, or as the strings).
+    return {"on": True, "off": False}.get(v, v) if isinstance(v, str) else v
+
+
 class RouterCfg(_Section):
     type: Literal["none", "fixed", "rules", "learned"]
     fixed_route: Literal["R1", "R2", "R3"] | None = None
     features: list[Literal["complexity", "language"]]
+    # A template with {model}, e.g. routers/{model}/router_c7_v1: one router per generator.
     model_path: str | None = None
-    tau: float | None = Field(default=None, ge=0, le=1)
+    tau: dict[str, float] | None = None  # generator key -> tau (P5.4)
+
+    @field_validator("tau")
+    @classmethod
+    def _tau_range(cls, v: dict[str, float] | None) -> dict[str, float] | None:
+        for key, t in (v or {}).items():
+            if not 0 <= t <= 1:
+                raise ValueError(f"router.tau for {key} must be between 0 and 1")
+        return v
 
     @model_validator(mode="after")
     def _fixed_needs_route(self) -> RouterCfg:
@@ -92,10 +106,14 @@ class RouterCfg(_Section):
 
 class GeneratorCfg(_Section):
     backend: Literal["vllm", "api", "stub"]
-    model: str | None = None
-    revision: str | None = None
-    temperature: float = Field(ge=0)
+    model: str  # a key in configs/models.yaml; `run --model` sets each of the three
+    revision: str | None = None  # weights hash or dated API version, pinned at P4.6
+    thinking: bool  # off (frozen; Design, How the models are chosen)
+    decoding: Literal["greedy", "model_card"]
     max_output_tokens: int = Field(ge=1)
+    aux_thinking: bool  # rewrite, decompose and HyDE calls; frozen off
+
+    norm_on_off = field_validator("thinking", "aux_thinking", mode="before")(_on_off)
 
 
 class PromptsCfg(_Section):

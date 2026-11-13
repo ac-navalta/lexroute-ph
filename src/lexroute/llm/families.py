@@ -39,6 +39,9 @@ class ModelEntry(BaseModel):
     thinking: bool = False
     max_output_tokens: int = Field(default=8192, ge=1)
     request_extra: dict | None = None  # extra request fields from the provider's docs
+    # The model card's sampling values (temperature, top_p, top_k, ...), copied by a person;
+    # used only with generator.decoding: model_card (Build specs: Answer contract).
+    sampling: dict | None = None
     # Through a router such as OpenRouter: the provider that must serve every call. A reply
     # that names another provider stops the run (Build specs: configs/models.yaml).
     served_by: str | None = None

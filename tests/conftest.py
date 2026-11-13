@@ -278,3 +278,50 @@ def route_searcher(corpus, config="c2", **retrieval):
 
     cfg = load_config(CONFIGS / f"{config}.yaml").config.retrieval.model_copy(update=retrieval)
     return Searcher(cfg, bm25=corpus["bm25"], dense=corpus["dense"], encoder=corpus["enc"])
+
+
+# A stand-in `vllm` module for the vLLM backend's CPU tests (P3.6) -------------------------
+
+
+@pytest.fixture
+def fake_vllm(monkeypatch):
+    """Installs a fake `vllm` module: `SamplingParams` keeps its keywords, and `Engine` (an
+    `LLM` stand-in) records each chat call and replies with set text. Its tokenizer counts
+    words. Yields the module, so tests build `fake_vllm.Engine(text=..., n_out=...)`."""
+    import sys
+    import types
+
+    mod = types.ModuleType("vllm")
+    mod.__version__ = "0.0-fake"
+
+    class SamplingParams:
+        def __init__(self, **kw):
+            self.kw = kw
+
+    class Tokenizer:
+        def encode(self, text, add_special_tokens=False):
+            return text.split()
+
+    class Engine:
+        def __init__(self, text="FAKE answer.", n_out=3, finish_reason="stop", n_in=5):
+            self.text, self.n_out, self.finish, self.n_in = text, n_out, finish_reason, n_in
+            self.calls = []
+
+        def get_tokenizer(self):
+            return Tokenizer()
+
+        def chat(self, messages, sampling_params=None, chat_template_kwargs=None, use_tqdm=True):
+            self.calls.append({
+                "messages": messages, "params": sampling_params,
+                "chat_template_kwargs": chat_template_kwargs, "use_tqdm": use_tqdm,
+            })  # fmt: skip
+            out = types.SimpleNamespace(
+                text=self.text, token_ids=list(range(self.n_out)), finish_reason=self.finish
+            )
+            return [types.SimpleNamespace(outputs=[out], prompt_token_ids=list(range(self.n_in)))]
+
+    mod.SamplingParams = SamplingParams
+    mod.LLM = Engine
+    mod.Engine = Engine
+    monkeypatch.setitem(sys.modules, "vllm", mod)
+    return mod

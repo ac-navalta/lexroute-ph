@@ -339,6 +339,7 @@ class LlmCall(Record):
     tokens_out: int = Field(ge=0)
     tokens_thinking: int = Field(default=0, ge=0)
     latency_ms: int = Field(ge=0)
+    finish_reason: str = "stop"  # stop, or length when cut off at the token cap
 
 
 class RunLogLine(Record):

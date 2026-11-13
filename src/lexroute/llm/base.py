@@ -36,6 +36,22 @@ MAX_JSON_RETRIES = 2
 _VERSION = re.compile(r"_v\d+$")
 
 
+_SYSTEM, _USER = "SYSTEM:\n", "\nUSER:\n"
+
+
+def to_messages(prompt: str) -> list[dict[str, str]]:
+    """Chat messages for a filled prompt (Build specs: Answer contract, Messages): a prompt
+    that starts `SYSTEM:` and has a `USER:` section becomes a system and a user message (each
+    trimmed); any other prompt is one user message."""
+    if prompt.startswith(_SYSTEM) and _USER in prompt:
+        system, user = prompt[len(_SYSTEM) :].split(_USER, 1)
+        return [
+            {"role": "system", "content": system.strip()},
+            {"role": "user", "content": user.strip()},
+        ]
+    return [{"role": "user", "content": prompt}]
+
+
 class LLMError(RuntimeError):
     """An LLM call failed, or never produced a valid reply."""
 
@@ -72,6 +88,8 @@ class LLMBackend(ABC):
     # rewrite, HyDE and decompose calls); the caller sets it. Backends that can't switch
     # thinking per call ignore it (the stub; the writers' API calls take it from models.yaml).
     thinking: bool = False
+    # A sampling seed for the next call (decoding: model_card); None with greedy decoding.
+    seed: int | None = None
     calls: list[LLMResponse] = field(default_factory=list, repr=False)
 
     @abstractmethod

@@ -1,0 +1,124 @@
+"""The vLLM backend for the open answering models on Colab (Build specs: Answer contract,
+configs/models.yaml; P3.6).
+
+* The model loads once, when the backend is built (once per `run` command), from its
+  `hf_id` at the config's `revision` (main until pinned at P4.6).
+* One prompt per call, never batched, so each call's latency is its own.
+* `greedy` decoding is temperature 0; `model_card` uses the entry's `sampling` values with the
+  per-call `seed`. `thinking` is passed to the chat template as `enable_thinking`, which
+  templates without that switch ignore.
+* A reply cut off at `max_output_tokens` is returned with `finish_reason: length`; the caller
+  decides (answers keep it). A `<think>` block, if any, is cut from the text and its tokens
+  counted as `tokens_thinking`.
+
+vLLM is imported only when a backend is built, so CI (no GPU, no vLLM) never imports it;
+its tests use a stand-in module, and the real-model test is marked `gpu`.
+"""
+
+from __future__ import annotations
+
+import importlib
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from lexroute.llm.base import LLMBackend, LLMError, LLMResponse, to_messages
+from lexroute.llm.families import ModelEntry
+
+MAX_MODEL_LEN = 16_384  # Build specs: Every tunable number, vLLM context length
+GPU_MEMORY_UTILIZATION = 0.90
+_THINK_END = "</think>"
+
+
+def _vllm():
+    try:
+        return importlib.import_module("vllm")
+    except ImportError as e:  # pragma: no cover - CI has a stand-in or nothing
+        raise LLMError(
+            "vLLM is not installed; on Colab install the package with the `gpu` extra "
+            '(pip install "lexroute[gpu] @ git+…")'
+        ) from e
+
+
+@dataclass
+class VllmBackend(LLMBackend):
+    entry: ModelEntry | None = None
+    revision: str | None = None
+    decoding: str = "greedy"  # greedy | model_card
+    engine_seed: int = 2026
+    max_model_len: int = MAX_MODEL_LEN
+    engine: Any = field(default=None, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.entry is None or not self.entry.hf_id:
+            raise LLMError("the vLLM backend needs a models.yaml entry with an hf_id")
+        if self.decoding not in ("greedy", "model_card"):
+            raise LLMError(f"unknown decoding '{self.decoding}' (greedy or model_card)")
+        if self.decoding == "model_card" and not self.entry.sampling:
+            raise LLMError(
+                f"{self.entry.key} has no `sampling` in configs/models.yaml; copy the model "
+                "card's sampling values first, or use decoding: greedy"
+            )
+        self.model = self.entry.key
+        self._vllm = _vllm()
+        if self.engine is None:  # pragma: no cover - loads a real model (gpu test)
+            self.engine = self._vllm.LLM(
+                model=self.entry.hf_id,
+                revision=self.revision,
+                seed=self.engine_seed,
+                max_model_len=self.max_model_len,
+                gpu_memory_utilization=GPU_MEMORY_UTILIZATION,
+            )
+
+    def sampling_params(self) -> Any:
+        if self.decoding == "greedy":
+            kw: dict[str, Any] = {"temperature": 0.0}
+        else:
+            kw = dict(self.entry.sampling or {})  # type: ignore[union-attr]
+            kw["seed"] = self.seed
+        return self._vllm.SamplingParams(max_tokens=self.max_output_tokens, **kw)
+
+    def _count(self, text: str) -> int:
+        return len(self.engine.get_tokenizer().encode(text, add_special_tokens=False))
+
+    def _generate(self, prompt_name: str, prompt: str) -> LLMResponse:
+        start = time.perf_counter()
+        out = self.engine.chat(
+            to_messages(prompt),
+            sampling_params=self.sampling_params(),
+            chat_template_kwargs={"enable_thinking": self.thinking},
+            use_tqdm=False,
+        )[0]
+        ms = int((time.perf_counter() - start) * 1000)
+        gen = out.outputs[0]
+        text, thinking = gen.text, 0
+        if _THINK_END in text:
+            think, text = text.split(_THINK_END, 1)
+            thinking = self._count(think + _THINK_END)
+        tokens_out = len(gen.token_ids)
+        return LLMResponse(
+            text=text.strip(),
+            model=self.model,
+            tokens_in=len(out.prompt_token_ids),
+            tokens_out=max(tokens_out - thinking, 0),
+            tokens_thinking=thinking,
+            latency_ms=ms,
+            provider="vllm",
+            finish_reason=gen.finish_reason or "stop",
+        )
+
+    def info(self) -> dict[str, Any]:
+        """For the registry row: the vLLM version and the weights' revision as loaded."""
+        revision = self.revision or "unpinned"
+        try:  # the snapshot folder's name is the commit actually loaded
+            from pathlib import Path
+
+            from huggingface_hub import snapshot_download
+
+            path = snapshot_download(
+                self.entry.hf_id, revision=self.revision, local_files_only=True
+            )  # type: ignore[union-attr]
+            revision = Path(path).name
+        except Exception:  # recorded when it can be found
+            pass
+        return {"vllm": getattr(self._vllm, "__version__", "unknown"), "revision": revision}

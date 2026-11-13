@@ -1,0 +1,84 @@
+"""The vLLM backend against a stand-in `vllm` module (P3.6). No GPU, no model.
+
+The real-model check is `tests/integration/test_vllm_gpu.py`, marked `gpu` and `network`.
+"""
+
+import pytest
+
+from lexroute.llm import LLMError, to_messages
+from lexroute.llm.families import ModelEntry
+from lexroute.llm.vllm_backend import VllmBackend
+
+ENTRY = ModelEntry(key="gemma-4-31b", family="Google", roles=["answering"], hf_id="google/x")
+CARD = ENTRY.model_copy(update={"sampling": {"temperature": 1.0, "top_p": 0.95, "top_k": 64}})
+
+
+def backend(fake_vllm, entry=ENTRY, **kw):
+    return VllmBackend(entry=entry, engine=fake_vllm.Engine(**kw.pop("engine", {})), **kw)
+
+
+def test_to_messages():
+    assert to_messages("SYSTEM:\nRules.\n\nUSER:\nSOURCES:\nx\nQUESTION: q\n") == [
+        {"role": "system", "content": "Rules."},
+        {"role": "user", "content": "SOURCES:\nx\nQUESTION: q"},
+    ]
+    assert to_messages("Rewrite this.\nQUESTION: q") == [
+        {"role": "user", "content": "Rewrite this.\nQUESTION: q"}
+    ]
+
+
+def test_a_greedy_call(fake_vllm):
+    b = backend(fake_vllm, engine={"text": "FAKE answer [CC-9001].", "n_out": 7})
+    r = b.complete("answer_v1", "SYSTEM:\nRules.\n\nUSER:\nQUESTION: q\n")
+    call = b.engine.calls[0]
+    assert call["messages"][0] == {"role": "system", "content": "Rules."}
+    assert call["params"].kw == {"max_tokens": 700, "temperature": 0.0}
+    assert call["chat_template_kwargs"] == {"enable_thinking": False}
+    assert call["use_tqdm"] is False
+    assert (r.text, r.tokens_in, r.tokens_out, r.tokens_thinking) == (
+        "FAKE answer [CC-9001].",
+        5,
+        7,
+        0,
+    )
+    assert r.provider == "vllm" and r.model == "gemma-4-31b" and r.finish_reason == "stop"
+
+
+def test_model_card_decoding_uses_the_card_and_the_seed(fake_vllm):
+    b = backend(fake_vllm, entry=CARD, decoding="model_card")
+    b.seed = 12345
+    b.complete("answer_v1", "QUESTION: q")
+    assert b.engine.calls[0]["params"].kw == {
+        "max_tokens": 700, "temperature": 1.0, "top_p": 0.95, "top_k": 64, "seed": 12345,
+    }  # fmt: skip
+
+
+def test_model_card_without_card_values_is_refused(fake_vllm):
+    with pytest.raises(LLMError, match="has no `sampling`"):
+        backend(fake_vllm, decoding="model_card")
+
+
+def test_unknown_decoding_is_refused(fake_vllm):
+    with pytest.raises(LLMError, match="unknown decoding"):
+        backend(fake_vllm, decoding="beam")
+
+
+def test_thinking_is_passed_to_the_template_and_counted(fake_vllm):
+    b = backend(
+        fake_vllm, engine={"text": "<think>FAKE a b c</think>\n\nFAKE answer.", "n_out": 10}
+    )
+    b.thinking = True
+    r = b.complete("answer_v1", "QUESTION: q")
+    assert b.engine.calls[0]["chat_template_kwargs"] == {"enable_thinking": True}
+    # The stand-in tokenizer counts words: "<think>FAKE a b c</think>" is 4 tokens.
+    assert (r.text, r.tokens_thinking, r.tokens_out) == ("FAKE answer.", 4, 6)
+
+
+def test_a_cut_off_reply_is_returned_with_its_reason(fake_vllm):
+    b = backend(fake_vllm, engine={"text": "FAKE long answer", "finish_reason": "length"})
+    assert b.complete("answer_v1", "QUESTION: q").finish_reason == "length"
+
+
+def test_info_reports_the_version(fake_vllm):
+    info = backend(fake_vllm).info()
+    assert info["vllm"] == "0.0-fake" and info["revision"]

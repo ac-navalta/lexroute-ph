@@ -22,6 +22,8 @@ HEADS = {
     "rewrite_v1": "### R2 rewrite: `rewrite_v1.txt`",
     "hyde_v1": "### R2 HyDE: `hyde_v1.txt`",
     "decompose_v1": "### R3 decomposition: `decompose_v1.txt`",
+    "answer_v1": "### Answer contract: `answer_v1.txt`",
+    "answer_closed_v1": "**C0 uses `answer_closed_v1.txt`.**",
 }
 
 
