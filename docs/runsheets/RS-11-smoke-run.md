@@ -8,7 +8,7 @@
 | **Time** | About 30–45 minutes per model, so 1.5–2.5 hours in all, in three sessions. These are estimates, not yet measured: download 55–65 GB (5–10 min), load the model (3–8 min), then 60 answers and about 20 helper calls one at a time (15–25 min). Record the real times in your report |
 | **Cost** | Colab compute units only; no paid API |
 | **Written for** | Tag `m0-p3.9` (see *Before you start*) |
-| **You need** | The v0c corpus and indexes (RS-02, RS-03) and questions `v0b` (RS-05b, RS-06) on Drive; a Hugging Face read token; a G4 runtime (an A100 also works) |
+| **You need** | The v0c corpus and indexes (RS-02, RS-03) and questions `v0b` (RS-05b, RS-06) on Drive; a Hugging Face read token; a G4 runtime, or an A100 80 GB at tag `m0-p3.9b` (at `m0-p3.9` Gemma does not fit an A100: see *Gemma at m0-p3.9b*) |
 
 ## What this run does
 
@@ -124,6 +124,32 @@ If a question fails, it shows a red ✗ with the reason, and the run carries on;
 **Runtime → Disconnect and delete runtime**, then reconnect to a new G4 runtime. Run cells 1–5 again. In cell 2, set `MODEL = "sea-lion-v4.5-27b"` (keep `BACKEND = "vllm"`, `LIMIT = 10`) and run cells 2 and 6. Then do the same for `MODEL = "qwen-3.6-27b"`.
 
 A fresh runtime clears the last model from the disk; there isn't room for all three.
+
+### 5b. Gemma at m0-p3.9b, and the Qwen check (added 2026-11-13)
+
+On 2026-11-13 Gemma stopped at load on an A100 80 GB (`13.76 GiB KV cache is needed, which is larger than the available KV cache memory (9.56 GiB)`), and no G4 was free. Tag `m0-p3.9b` lowers the vLLM context length from 16,384 to 8,192 tokens (Build specs, *Every tunable number*); nothing else changes. SEA-LION's and Qwen's runs stay at `m0-p3.9`.
+
+Keep the tab open and the laptop awake until the last summary line. In cell 2, set `TAG = "m0-p3.9b"`, then run cells 1–5. Cell 4 must show `lexroute 0.1.0 at m0-p3.9b <commit>`.
+
+**Gemma.** In cell 2, set `MODEL = "gemma-4-31b"` (keep `BACKEND = "vllm"`, `LIMIT = 10`) and run cell 2. Change the last line of cell 6 to the line below, so the screen is also saved on Drive, then run it:
+
+```python
+!lexroute {COMMAND} 2>&1 | tee rs11_{MODEL}_screen.txt
+```
+
+**Expect** `Using max model len 8192`, then `Available KV cache memory:` about 9.5 GiB and `Maximum concurrency for 8,192 tokens per request:` above 1x, then six runs as in step 4. The run IDs carry the new commit.
+
+**The Qwen check (2 questions, C2 only).** It shows that the shorter context length changes no answer: with greedy decoding, a prompt that fits gets the same answer. Paste this into a new cell after Gemma's C5 summary and run it:
+
+```python
+COMMAND = (
+    "run --config configs/c2.yaml --split m0 --step P3.9 --overlay configs/m0.yaml "
+    "--model qwen-3.6-27b --backend vllm --limit 2"
+)
+!lexroute {COMMAND} 2>&1 | tee rs11_qwen-check_screen.txt
+```
+
+**Expect** one run of 2 questions (S0001-EN, S0001-FIL). Its two answers must be identical, character for character, to the same two in Qwen's `m0-p3.9` C2 log. The comparison is done from the logs, not by eye. Then **Runtime → Disconnect and delete runtime**.
 
 ### 6. Score the logs (on your laptop, no GPU)
 

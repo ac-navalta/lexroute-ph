@@ -449,7 +449,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none; one value per generator | tuned | P5.4 |
 | Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
-| vLLM context length | 16,384 tokens (prompt + answer): the 5 + 3 budget is a few thousand tokens; the models' full windows would reserve far more GPU memory for nothing | default | P3.9 |
+| vLLM context length | 8,192 tokens (prompt + answer): the longest P3.9 answer prompt was 2,400 tokens and the longest answer 540 (120 answers, 2026-11-13); 8,192 is the largest round value that fits Gemma 4 31B on an 80 GB A100 (16,384 did not: 13.76 GiB of context memory needed, 9.56 available). Was 16,384 until P3.9 | default | P3.9; checked again at P4.2 if the context budget rises |
 | Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |
 | Judge calibration set | 120 answers (40 dev questions × 3 generators); shared 30 for the students' κ | frozen | P4.4 |
 | Judge bar and order | students κ ≥ 0.60; judge κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10; tried in order: Muse Glimmer 30B, gpt-oss-120b, the pair, DeepSeek V4 Pro | frozen | P4.4 |
