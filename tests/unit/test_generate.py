@@ -37,12 +37,12 @@ def test_the_answer_prompt_holds_the_context_and_the_question():
     llm = Recording(model="gemma-4-31b")
     a = Generator(llm, cfg()).answer("FAKE: may I stay?", "EN", CONTEXT, abstained=False)
     name, prompt, thinking, _ = llm.sent[0]
-    assert name == "answer_v1" and thinking is False
+    assert name == "answer_v2" and thinking is False
     assert "SOURCES:\n" + CONTEXT + "\nQUESTION: FAKE: may I stay?" in prompt
     assert "{" not in prompt.replace('{"', "")  # every placeholder filled
     # The stub cites the first source; citations are parsed from the answer.
     assert a.citations == ["CC-9001"]
-    assert a.call.purpose == "answer" and a.call.prompt_version == "answer_v1"
+    assert a.call.purpose == "answer" and a.call.prompt_version == "answer_v2"
     assert a.call.model == "gemma-4-31b" and a.call.finish_reason == "stop"
 
 
@@ -66,7 +66,7 @@ def test_closed_book_has_no_sources_block():
     llm = Recording()
     a = Generator(llm, cfg("c0")).answer("FAKE: may I stay?", "EN", None, abstained=False)
     name, prompt, _, _ = llm.sent[0]
-    assert name == "answer_closed_v1"
+    assert name == "answer_closed_v2"
     assert "SOURCES:" not in prompt and prompt.rstrip().endswith("QUESTION: FAKE: may I stay?")
     assert a.text.startswith("INSUFFICIENT:")  # the stub with no sources
 

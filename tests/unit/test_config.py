@@ -76,7 +76,7 @@ def test_every_condition_file_loads(name):
 
 def test_condition_specific_overrides():
     c0 = load_config(CONFIGS / "c0.yaml").config
-    assert c0.prompts.answer == "prompts/answer_closed_v1.txt"
+    assert c0.prompts.answer == "prompts/answer_closed_v2.txt"
     assert c0.prompts.rewrite == "prompts/rewrite_v1.txt"  # untouched by the merge
     assert load_config(CONFIGS / "c6.yaml").config.router.features == ["complexity"]
     assert load_config(CONFIGS / "c7.yaml").config.router.features == ["complexity", "language"]

@@ -148,8 +148,9 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `rewrite_v1.txt` | ✅ | Route R2: rewrite the question as a short English legal search query (*paalisin* → "eject the lessee"). A search aid only |
 | `hyde_v1.txt` | ✅ | Route R2, off by default: write a made-up passage in the style of a Civil Code article, to search with. Never shown to the answering model |
 | `decompose_v1.txt` | ✅ | Route R3: split the question into at most 3 English search queries |
-| `answer_v1.txt` | ✅ | The answer contract: use only the sources given, cite each claim as `[CC-1673]`, say `INSUFFICIENT:` when the sources don't cover it, answer in the question's language, end with the not-legal-advice line |
+| `answer_v1.txt` | ✅ | The answer contract used in the P3.9 smoke run (kept as the record): use only the sources given, cite each claim as `[CC-1673]`, say `INSUFFICIENT:` when the sources don't cover it, answer in the question's language, end with the not-legal-advice line |
 | `answer_closed_v1.txt` | ✅ | C0's version: no sources; answer from the model's own knowledge and cite only when sure |
+| `answer_v2.txt`, `answer_closed_v2.txt` | ✅ | The answer contract from M0.1 on: the same rules, except that an English question gets an English answer, the closing line is given in English and in Filipino, and the citation example is a form (`[CC-<article number>]`), not a real ID |
 
 Each file is the matching block in Build specs, word for word (a test checks it), and ships inside the installed package so Colab has it. A prompt used in a real run is never edited; a change is a new `_v2` file.
 

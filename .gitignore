@@ -22,6 +22,7 @@ dist/
 /index/
 runs/*
 !runs/registry.csv
+/scores/
 
 # OS / editors
 .DS_Store

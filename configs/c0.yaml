@@ -3,4 +3,4 @@ condition: C0
 retrieval:
   mode: off
 prompts:
-  answer: prompts/answer_closed_v1.txt
+  answer: prompts/answer_closed_v2.txt   # v1 in P3.9; v2 from M0.1
