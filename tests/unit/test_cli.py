@@ -30,6 +30,7 @@ SPEC_COMMANDS = [
     "questions split",
     "questions seal",
     "run",
+    "demo",
     "pilot embedder",
     "pilot retrieval",
     "pilot generator",
@@ -115,6 +116,7 @@ UNBUILT = [c for c in SPEC_COMMANDS if c not in BUILT]
 def test_built_commands_listed():
     assert BUILT == [
         "card corpus",
+        "demo",
         "index build",
         "index sanity",
         "ingest decisions",
