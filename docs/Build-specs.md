@@ -64,6 +64,7 @@ lexroute-ph/
     generate.py           prompt contract, checkpointing, logging
     pipeline.py           one question through the five stages; `run` and a demo both call it
     demo.py               the live demo: type a question, see each stage (calls pipeline.py)
+    demo_page.html        the demo's web page (`demo --web`)
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
@@ -1307,7 +1308,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | P5.4 | `lexroute router tune-tau --model <key> --split dev` | τ per generator, written into `c6.yaml` and `c7.yaml` |
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
-| Demo (no step) | `lexroute demo [--config configs/c5.yaml [--config …]] [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--question "…" [--question …]]` | Nothing: screen only |
+| Demo (no step) | `lexroute demo [--config configs/c5.yaml [--config …]] [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--question "…" [--question …]] [--web [--port 8000]]` | Nothing: screen only, or a web page with `--web` |
 
 `run` (decided 2026-11-13, P3.8):
 
@@ -1353,6 +1354,7 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 ```
 
   C0 shows `Router     none · closed book: no search` and no Searched, Found or Context lines; C1 shows `R1 · conventional RAG: dense on the question`. An abstention shows `Context    … · evidence 0.08: below the threshold, so it abstains (no model call)`. The Found line lists the top 5 fused units, each with the first 50 characters of its text and, on the line below, its rank in each list that found it.
+- **`--web`** (decided 2026-11-14, user: the demo is shown as a web page). Instead of reading questions from the keyboard, the command serves one page on `127.0.0.1:<port>` (default 8000) with Python's own web server, and answers each question typed there. Same `Demo`, same model load, same rules: it writes nothing and reads no questions file. The page shows the same stages as the screen, kept to three things a question (decided 2026-11-14, after a first page of eight cards was too busy): the question; a four-step *trace* in plain words (*Read as Filipino*, with the code-switch ratio, words and connectives; the route as `R1`/`R2`/`R3` with its name and *Why:* the router's reason, or "no router" for C0 and C1; the generated search text, marked as a search aid, or "searched with the question as written"; *Gave the model N articles and M decision passages* with the evidence score, or the abstention); and the answer, with each citation marked as given to the model or not, and one line counting them. Two closed sections under it hold the rest: *Sources the search found* (the top 5: rank, ID, statute or decision, the first 50 characters, the lists that found it) and *Numbers behind the route* (question type, lists searched, evidence, model calls, searches, router time, total time). Only the route step has colour (R1 navy, R2 gold, R3 teal). Everything the model writes is shown as text, never as HTML. With more than one `--config`, each condition gets its own column. Questions are answered one at a time; a question sent while another is being answered waits. A failed question shows its error on the page. `GET /` is the page, `POST /ask` takes `{"question": "…"}` and returns the stages as JSON, `GET /health` returns `{"ready": true, "conditions": […], "model": "…", "corpus": "…"}`. On Colab the page is opened through Colab's own port link (`google.colab.output.serve_kernel_port_as_window`), so there is no public address; the notebook starts `lexroute demo --web` in the background and opens the link in a second cell (an approved exception to the one-command notebook rule, for `colab_demo` only).
 
 **Scoring and analysis**
 
