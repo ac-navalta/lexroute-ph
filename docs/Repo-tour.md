@@ -167,6 +167,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `cards.py` | ✅ | Writes the corpus card |
 | `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, also on Colab; or plain lines in a log (`LEXROUTE_PLAIN=1` forces plain) |
 | `pipeline.py` | ✅ | Station 4 end to end (P3.8): one question through features, route, search, context and answer, returning all of it (a demo can call it the same way); and `lexroute run`, which does that for every question, saves a log line after each, registers the run, and picks up where it stopped (`--resume`) |
+| `demo.py` | ✅ | The live demo (`lexroute demo`, 2026-11-14): type a question and see each stage on screen, from its language and route to the answer and its citations. Calls `pipeline.py`, so it shows exactly what the runs do; writes nothing (RS-13) |
 | `router.py` | ✅ | Which route each condition takes, and C5's hand-written rule (P3.8): a complex question (2+ connectives or 30+ words) → R3; mostly Tagalog → R2; otherwise R1. The learned routers come at P5 |
 | `generate.py` | ✅ | The answer writer (P3.6): fills the answer prompt with the context and the question, sends it through `llm/`, reads the citations, and gives the fixed "sources don't cover this" reply without asking the model when the evidence is too weak. Also the run log: a line is written whole and saved before the next question |
 | `features.py` | ✅ | Start of station 4 (P3.1). Turns a question into numbers for the router, with no AI call: its language, how English it is (the code-switch ratio), length, clauses, connectives (*if*, *kung*), legal words from a glossary, an article or G.R. number, the question type (*paano kung* = what if), and a quick test search (do the keyword and meaning searches agree?). Rules and word lists in CONVENTIONS, *Router features* |
@@ -221,6 +222,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `unit/test_routes.py`, `integration/test_routes_r1.py` | ✅ | Route R1 on the fake library: each fixture question finds the card it was made from first; lists are at most 20 long with no repeats; C1's ranking is exactly the meaning-search ranking; the refusals (reranker, wrong index, missing index) |
 | `integration/test_routes_r2.py`, `test_routes_r3.py` | ✅ | R2: the rewrite and HyDE text never reach the context (marker words), and a Tagalog-shaped question finds its card only through the rewrite. R3: at most 3 sub-questions, one hop, the iteration cap, links worked out by hand |
 | `integration/test_run.py` | ✅ | `lexroute run` for C0–C5 end to end on the fake library with the stub (the CI half of the M0 code gate), then both score files; a run stopped at question 4, mid-write, resumes with nothing missing or twice; a failed question is recorded and retried |
+| `integration/test_demo.py` | ✅ | `lexroute demo` on the fake library with the stub: the C0, C1 and C5 screens line by line, typed questions, a failed question that doesn't stop the demo, and that nothing is written |
 | `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files worked by hand. The GPU test runs on Colab only |
 | `unit/test_questions_*.py`, `test_codeswitch.py`, `test_families.py`, `test_api_backend.py` | ✅ | The question code: the M0 grid, the no-provision-text proof (rule 7), every check and status, the code-switch fixtures (*i-evict*, *magfile*, *isang*, …), the sheet against a fake sheet, the API backend against a fake connection |
 | `fixtures/corpus_small.jsonl` | ✅ | A fake mini-library (30 articles, 10 passages, nonsense words marked FAKE) for testing search without real law |
@@ -232,6 +234,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | --- | --- | --- |
 | `colab_index.ipynb` | ✅ | Built and checked the meaning index on Colab |
 | `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writer's key from Colab's Secrets): RS-06 |
+| `colab_demo.ipynb` | ✅ | The live demo on Colab: one `lexroute demo`, which loads the model once and answers each question typed into the box under the cell (RS-13) |
 | `colab_run.ipynb` | ✅ | One `lexroute run` per session on Colab, with one answering model: the P3.9 smoke run (RS-11) and the M0 run (RS-12, which gives the commands for cell 2) |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 

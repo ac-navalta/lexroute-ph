@@ -334,6 +334,42 @@ COMMANDS: tuple[Command, ...] = (
         ),
         handler="run",
     ),
+    Command(
+        ("demo",),
+        "Demo",
+        "the live demo: type a question, see each stage; writes nothing",
+        (
+            Arg(
+                ("--config",),
+                {
+                    "action": "append",
+                    "help": "configs/cN.yaml (default configs/c5.yaml); repeat it to answer "
+                    "each question under each condition, with one model load",
+                },
+            ),
+            Arg(
+                ("--overlay",),
+                {"default": "configs/m0.yaml", "help": "data versions (default configs/m0.yaml)"},
+            ),
+            Arg(("--model",), {"help": "the generator, a key in configs/models.yaml"}),
+            Arg(
+                ("--backend",),
+                {
+                    "choices": ("vllm", "api", "stub"),
+                    "help": "override generator.backend (stub: a rehearsal, no model)",
+                },
+            ),
+            Arg(
+                ("--question",),
+                {
+                    "action": "append",
+                    "help": "a question to answer (repeatable); without it, type them one "
+                    "per line, an empty line to stop",
+                },
+            ),
+        ),
+        handler="demo",
+    ),
     *(
         Command(("pilot", name), step, f"{name} pilot", (SPLIT,))
         for name, step in (
@@ -1393,6 +1429,36 @@ def _run(ns: argparse.Namespace) -> int:
         return 130
 
 
+def _demo(ns: argparse.Namespace) -> int:
+    from lexroute import demo, pipeline
+    from lexroute.config import ConfigError
+    from lexroute.llm import LLMError
+    from lexroute.llm.families import FamilyError
+    from lexroute.routes import RouteError
+
+    configs = ns.config or [demo.DEFAULT_CONFIG]
+    if ns.dry_run:
+        n = len(ns.question) if ns.question else "typed"
+        print(f"would load {', '.join(configs)} with overlay {ns.overlay} and answer {n} "
+              "questions; writes nothing")  # fmt: skip
+        return 0
+
+    def say(text: str) -> None:
+        print(text, flush=True)
+
+    try:
+        d = demo.Demo(configs, overlay=ns.overlay, model=ns.model, backend=ns.backend)
+    except (ConfigError, pipeline.RunError, FamilyError, LLMError, RouteError, KeyError,
+            ValueError, FileNotFoundError) as e:  # fmt: skip
+        print(f"lexroute demo: {e}", file=sys.stderr)
+        return 1
+    try:
+        return demo.serve(d, ns.question or demo.keyboard(), say)
+    except KeyboardInterrupt:
+        say("Demo stopped.")
+        return 0
+
+
 def _score_runs(ns: argparse.Namespace) -> int:
     from lexroute.eval import scoring
 
@@ -1414,6 +1480,7 @@ def _score_runs(ns: argparse.Namespace) -> int:
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "registry_init": _registry_init,
     "run": _run,
+    "demo": _demo,
     "score_runs": _score_runs,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
