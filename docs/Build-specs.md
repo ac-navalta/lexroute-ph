@@ -63,11 +63,13 @@ lexroute-ph/
     llm/                  base.py  vllm_backend.py  api_backend.py  stub.py  families.py
     generate.py           prompt contract, checkpointing, logging
     pipeline.py           one question through the five stages; `run` and a demo both call it
+    demo.py               the live demo: type a question, see each stage (calls pipeline.py)
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
                           judge.py  stats.py  cost.py  scoring.py (the score files from run logs)
-  notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run
+  notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run,
+                          colab_demo
   tests/
     unit/  integration/
     fixtures/             corpus_small.jsonl, questions_small.jsonl, golden/
@@ -1299,6 +1301,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | P5.4 | `lexroute router tune-tau --model <key> --split dev` | τ per generator, written into `c6.yaml` and `c7.yaml` |
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
+| Demo (no step) | `lexroute demo [--config configs/c5.yaml [--config …]] [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--question "…" [--question …]]` | Nothing: screen only |
 
 `run` (decided 2026-11-13, P3.8):
 
@@ -1313,6 +1316,37 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 - **At the end of each run** it prints (screen only) the numbers P3.9 records: answers cut off at the cap, abstentions, seconds per question (mean and max), model calls, and tokens in, out and thinking.
 - **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
 - **Registry row:** `code_tag` is the exact git tag of the commit if there is one, else the commit; `index_version` is the indexes' version (`none` for C0); `generator_version` is `revision`, or the weights' commit as loaded, or `unpinned`; `hardware` is the GPU name, or `cpu` for a stub run.
+
+`demo` (decided 2026-11-14: the live proof-of-concept demo):
+
+- **What it is.** The panel types a question and sees each stage as it happens. It calls `Pipeline.answer` (`pipeline.py`), the same code `run` uses, with a condition file and an overlay, so the demo shows exactly what the runs measured. The model and the indexes load once; then each question is answered in turn.
+- **Questions** come from `--question` (repeatable; the command answers them and ends), or, without it, from the keyboard: a `Question:` prompt, one question per line, until an empty line, `quit` or end of input. Colab's `!lexroute demo` shows an input box for the prompt.
+  A blank line comes before each answer and before the closing `Demo ended after N questions.`
+- **Defaults:** `--config configs/c5.yaml` (the rule router: the adaptive system as built), `--overlay configs/m0.yaml`, the generator in the config (`--model` overrides it). `--config` may be given more than once (e.g. `c1` and `c5`): each question is answered under each config in that order, with one model load.
+- **Language** of the question is `features.detect_lang` (English or Filipino); it picks the abstention reply's language. No question ID is read; each question gets `demo-<n>` for the sampling seed.
+- **It writes nothing.** No registry row, no run log, no data file: a demo answer is never thesis data. It reads no questions file, so it cannot touch the sealed test split.
+- **A failed question** (a bad reply after retries, a search error) prints `failed: <why>` and the demo goes on to the next question.
+- **The screen, per question and config** (plain text, so it reads the same in Colab and PowerShell):
+
+```
+== C5 · gemma-4-31b ==================================================
+Question   Pwede bang paalisin ng may-ari ang umuupa kung hindi pa tapos ang kontrata?
+Language   Filipino · code-switch ratio 0.12 · 14 words · 1 connective (kung) · type permission (pwede)
+Router     R2 · mostly Tagalog: ratio 0.12
+Searched   rewrite: lessor eject lessee before expiry of lease period
+           (generated search text: a search aid only; the answer never sees it)
+Found      4 lists (bm25, dense, rewrite_bm25, rewrite_dense); top 5 after fusion:
+           1  CC-1673      statute   Art. 1673. The lessor may judicially eject the…
+              found by bm25 #2, dense #1
+           2  …
+Context    3 statutes, 2 decision passages · evidence 0.71
+Answer     (14.2 s)
+           …the answer, wrapped and indented…
+Citations  CC-1673 in context · GR-000001 NOT in context
+Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
+```
+
+  C0 shows `Router     none · closed book: no search` and no Searched, Found or Context lines; C1 shows `R1 · conventional RAG: dense on the question`. An abstention shows `Context    … · evidence 0.08: below the threshold, so it abstains (no model call)`. The Found line lists the top 5 fused units, each with the first 50 characters of its text and, on the line below, its rank in each list that found it.
 
 **Scoring and analysis**
 
@@ -1382,6 +1416,7 @@ Formerly the *M0 acceptance checklist*. The code is ready for the M0-scale real 
 - [ ] The generator wrapper, with vLLM, API and stub backends, the `thinking`, `decoding` and `aux_thinking` settings, and `tokens_thinking` in every log line.
 - [ ] A test where a run is killed mid-way and resumes with nothing missing or duplicated.
 - [ ] `lexroute run` end to end on the fixture corpus with the stub.
+- [ ] `lexroute demo` on the fixture corpus with the stub (added 2026-11-14): each stage on screen for C0, C1 and C5, `--question` and keyboard input, a failed question doesn't stop it, and nothing is written.
 
 **M0 code gate**
 
