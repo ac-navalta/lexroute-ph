@@ -44,15 +44,19 @@ def run_demo(overlay, *configs, questions=(), extra=()):
 
 
 def blocks(out: str) -> list[list[str]]:
-    """The screen split into one block per question and condition."""
+    """The screen split into one block per question and condition: from each `==` header to
+    the next one (or the closing line), without the blank lines around it."""
     found: list[list[str]] = []
-    inside = False
     for line in out.splitlines():
         if line.startswith("== "):
             found.append([])
-        inside = bool(line) and (inside or line.startswith("== "))
-        if inside:
+        elif line.startswith("Demo ended"):
+            break
+        if found:
             found[-1].append(line)
+    for b in found:
+        while b and not b[-1]:
+            b.pop()
     return found
 
 
@@ -102,6 +106,11 @@ def test_c0_c1_c5_screens(overlay, tmp_path, capsys):
     assert "Searched   sub1: FAKE STUB rule" in c5_fil
     assert "           sub2: FAKE STUB exception" in c5_fil
     assert f"           {demo.AID_NOTE}" in c5_fil
+    # The closing line is the generator's, in the question's language (Answer contract v2).
+    assert c5_fil[c5_fil.index("Citations  GR-000003 in context") - 1] == (
+        "           Ito ay impormasyong legal, hindi legal na payo."
+    )
+    assert "           This is legal information, not legal advice." in c5_en
     assert any(x.startswith("Language   Filipino · code-switch ratio 0.08") for x in c5_fil)
     assert "Cost       2 LLM calls · 5 searches" in c5_fil[-1]
 

@@ -862,6 +862,12 @@ Used from M0.1 on (decided 2026-11-13, after the P3.9 smoke run, RS-11, ac-naval
 - **Rule 4:** says "answer an English question in English". In P3.9, Gemma answered 29 of 30 English questions in Filipino and SEA-LION 7.
 - **Rule 6:** gives the Filipino line, as agreed in ETHICS.md. In P3.9, SEA-LION and Qwen ended every Filipino answer with the English line.
 
+**The closing line is the generator's (decided 2026-11-14, after RS-12 part 1).** Rule 6 stays in both prompts, but the generator makes it hold: after every model reply it removes the reply's own closing line if it is either disclaimer, and then adds the disclaimer in the **question's** language (`EN` or `FIL`), after a blank line. Every reply then ends with exactly one disclaimer, the right one. The abstention replies above already end with theirs and are not touched.
+
+- *Which line counts as the reply's own:* the end of the reply, matched against either disclaimer with any letter case, an optional comma, final full stop or `!`, and any surrounding spaces, `*`, `_`, quotes, dashes, `>` or brackets `( )`. Removed repeatedly, so a reply ending with both lines loses both. Anything else stays as the model wrote it, so a reworded disclaimer stays in the text and the right line is still added after it.
+- *Why:* in RS-12 part 1 (`answer_v2`, 10 questions, C0 and C2), Gemma ended 4 of 10 Filipino answers with the English line (7 of 15 in C0–C2), while SEA-LION and Qwen passed (9 of 10). The disclaimer is an ethics safeguard (ETHICS.md), not something the study measures, so it should not depend on the model.
+- *What changes downstream:* the run log's `answer` and `citations` are taken from the reply after this step; `llm_calls` keeps the model's own token counts. The language score (P7.7) ignores the closing line, since the generator wrote it. Part 1's logs, written before this step, stay as they are.
+
 ```
 SYSTEM:
 You answer questions about Philippine civil law for ordinary people.

@@ -1,12 +1,21 @@
 """The generator wrapper and the run log (Build specs: Answer contract, Run log line; P3.6)."""
 
+import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 
 from lexroute.config import load_config
-from lexroute.generate import ABSTAIN_REPLY, Generator, RunLog, make_generator, question_seed
+from lexroute.generate import (
+    ABSTAIN_REPLY,
+    DISCLAIMER,
+    Generator,
+    RunLog,
+    close_with_disclaimer,
+    make_generator,
+    question_seed,
+)
 from lexroute.llm import LLMError
 from lexroute.llm.families import FamilyError, load_models
 from lexroute.llm.stub import StubBackend
@@ -56,10 +65,67 @@ def test_an_abstention_calls_no_model(lang, start):
     assert a.text == ABSTAIN_REPLY[lang] and a.text.startswith(start)
 
 
+EN_LINE = "This is legal information, not legal advice."
+FIL_LINE = "Ito ay impormasyong legal, hindi legal na payo."
+
+
+@pytest.mark.parametrize(
+    ("reply", "lang", "expected"),
+    [
+        # RS-12 part 1: Gemma ended Filipino answers with the English line.
+        (f"Sagot [CC-649].\n\n{EN_LINE}", "FIL", f"Sagot [CC-649].\n\n{FIL_LINE}"),
+        (f"Sagot.\n\n{FIL_LINE}", "FIL", f"Sagot.\n\n{FIL_LINE}"),  # already right
+        (f"Answer [CC-1]. {EN_LINE}", "EN", f"Answer [CC-1].\n\n{EN_LINE}"),  # same line
+        ("INSUFFICIENT: no source.", "EN", f"INSUFFICIENT: no source.\n\n{EN_LINE}"),  # missing
+        (f"Sagot.\n\n*{FIL_LINE}*", "FIL", f"Sagot.\n\n{FIL_LINE}"),  # italics
+        (f"Sagot.\n\n> **{FIL_LINE}**  ", "FIL", f"Sagot.\n\n{FIL_LINE}"),
+        (f"Sagot.\n\n({EN_LINE})", "FIL", f"Sagot.\n\n{FIL_LINE}"),
+        (f"Ans.\n\n\u201c{EN_LINE[:-1]}\u201d.", "EN", f"Ans.\n\n{EN_LINE}"),
+        (f"Ans.\n\n{EN_LINE.upper()}", "EN", f"Ans.\n\n{EN_LINE}"),  # any letter case
+        (f"Sagot.\n\n{EN_LINE}\n{FIL_LINE}", "FIL", f"Sagot.\n\n{FIL_LINE}"),  # both go
+        # A ")" that belongs to the answer stays.
+        (f"Ans (see [CC-2]) {EN_LINE}", "EN", f"Ans (see [CC-2])\n\n{EN_LINE}"),
+        # A reworded line is the model's text: it stays, and the right line follows.
+        (
+            "Sagot. Ito ay impormasyong legal at hindi legal na payo.",
+            "FIL",
+            f"Sagot. Ito ay impormasyong legal at hindi legal na payo.\n\n{FIL_LINE}",
+        ),
+        (f"  {EN_LINE}  ", "FIL", FIL_LINE),  # nothing but the line
+        ("", "EN", EN_LINE),
+    ],
+)
+def test_the_reply_ends_with_the_disclaimer_in_the_question_language(reply, lang, expected):
+    assert close_with_disclaimer(reply, lang) == expected
+
+
+class Replies(StubBackend):
+    """Gives a fixed reply text, like a model that ends a Filipino answer in English."""
+
+    def __init__(self, text, **kw):
+        super().__init__(**kw)
+        self.text = text
+
+    def _generate(self, prompt_name, prompt):
+        return dataclasses.replace(super()._generate(prompt_name, prompt), text=self.text)
+
+
+@pytest.mark.parametrize("lang", ["EN", "FIL"])
+def test_the_generator_closes_every_reply_with_one_disclaimer(lang):
+    reply = f"FAKE sagot [CC-9001] at [GR-000001].\n\n{EN_LINE}"
+    a = Generator(Replies(reply), cfg()).answer("FAKE: q", lang, CONTEXT, abstained=False)
+    assert a.text == f"FAKE sagot [CC-9001] at [GR-000001].\n\n{DISCLAIMER[lang]}"
+    assert a.text.count(EN_LINE) + a.text.count(FIL_LINE) == 1
+    assert a.citations == ["CC-9001", "GR-000001"]  # parsed from the closed text
+    assert a.call.tokens_out > 0  # the model's own count, unchanged
+
+
 def test_the_disclaimer_closes_both_abstention_replies():
     assert ABSTAIN_REPLY["EN"].endswith("This is legal information, not legal advice.")
     # ETHICS.md: the agreed Filipino disclaimer.
     assert ABSTAIN_REPLY["FIL"].endswith("Ito ay impormasyong legal, hindi legal na payo.")
+    # The fixed replies already close with the generator's own lines, so nothing differs.
+    assert all(ABSTAIN_REPLY[x].endswith(DISCLAIMER[x]) for x in ("EN", "FIL"))
 
 
 def test_closed_book_has_no_sources_block():
