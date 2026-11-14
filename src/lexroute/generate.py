@@ -3,7 +3,8 @@ Answer contract, Run log line; Design: Generator; P3.6).
 
 * `Generator` answers one question through `llm/`: it fills the config's answer prompt
   (`answer_v2.txt`, or C0's `answer_closed_v2.txt`; `v1` in P3.9) with the assembled context
-  and the question, applies the `thinking` and `decoding` settings, and parses the citations.
+  and the question, applies the `thinking` and `decoding` settings, ends the reply with the
+  disclaimer in the question's language (`close_with_disclaimer`), and parses the citations.
   When the assembler abstains it returns the fixed reply in the question's language without
   calling the model.
 * `make_generator` refuses a model that breaks the role-family rule before anything loads.
@@ -16,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +41,30 @@ ABSTAIN_REPLY: dict[str, str] = {
         "ko ito masasagot dito. Ito ay impormasyong legal, hindi legal na payo."
     ),
 }
+
+
+# Build specs: Answer contract v2, the closing line is the generator's (2026-11-14).
+DISCLAIMER: dict[str, str] = {
+    "EN": "This is legal information, not legal advice.",
+    "FIL": "Ito ay impormasyong legal, hindi legal na payo.",
+}
+_QUOTES = "\"'\u201c\u201d\u2018\u2019"
+_BEFORE = rf"[\s*_{_QUOTES}\u2014\u2013>(-]*"  # what may open the line: no ")" from the answer
+_AFTER = rf"[\s*_{_QUOTES})]*[.!]?[\s*_{_QUOTES})]*"
+_LINES = (
+    r"this is legal information,? not legal advice",
+    r"ito ay impormasyong legal,? hindi legal na payo",
+)
+_CLOSING = re.compile(rf"{_BEFORE}(?:{'|'.join(_LINES)}){_AFTER}\Z", re.IGNORECASE)
+
+
+def close_with_disclaimer(text: str, lang: Lang) -> str:
+    """Remove the reply's own closing disclaimer(s), in either language, and end it with the
+    disclaimer in the question's language after a blank line."""
+    body = text.rstrip()
+    while (m := _CLOSING.search(body)) is not None:
+        body = body[: m.start()].rstrip()
+    return f"{body}\n\n{DISCLAIMER[lang]}" if body else DISCLAIMER[lang]
 
 
 def question_seed(seed: int, question_id: str) -> int:
@@ -94,7 +120,8 @@ class Generator:
             latency_ms=resp.latency_ms,
             finish_reason=resp.finish_reason,
         )
-        return Answer(resp.text, [c for c, _ in parse_citations(resp.text)], call)
+        text = close_with_disclaimer(resp.text, lang)
+        return Answer(text, [c for c, _ in parse_citations(text)], call)
 
 
 def make_generator(

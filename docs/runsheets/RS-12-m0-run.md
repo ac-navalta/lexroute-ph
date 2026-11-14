@@ -7,7 +7,7 @@
 | **Who** | Cedric, or any member with Colab Pro and a Hugging Face account |
 | **Time** | On an A100 (RS-11's speeds): part 1 about 15 min per model (about 45 min for all three in one runtime); part 2 about 2 h per model (580 answers at about 12 s); part 3 about 30 min per model, load included. About 9 hours in all: plan three or four sessions |
 | **Cost** | Colab compute units only; no paid API |
-| **Written for** | Tag `m0-m0.1` (see *Before you start*) |
+| **Written for** | Tag `m0-m0.1` (see *Before you start*). **Parts 2 and 3: tag `m0-m0.1b`** (added 2026-11-14, after part 1: the generator now writes the closing disclaimer) |
 | **You need** | Everything RS-11 needed on Drive, plus `data/questions_v0d.jsonl` and the new `configs/` |
 
 ## What this run does
@@ -93,6 +93,10 @@ The second and third models' run IDs end in `_2` and `_3`.
 **Then stop and report.** Claude reads the six logs from Drive (or a laptop session runs the check in *Checks*, part 1) and says whether v2 passes. Part 2 starts only after it does.
 
 ### 3. Part 2: the M0 run (one model per session)
+
+**Part 1 is done (2026-11-14).** Every answer now ends with the disclaimer in the question's language, written by the generator, not the model (Build specs, *Answer contract v2*). So parts 2 and 3 run at **tag `m0-m0.1b`**: in cell 2 set `TAG = "m0-m0.1b"`, and cell 4 must show it. You don't need to replace `configs/` on Drive: no config changed.
+
+**GPU:** Gemma runs on a G4 or an A100. **SEA-LION and Qwen need an A100**: on a G4, vLLM stops while starting with `max_num_seqs (1024) exceeds available Mamba cache blocks (616)` (seen 2026-11-14; nothing is registered, so nothing needs cleaning up).
 
 In cell 2:
 
