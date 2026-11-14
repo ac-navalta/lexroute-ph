@@ -37,6 +37,14 @@ def test_notebook_is_thin(path):
     assert "direct_url.json" in src and "['vcs_info']" in src and "commit_id" in src
     # Exactly one lexroute command, and no project logic in cells.
     assert len(re.findall(r"^!lexroute ", src, re.MULTILINE)) == 1
+    # The one approved exception (Build specs: demo, --web; 2026-11-14): colab_demo also
+    # starts the web page in the background, so a later cell can open Colab's link to it.
+    background = re.findall(r"^!nohup lexroute (.*)&$", src, re.MULTILINE)
+    if path.name == "colab_demo.ipynb":
+        assert len(background) == 1 and "--web" in background[0]
+        assert "serve_kernel_port_as_window" in src
+    else:
+        assert background == [] and "nohup" not in src
     assert "def " not in src and "import lexroute." not in src
     assert all(len(c.splitlines()) <= MAX_CELL_LINES for c in cells)
     # No outputs saved into git.

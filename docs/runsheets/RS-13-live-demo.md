@@ -1,5 +1,7 @@
 # RS-13: The live demo on Colab (rehearse it, then run it for the panel)
 
+> **The demo is now a web page: [RS-14](RS-14-live-demo-page.md) (2026-11-14).** This text demo stays as the backup, cell 8 of the same notebook.
+
 | | |
 | --- | --- |
 | **Step** | None: the proof-of-concept demo (Build specs, *Commands by runbook step*, `demo`) |

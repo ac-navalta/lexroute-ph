@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F8FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1626" media="(prefers-color-scheme: dark)">
+<title>LexRoute-PH Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #F7F8FA; --surface: #FFFFFF; --ink: #14213D; --muted: #52607A; --rule: #D9DEE7;
+  --accent: #1E3A8A; --on-accent: #FFFFFF; --wash: #EEF1F6;
+  --r1: #1E3A8A; --r2: #B45309; --r3: #0F766E; --none: #52607A;
+  --ok: #166534; --bad: #B42318; --bad-wash: #FDECEA;
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0F1626; --surface: #172036; --ink: #E6EAF2; --muted: #A3AEC2; --rule: #2B3650;
+    --accent: #8FB2F5; --on-accent: #0F1626; --wash: #1C2740;
+    --r1: #8FB2F5; --r2: #F0B062; --r3: #5CC8B8; --none: #A3AEC2;
+    --ok: #7FD39B; --bad: #F2877D; --bad-wash: #3A1B18;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0F1626; --surface: #172036; --ink: #E6EAF2; --muted: #A3AEC2; --rule: #2B3650;
+  --accent: #8FB2F5; --on-accent: #0F1626; --wash: #1C2740;
+  --r1: #8FB2F5; --r2: #F0B062; --r3: #5CC8B8; --none: #A3AEC2;
+  --ok: #7FD39B; --bad: #F2877D; --bad-wash: #3A1B18;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.55 var(--sans); touch-action: manipulation;
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.page { max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.brand { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.running { margin: 0; color: var(--muted); font-size: 14px; }
+.running b { color: var(--ink); font-weight: 600; }
+
+/* Asking */
+form.ask { margin-top: 24px; max-width: 760px; }
+.ask label { display: block; font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+.field { display: flex; gap: 10px; align-items: stretch; }
+.ask textarea {
+  flex: 1; min-width: 0; min-height: 76px; resize: vertical; padding: 12px 14px;
+  font: 17px/1.45 var(--serif); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 10px;
+}
+.ask textarea:focus-visible { outline-offset: 0; }
+button { font: inherit; cursor: pointer; }
+.go {
+  min-width: 96px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600;
+}
+.go:hover { filter: brightness(1.12); }
+.go:disabled { opacity: .6; cursor: progress; filter: none; }
+.tries { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.tries span { color: var(--muted); font-size: 14px; margin-right: 2px; }
+.try {
+  min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; color: var(--ink);
+  background: transparent; border: 1px solid var(--rule);
+}
+.try:hover { border-color: var(--accent); background: var(--wash); }
+
+/* The answer */
+#current { margin-top: 40px; }
+.question {
+  font: 600 clamp(22px, 2.6vw, 28px)/1.3 var(--serif); margin: 0 0 18px; max-width: 32em;
+  text-wrap: balance; overflow-wrap: anywhere;
+}
+.compare { display: grid; gap: 40px; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.condition { min-width: 0; max-width: 680px; }
+.compare .cond-name { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
+
+.trace { list-style: none; margin: 0 0 22px; padding: 0; border-left: 2px solid var(--rule); }
+.trace li { position: relative; padding: 0 0 12px 20px; }
+.trace li:last-child { padding-bottom: 0; }
+.trace li::before {
+  content: ""; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--paper); border: 2px solid var(--rule);
+}
+.trace .what { font-weight: 600; }
+.trace .why { color: var(--muted); font-size: 14.5px; overflow-wrap: anywhere; }
+.trace li.route::before { border-color: var(--rc); background: var(--rc); }
+.route .code {
+  display: inline-block; min-width: 36px; margin-right: 8px; padding: 1px 8px; border-radius: 6px;
+  background: var(--rc); color: var(--paper); font-weight: 700; text-align: center;
+}
+.rR1 { --rc: var(--r1); } .rR2 { --rc: var(--r2); } .rR3 { --rc: var(--r3); } .rnone { --rc: var(--none); }
+
+.answer {
+  font: 18px/1.65 var(--serif); overflow-wrap: anywhere;
+  border-top: 1px solid var(--rule); padding-top: 18px;
+}
+.answer p { margin: 0 0 12px; }
+.answer ul { margin: 0 0 12px; padding-left: 22px; }
+.answer .disclaimer { color: var(--muted); font-style: italic; font-size: 16px; }
+.cite {
+  font: 600 14px/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--ok); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.cite.out { color: var(--bad); text-decoration-style: wavy; }
+.checked { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+.checked .bad { color: var(--bad); font-weight: 600; }
+
+details.more { margin-top: 14px; border-top: 1px solid var(--rule); }
+details.more summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600;
+  font-size: 15px; color: var(--accent); list-style: none;
+}
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "+"; width: 1ch; font-weight: 700; }
+details.more[open] summary::before { content: "\2212"; }
+table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin-bottom: 8px; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 4px 8px 6px 0; }
+td { padding: 8px 8px 8px 0; border-top: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+td.num { font-variant-numeric: tabular-nums; color: var(--muted); width: 2ch; }
+td.id { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kind { display: block; font-weight: 400; color: var(--muted); font-size: 13px; }
+.by { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+dl.numbers { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 4px 0 10px; font-size: 14.5px; }
+dl.numbers dt { color: var(--muted); }
+dl.numbers dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.error { background: var(--bad-wash); color: var(--bad); border-radius: 10px; padding: 12px 14px; max-width: 68ch; }
+.waiting { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; }
+.pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+.earlier { margin-top: 56px; max-width: 760px; }
+.earlier h2 { font-size: 16px; margin: 0 0 6px; }
+.earlier details { border-top: 1px solid var(--rule); }
+.earlier summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-family: var(--serif); }
+.earlier .past { padding: 4px 0 20px; }
+.earlier .past .question { display: none; }
+
+@media (max-width: 640px) {
+  .page { padding: 20px 16px 48px; }
+  .field { flex-direction: column; }
+  .go { width: 100%; }
+  .compare { grid-template-columns: 1fr; }
+  .answer { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <h1 class="brand" translate="no">LexRoute-PH</h1>
+    <p class="running" id="status" aria-live="polite">Connecting to the demo…</p>
+  </header>
+
+  <form class="ask" id="ask">
+    <label for="q">Ask about Philippine civil law, in English, Filipino or Taglish</label>
+    <div class="field">
+      <textarea id="q" name="question" autocomplete="off" required
+        placeholder="Pwede ba akong paalisin ng may-ari kahit may kontrata pa ako…"></textarea>
+      <button class="go" id="go" type="submit">Ask</button>
+    </div>
+    <div class="tries" id="tries"><span>Try one:</span></div>
+  </form>
+
+  <main id="current" aria-live="polite"></main>
+
+  <section class="earlier" id="earlier" hidden>
+    <h2>Earlier questions</h2>
+    <div id="history"></div>
+  </section>
+</div>
+<script>
+"use strict";
+// The six rehearsal questions (RS-13): one per route, and one the sources don't cover.
+const EXAMPLES = [
+  ["Eviction, in English", "Can my landlord evict me before my lease ends?"],
+  ["Eviction, in Tagalog", "Pwede ba akong paalisin ng may-ari ng bahay kahit hindi pa tapos ang upa ko?"],
+  ["Late rent, in Taglish", "Pwede ba i-terminate ng landlord yung lease contract ko kung late lang ako ng one month sa rent?"],
+  ["Inheritance, in English", "My father died without a will. Who inherits his house, and can my siblings sell it if I do not agree?"],
+  ["Inheritance, in Tagalog", "Namatay ang tatay ko nang walang testamento. Sino ang magmamana ng bahay niya, at pwede bang ibenta ito ng mga kapatid ko kung hindi ako pumayag?"],
+  ["Outside the law covered", "How do I renew my driver's license?"],
+];
+const DISCLAIMERS = [
+  "This is legal information, not legal advice.",
+  "Ito ay impormasyong legal, hindi legal na payo.",
+];
+const $ = (id) => document.getElementById(id);
+
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat(Infinity)) {
+    if (k == null || k === false) continue;
+    e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return e;
+}
+const count = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+const list = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
+// The answer is built as DOM nodes, never innerHTML, so nothing the model writes runs as code.
+function inline(text, given) {
+  const out = [];
+  const re = /\*\*([^*]+)\*\*|\[((?:CC|GR)-[^\]\s]+)\]/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m[1] !== undefined) out.push(el("strong", {}, m[1]));
+    else {
+      const ok = given.has(m[2]);
+      out.push(el("span", { class: "cite" + (ok ? "" : " out"),
+        title: ok ? "This source was given to the model" : "Not among the sources given to the model" }, m[2]));
+    }
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+function answerBody(text, given) {
+  const box = el("div", { class: "answer" });
+  for (const block of text.split(/\n\s*\n/)) {
+    const lines = block.split("\n").filter((l) => l.trim());
+    if (!lines.length) continue;
+    if (lines.length === 1 && DISCLAIMERS.includes(lines[0].trim())) {
+      box.append(el("p", { class: "disclaimer" }, lines[0].trim()));
+    } else if (lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l))) {
+      box.append(el("ul", {}, lines.map((l) =>
+        el("li", {}, inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""), given)))));
+    } else {
+      box.append(el("p", {}, inline(lines.join(" "), given)));
+    }
+  }
+  return box;
+}
+
+function step(what, why) {
+  return el("li", {}, el("div", { class: "what" }, what), why ? el("div", { class: "why" }, why) : null);
+}
+
+function trace(c) {
+  const L = c.language, R = c.router, X = c.context;
+  const steps = [];
+  const shape = [count(L.words, "word"), count(L.connectives.length, "connective")
+    + (L.connectives.length ? ` (${L.connectives.join(", ")})` : "")];
+  steps.push(step(`Read as ${L.lang}`, `code-switch ratio ${L.cs_ratio.toFixed(2)}, ${list(shape)}`));
+  steps.push(el("li", { class: "route r" + R.route },
+    el("div", { class: "what" }, el("span", { class: "code" }, R.route), R.name),
+    el("div", { class: "why" }, "Why: " + R.reason)));
+  if (c.searched.length) {
+    steps.push(step("Searched with text the model wrote",
+      c.searched.map((s) => `${s.name}: “${s.text}”`).join("; ") +
+      " (a search aid only; the answer never sees it)"));
+  } else if (R.route !== "none") {
+    steps.push(step("Searched with the question as written", null));
+  }
+  if (X) {
+    steps.push(step(X.abstained ? "Not enough evidence, so it gave the fixed reply"
+        : `Gave the model ${count(X.statutes, "article")} and ${count(X.passages, "decision passage")}`,
+      `evidence score ${X.evidence.toFixed(2)}`));
+  }
+  return el("ol", { class: "trace", "aria-label": "How the question was handled" }, steps);
+}
+
+function sources(c) {
+  if (!c.found.length) return null;
+  return el("details", { class: "more" },
+    el("summary", {}, `Sources the search found (top ${c.found.length})`),
+    el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "#"), el("th", {}, "Source"), el("th", {}, "Opening words"))),
+      el("tbody", {}, c.found.map((f) => el("tr", {},
+        el("td", { class: "num" }, f.rank),
+        el("td", { class: "id" }, f.cite_id, el("span", { class: "kind" }, f.kind)),
+        el("td", {}, f.snippet, el("span", { class: "by" },
+          "found by " + f.found_by.map((b) => `${b.list} (#${b.rank})`).join(", "))))))));
+}
+
+function numbers(c) {
+  const L = c.language, K = c.cost, X = c.context;
+  const rows = [
+    ["Question type", L.qtype + (L.qtype_cue ? ` (cue: “${L.qtype_cue}”)` : "")],
+    ["Lists searched", c.lists.length ? c.lists.join(", ") : "none"],
+    X ? ["Evidence score", X.evidence.toFixed(2)] : null,
+    ["Model calls", K.llm_calls],
+    ["Searches", K.searches],
+    ["Router time", `${K.router_ms} ms`],
+    ["Total time", `${K.total_s} s`],
+  ].filter(Boolean);
+  return el("details", { class: "more" }, el("summary", {}, "Numbers behind the route"),
+    el("dl", { class: "numbers" }, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
+}
+
+function condition(c, compare) {
+  const box = el("section", { class: "condition", "aria-label": `Condition ${c.condition}` });
+  if (compare) box.append(el("h3", { class: "cond-name" }, `${c.condition}, ${c.model}`));
+  if (c.error) {
+    box.append(el("div", { class: "error" },
+      `This condition could not answer: ${c.error}. Ask again, or try another question.`));
+    return box;
+  }
+  const A = c.answer;
+  const given = new Set(A.citations.filter((x) => x.in_context).map((x) => x.id));
+  const outside = A.citations.filter((x) => !x.in_context).map((x) => x.id);
+  box.append(trace(c), answerBody(A.text, given));
+  const took = A.seconds != null ? `Answered in ${A.seconds} s.` : "Fixed reply, no model call.";
+  box.append(el("p", { class: "checked" },
+    !A.citations.length ? "No sources cited. " : outside.length
+      ? el("span", { class: "bad" }, `Cited without being given: ${outside.join(", ")}. `)
+      : `${count(A.citations.length, "source")} cited, all given to the model. `, took));
+  box.append(sources(c), numbers(c));
+  return box;
+}
+
+function resultView(data) {
+  const compare = data.conditions.length > 1;
+  const body = el("div", { class: compare ? "compare" : "" },
+    data.conditions.map((c) => condition(c, compare)));
+  return el("article", { class: "result" }, el("h2", { class: "question" }, data.question), body);
+}
+
+let busy = false;
+async function ask(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  busy = true; $("go").disabled = true;
+  const prev = $("current").querySelector("article.result");
+  if (prev) {
+    $("earlier").hidden = false;
+    const q = prev.querySelector(".question").textContent;
+    const past = el("div", { class: "past" }); past.append(prev);
+    $("history").prepend(el("details", {}, el("summary", {}, q), past));
+  }
+  const started = Date.now();
+  const label = el("span", {}, "Answering… 0 s");
+  $("current").replaceChildren(el("div", { class: "waiting" },
+    el("span", { class: "pulse", "aria-hidden": "true" }), label));
+  const tick = setInterval(() => {
+    label.textContent = `Answering… ${Math.round((Date.now() - started) / 1000)} s`;
+  }, 1000);
+  try {
+    const res = await fetch("ask", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text }) });
+    const data = await res.json().catch(() => ({ error: `the server replied ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    $("current").replaceChildren(resultView(data));
+  } catch (e) {
+    $("current").replaceChildren(el("div", { class: "error" },
+      `Could not answer: ${e.message}. Check that the demo cell in Colab is still running, then ask again.`));
+  } finally {
+    clearInterval(tick); busy = false; $("go").disabled = false;
+  }
+}
+
+$("ask").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ask($("q").value); }
+});
+for (const [label, text] of EXAMPLES) {
+  const b = el("button", { class: "try", type: "button", title: text }, label);
+  b.addEventListener("click", () => { $("q").value = text; ask(text); });
+  $("tries").append(b);
+}
+fetch("health").then((r) => r.json()).then((h) => {
+  $("status").replaceChildren("Running ", el("b", {}, h.conditions.join(" and ")), " with ",
+    el("b", { translate: "no" }, h.model), " on corpus ", el("b", {}, h.corpus));
+}).catch(() => {
+  $("status").textContent = "Not connected. Start the demo cell in Colab, then reload this page.";
+});
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | [RS-11](RS-11-smoke-run.md) | P3.9 | The smoke run: C0–C5 on 10 M0 questions with each of the three answering models on Colab, then both score files on the laptop (the Colab half of the M0 code gate) | Cedric, or any member with Colab Pro | 1.5–2.5 h (three sessions) |
 | [RS-12](RS-12-m0-run.md) | P3.9 (gate G3), M0.1 | Check the answer v2 prompt on 10 questions per model, then the M0 run: C1–C5 × three models on every `v0b` and `v0d` question, and a C2 rerun per model, on Colab | Cedric, or any member with Colab Pro | about 9 h (three or four sessions) |
 | [RS-13](RS-13-live-demo.md) | Demo (no step) | Rehearse and run the live demo on Colab: type questions, see each stage; writes nothing | Anyone with Colab Pro; the presenter rehearses it | 45 min first time; 20–30 min setup on the day |
+| [RS-14](RS-14-live-demo-page.md) | Demo (no step) | The live demo as a web page on Colab: the route trace and the checked answer for any question typed or clicked; writes nothing (RS-13 stays as the text backup) | Anyone with Colab Pro; the presenter rehearses it | 40 min first time; 20–30 min setup on the day |
 
 Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
 which sheet replaced it. A sheet that continues another one in the same place in the order

@@ -50,7 +50,7 @@ uv sync                 # install Python and the pinned dependencies from uv.loc
 uv run pytest           # every test should pass (one GPU test is skipped)
 ```
 
-The dense index (bge-m3, P1.6) needs a GPU and the optional `dense` extra (sentence-transformers, faiss-cpu). It is built on Colab with `notebooks/colab_index.ipynb`; laptops and CI don't install it. The answering runs (`lexroute run`, P3.9 onward) use the `gpu` extra (the `dense` extra plus vLLM) on Colab with `notebooks/colab_run.ipynb` (RS-11); the live demo (`lexroute demo`) uses the same extra with `notebooks/colab_demo.ipynb` (RS-13). A rehearsal with `--backend stub` needs no model. The question sheet needs the optional `sheets` extra (`uv sync --extra sheets`, RS-07). API keys (the two question writers) and the sheet's key file go in a `.env` file copied from `.env.example`; never commit it.
+The dense index (bge-m3, P1.6) needs a GPU and the optional `dense` extra (sentence-transformers, faiss-cpu). It is built on Colab with `notebooks/colab_index.ipynb`; laptops and CI don't install it. The answering runs (`lexroute run`, P3.9 onward) use the `gpu` extra (the `dense` extra plus vLLM) on Colab with `notebooks/colab_run.ipynb` (RS-11); the live demo (`lexroute demo --web`, a web page) uses the same extra with `notebooks/colab_demo.ipynb` (RS-14; the text demo, RS-13, is its backup). A rehearsal with `--backend stub` needs no model. The question sheet needs the optional `sheets` extra (`uv sync --extra sheets`, RS-07). API keys (the two question writers) and the sheet's key file go in a `.env` file copied from `.env.example`; never commit it.
 
 ## Everyday commands
 

@@ -367,6 +367,11 @@ COMMANDS: tuple[Command, ...] = (
                     "per line, an empty line to stop",
                 },
             ),
+            Arg(
+                ("--web",),
+                {"action": "store_true", "help": "serve the demo as a web page instead"},
+            ),
+            Arg(("--port",), {"type": int, "default": 8000, "help": "the page's port (8000)"}),
         ),
         handler="demo",
     ),
@@ -1437,6 +1442,10 @@ def _demo(ns: argparse.Namespace) -> int:
     from lexroute.routes import RouteError
 
     configs = ns.config or [demo.DEFAULT_CONFIG]
+    if ns.web and ns.question:
+        print("lexroute demo: --web takes its questions on the page, not --question",
+              file=sys.stderr)  # fmt: skip
+        return 1
     if ns.dry_run:
         n = len(ns.question) if ns.question else "typed"
         print(f"would load {', '.join(configs)} with overlay {ns.overlay} and answer {n} "
@@ -1453,6 +1462,8 @@ def _demo(ns: argparse.Namespace) -> int:
         print(f"lexroute demo: {e}", file=sys.stderr)
         return 1
     try:
+        if ns.web:
+            return demo.serve_web(d, ns.port, say)
         return demo.serve(d, ns.question or demo.keyboard(), say)
     except KeyboardInterrupt:
         say("Demo stopped.")

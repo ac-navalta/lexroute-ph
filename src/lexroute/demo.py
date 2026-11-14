@@ -11,9 +11,13 @@ run log, no data file. It reads no questions file, so it cannot touch the sealed
 
 from __future__ import annotations
 
+import json
 import textwrap
+import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import resources
 from pathlib import Path
 
 from lexroute.config import Config, load_config, require_runnable
@@ -22,6 +26,7 @@ from lexroute.generate import Generator, make_generator
 from lexroute.llm import LLMError
 from lexroute.llm.families import ModelEntry
 from lexroute.pipeline import DATA, Data, Pipeline, QuestionResult, _overrides, load_data
+from lexroute.router import Choice
 from lexroute.routes import RouteError
 from lexroute.schemas import StatuteUnit
 
@@ -33,6 +38,7 @@ WIDTH = 88  # the answer's wrap width
 LABEL = 11  # the label column: "Question   "
 PAD = " " * LABEL
 STOP = {"", "quit", "exit"}
+JSON_TYPE = "application/json; charset=utf-8"
 AID_NOTE = "(generated search text: a search aid only; the answer never sees it)"
 LANG_NAME = {"en": "English", "fil": "Filipino"}
 
@@ -84,28 +90,55 @@ class Demo:
 
     def ready_line(self) -> str:
         names = ", ".join(str(c.cfg.condition) for c in self.conditions)
-        corpus = next((c.cfg.corpus_version for c in self.conditions if c.pipe.data), "none")
         return (
-            f"Ready: {names} with {self.model} on corpus {corpus}. "
+            f"Ready: {names} with {self.model} on corpus {self.corpus}. "
             "Type a question, or an empty line to stop."
         )
 
-    def ask(self, text: str) -> str:
-        """Answer one question under each condition; return what the screen shows."""
+    @property
+    def corpus(self) -> str:
+        return next((c.cfg.corpus_version for c in self.conditions if c.pipe.data), "none")
+
+    def answer_all(self, text: str) -> list[tuple[_Condition, QuestionResult | str]]:
+        """One question under each condition: its result, or the error in words."""
         self.n += 1
         qid = f"demo-{self.n}"
         lang = "EN" if detect_lang(text) == "en" else "FIL"
-        out = []
+        out: list[tuple[_Condition, QuestionResult | str]] = []
         for c in self.conditions:
+            try:
+                out.append((c, c.pipe.answer(text, lang, qid)))
+            except (LLMError, RouteError, ValueError, KeyError) as e:
+                out.append((c, str(e)))
+        return out
+
+    def ask(self, text: str) -> str:
+        """Answer one question under each condition; return what the screen shows."""
+        out = []
+        for c, result in self.answer_all(text):
             head = f"== {c.cfg.condition} · {self.model} "
             out.append(head.ljust(70, "="))
-            try:
-                result = c.pipe.answer(text, lang, qid)
-            except (LLMError, RouteError, ValueError, KeyError) as e:
-                out += [_line("Question", text), _line("failed", str(e))]
-                continue
-            out += render(result, c.pipe.data)
+            if isinstance(result, str):
+                out += [_line("Question", text), _line("failed", result)]
+            else:
+                out += render(result, c.pipe.data)
         return "\n".join(out)
+
+    def ask_json(self, text: str) -> dict:
+        """Answer one question under each condition; return the page's stages (`--web`)."""
+        columns = []
+        for c, result in self.answer_all(text):
+            col: dict = {"condition": str(c.cfg.condition), "model": self.model}
+            if isinstance(result, str):
+                col["error"] = result
+            else:
+                col.update(stages(result, c.pipe.data))
+            columns.append(col)
+        return {"question": text, "conditions": columns}
+
+    def health(self) -> dict:
+        names = [str(c.cfg.condition) for c in self.conditions]
+        return {"ready": True, "conditions": names, "model": self.model, "corpus": self.corpus}
 
 
 # The screen ---------------------------------------------------------------------------------
@@ -221,6 +254,164 @@ def render(result: QuestionResult, data: Data | None) -> list[str]:
         lines.append(cites)
     lines.append(cost_line(result))
     return lines
+
+
+# The page's stages (`--web`) -----------------------------------------------------------------
+
+
+ROUTE_NAMES = {
+    "R1": "Single-step hybrid search",
+    "R2": "Cross-lingual bridge",
+    "R3": "Multi-step search",
+    "none": "No search (closed book)",
+}
+
+
+def route_name(choice: Choice) -> str:
+    """The route in words; C1 runs R1's code with the dense list only (logged `none`)."""
+    if choice.code == "R1" and choice.logged == "none":
+        return "Conventional RAG: dense search only"
+    return ROUTE_NAMES.get(choice.code, choice.code)
+
+
+def route_reason(choice: Choice, searched: bool) -> str:
+    """Why this route, in words. C0 and C1 have no router: they always do the same."""
+    if not searched:
+        return "no router: this condition answers from the model alone"
+    if choice.logged == "none":
+        return "no router: this condition always searches this way"
+    return choice.rule
+
+
+def stages(result: QuestionResult, data: Data | None) -> dict:
+    """The same stages as `render`, as data for the page (Build specs: demo, `--web`)."""
+    q = result.features.query if result.features else query_features(result.text)
+    choice, route, a = result.choice, result.route, result.assembly
+    out: dict = {
+        "language": {
+            "lang": LANG_NAME[q.lang],
+            "cs_ratio": round(q.cs_ratio, 2),
+            "words": q.n_tokens,
+            "connectives": list(q.connectives),
+            "qtype": q.qtype,
+            "qtype_cue": q.qtype_cue,
+        },
+        "router": {
+            "route": choice.code,
+            "name": route_name(choice),
+            "reason": route_reason(choice, route is not None),
+        },
+        "searched": [{"name": k, "text": " ".join(v.split())} for k, v in route.queries.items()]
+        if route
+        else [],
+        "lists": [lst.name for lst in route.lists] if route else [],
+        "found": [],
+        "context": None,
+    }
+    if route is not None and data is not None:
+        for i, f in enumerate(route.fused[:TOP], start=1):
+            unit = data.records[f.unit_id]
+            out["found"].append(
+                {
+                    "rank": i,
+                    "cite_id": unit.cite_id,
+                    "kind": "statute" if isinstance(unit, StatuteUnit) else "decision",
+                    "snippet": _snippet(unit.text),
+                    "found_by": [
+                        {"list": lst.name, "rank": lst.unit_ids.index(f.unit_id) + 1}
+                        for lst in route.lists
+                        if f.unit_id in lst.unit_ids
+                    ],
+                }
+            )
+    if a is not None:
+        n_stat = sum(e.type == "statute" for e in a.entries)
+        out["context"] = {
+            "statutes": n_stat,
+            "passages": len(a.entries) - n_stat,
+            "evidence": round(a.evidence_score, 2),
+            "abstained": a.abstained,
+        }
+    given = {e.cite_id for e in a.entries} if a else set()
+    call = result.answer.call
+    out["answer"] = {
+        "text": result.answer.text.strip(),
+        "seconds": round(call.latency_ms / 1000, 1) if call else None,
+        "citations": [{"id": c, "in_context": c in given} for c in result.answer.citations],
+    }
+    out["cost"] = {
+        "llm_calls": len(result.llm_calls),
+        "searches": result.retrieval_ops,
+        "router_ms": result.router_ms,
+        "total_s": round(result.total_ms / 1000, 1),
+    }
+    return out
+
+
+def page() -> bytes:
+    return resources.files("lexroute").joinpath("demo_page.html").read_bytes()
+
+
+def make_server(demo: Demo, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
+    """The `--web` server: `GET /` the page, `GET /health`, `POST /ask`. One question at a
+    time: the model answers one question, so a second request waits for the lock."""
+    lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, code: int, body: bytes, kind: str) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, code: int, obj: dict) -> None:
+            self._send(code, json.dumps(obj, ensure_ascii=False).encode(), JSON_TYPE)
+
+        def do_GET(self) -> None:  # noqa: N802 - the http.server name
+            if self.path in ("/", "/index.html"):
+                self._send(200, page(), "text/html; charset=utf-8")
+            elif self.path == "/health":
+                self._json(200, demo.health())
+            else:
+                self._json(404, {"error": f"no page {self.path}"})
+
+        def do_POST(self) -> None:  # noqa: N802
+            if self.path != "/ask":
+                self._json(404, {"error": f"no page {self.path}"})
+                return
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+                text = str(json.loads(self.rfile.read(size) or b"{}").get("question", "")).strip()
+            except (ValueError, AttributeError):
+                self._json(400, {"error": 'send JSON like {"question": "..."}'})
+                return
+            if not text:
+                self._json(400, {"error": "the question is empty"})
+                return
+            with lock:
+                try:
+                    reply = demo.ask_json(text)
+                except Exception as e:  # noqa: BLE001 - a live demo shows the error, not a dead page
+                    self._json(500, {"error": f"{type(e).__name__}: {e}"})
+                    return
+            self._json(200, reply)
+
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            pass  # the demo's own lines are enough on screen
+
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+def serve_web(demo: Demo, port: int, say: Callable[[str], None]) -> int:  # pragma: no cover
+    server = make_server(demo, port)
+    say(f"{demo.ready_line().split('. Type')[0]}. The page is at http://127.0.0.1:{port}/")
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    return 0
 
 
 # The loop -----------------------------------------------------------------------------------
