@@ -67,7 +67,7 @@ lexroute-ph/
     demo.py               the live demo: type a question, see each stage (calls pipeline.py)
     demo_page.html        the demo's web page (`demo --web`)
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
-                          overlap.py  codeswitch.py  split.py  sheet.py
+                          overlap.py  codeswitch.py  words.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
                           judge.py  stats.py  cost.py  scoring.py (the score files from run logs)
   notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run,
@@ -87,7 +87,8 @@ lexroute-ph/
 | Environment and lockfile | uv (`uv.lock` committed) |
 | Lint and format | ruff |
 | Tests | pytest + pytest-cov; tests needing a GPU or the network are marked `gpu` or `network` and skipped in CI |
-| CI | GitHub Actions on every push, on Linux and Windows: `ruff check`, then pytest without the `gpu` and `network` markers |
+| CI | GitHub Actions on every push, on Linux and Windows: `ruff check`, then pytest without the `gpu` and `network` markers. Python 3.11 on both; Linux also runs the tests on Python 3.13, the version Colab had when the dense index was built (added 2026-11-15). Coverage gates: 95% on `eval/` and `assemble.py`, 90% over the whole package |
+| Versions on Colab | The notebooks install with pip at a git tag, and pip does not read `uv.lock`. So: the two packages whose own data decide a measured value are pinned exactly in `pyproject.toml` (`wordfreq==3.1.1`, `lingua-language-detector==2.1.1`: the code-switch ratio and the language check), vLLM is pinned exactly in the `gpu` extra, and every run writes the versions it really used into its manifest (*Run manifest*; added 2026-11-15) |
 | Configs | YAML, validated on load; a bad key stops the run |
 | Dense index (Colab only) | The optional extra `dense` (sentence-transformers, faiss-cpu): `pip install "lexroute[dense] @ git+…"`. CI never installs it, so torch stays out of CI |
 | Command line | one `lexroute` command with subcommands (see Commands by step) |
@@ -164,6 +165,8 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 }
 ```
 
+**Which citations become links** (`ingest/citations.py`; P1.5). A Civil Code article counts when the Code is named next to it: "Article 1673 of the (New) Civil Code", "Arts. 1670 and 1687 of the Civil Code", "Article 1673, Civil Code", "Civil Code, Article 1673", ranges and lists, and from 2026-11-15 the short form "NCC" wherever "Civil Code" may stand ("Art. 1191, NCC"; the regex found none of these before, and it is the usual form in footnotes). A corpus version built before that date keeps its links; the change reaches the next ingest (v1). Left out on purpose, because the sentence before would have to be read: "Article 1456 of the same Code", "Article 448 thereof", and an article named in a later sentence than the Code. How many links are right and how many are missed is measured, not assumed: review guide RG-05 checks 30 links (precision) and reads 10 decisions for the links the regex missed (recall), as Runbook P1.5 requires.
+
 **Provenance logs**
 
 | File | Columns |
@@ -208,10 +211,10 @@ Every corpus file is JSONL: one record per line, UTF-8, fields exactly as named 
 | `review.equivalent` | bool |  | P2.6 |
 | `review.edited`, `review.reviewer`, `review.notes` |  |  | P2.6 |
 | `review.ratings` | list of `{rater, naturalness_en, naturalness_fil, equivalent, minutes, notes}` | one entry per rater; two raters at M0 scale (a third where they disagree), one elsewhere | P2.6; `review.naturalness` and `review.equivalent` hold the settled values (see *The question sheet*) |
-| `gold.statutes` | list of `cite_id` |  | P2.1; validated at P2.8 on test |
+| `gold.statutes` | list of `cite_id` |  | P2.1: every statute among `spec.source_units`, whatever its law (a decision is not statute gold; until 2026-11-15 the code kept only IDs starting `CC-`, which would have dropped a special law's sections); validated at P2.8 on test |
 | `gold.decisions` | list of `cite_id` |  | P7.2 (test only) |
 | `reference.answer`, `reference.rubric_points`, `reference.signed_off` |  |  | P2.9 (test only) |
-| `provenance` | object | `corpus_version` (e.g. `v0c`, set by `questions plan --corpus`; later commands refuse other corpus files); `prompts` (the prompt set, `v1` or `v2`, set by `questions plan --prompts`; `v1` when absent); `planned_after` (the earlier version named by `questions plan --after`, e.g. `v0b`; null otherwise); `segmentation` (L3: the decision's `cues` or `fallback`); `stage_a_units` (the `unit_id`s Stage A read); `try` (the generation try the current Stage A and B output belongs to, from 1); `calls`: a list of `{at, step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
+| `provenance` | object | `corpus_version` (e.g. `v0c`, set by `questions plan --corpus`; later commands refuse other corpus files); `prompts` (the prompt set, `v1`, `v2` or `v3`, set by `questions plan --prompts`; `v1` when absent); `planned_after` (the earlier version named by `questions plan --after`, e.g. `v0b`; null otherwise); `segmentation` (L3: the decision's `cues` or `fallback`); `stage_a_units` (the `unit_id`s Stage A read); `try` (the generation try the current Stage A and B output belongs to, from 1); `calls`: a list of `{at, step, model, provider, prompt_version, try, tokens_in, tokens_out, tokens_thinking}` | every step |
 | `history` | list | `{at, step, change}` | every change |
 
 The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a`), `answerable`, `near_duplicate_of` (a seed ID or null), `language_ok`, `band_match`, `overlap_en`, `overlap_fil`, `overlap_top10`, and `status` (`PASS`, `REGENERATE`, `RELABEL` or `DROP`). `llm_votes` is a list of `{checker, try, answerable, necessity, sufficient_unit}`: the verdict comes from the other writer; the seed's own writer is also run at M0 scale and recorded, to show how lenient each writer is with its own work. In a version with one writer (`check --checker own`), the verdict is the seed's own writer's vote, and the check report says so. `sufficient_unit` is the single unit that covered every answer point when necessity fails. `by_try` is a list of `{try, status, failed, band_match, fil_sha256}`, one entry per generation try, written by that try's first check so it describes the writer's own output (a recheck after a reviewer's edit updates `status` and the check fields, not `by_try`): `failed` lists the checks that failed, and `fil_sha256` is the hash of the Filipino text that was checked. The writer report (P2.4a) reads it. `checked_fil_sha256` is the hash of the Filipino text the check fields describe; `check --changed-only` rechecks the seeds whose text differs from it.
@@ -493,9 +496,10 @@ Each prompt is a versioned text file in `prompts/`, copied into the installed pa
 | Set | Files | Used by |
 | --- | --- | --- |
 | `v1` | `qgen_a_v1.txt`, `qgen_oos_v1.txt`, `qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` | questions `v0`, `v0b` |
-| `v2` | `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` (*Prompt set v2*, below) | questions `v0d` (the P2.4a rerun) onward |
+| `v2` | `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` (*Prompt set v2*, below) | questions `v0d` (the P2.4a rerun) |
+| `v3` | Set `v2`'s four files, with `check_v2.txt` for the LLM checks (*Necessity and answerability check*, below; added 2026-11-15) | Every question version planned from 2026-11-15, full scale included |
 
-`check_v1.txt` serves both sets. Set `v2` also changes three rules in code: the banned terms (*Banned terms*, from set v2), the L3 passages (*What SOURCES holds*) and the checks on a Stage A reply (*Prompt set v2*).
+`check_v1.txt` serves sets `v1` and `v2`; set `v3` differs from `v2` only in the check, so everything this tab says about set `v2` (the brief, the banned terms, the L3 passages, the reply checks) holds for `v3` too. Set `v2` also changes three rules in code: the banned terms (*Banned terms*, from set v2), the L3 passages (*What SOURCES holds*) and the checks on a Stage A reply (*Prompt set v2*).
 
 ### Stage A: `qgen_a_v1.txt` (P2.2)
 
@@ -778,6 +782,24 @@ Return only JSON:
 {"points": [{"point": "...", "supported": true}], "all_supported": true}
 ```
 
+`{answer_points}` is one numbered line per point. Under `check_v1` each line ends with the point's source ID (`1. … [CC-1670]`).
+
+**From prompt set v3: `check_v2.txt`** (added 2026-11-15). The same words; the points are shown **without** their source IDs (`1. …`). Reason: the necessity check shows the checker one source at a time and asks whether it alone supports every point. With the IDs on the points, a checker shown only `[CC-1670]` can see that a point is tagged `[GR-123456]` and call it unsupported without reading anything, so the tag pushes every L2 and L3 seed toward passing necessity. `v0d` passed necessity 13 of 13 with the tags on; that result cannot tell a real need for both sources from the tag. The answerability call drops the IDs too, so both calls judge by what the sources say. Versions made with sets `v1` and `v2` keep `check_v1` and are checked exactly as they were.
+
+```
+You check whether some legal sources are enough to answer a question.
+
+QUESTION: {question}
+SOURCES:
+{sources}
+REQUIRED POINTS:
+{answer_points}
+
+For each required point, decide whether the sources ALONE fully support it.
+Return only JSON:
+{"points": [{"point": "...", "supported": true}], "all_supported": true}
+```
+
 - **Answerability:** run once with all gold units. `all_supported` must be true.
 - **Necessity** (L2/L3): run once per single gold unit. If any single unit gives `all_supported: true`, the seed fails necessity and is relabelled L1.
 - Both run on the English question only (the answer points are per seed, not per language), by the other writer; `--checker all` also runs the seed's own writer, for the record. `--checker own` is for a version with one writer only: the seed's own writer gives the verdict, because there is no other writer to ask. `check` refuses `own` when the version has two writers, and refuses `other` and `all` when it has one.
@@ -997,6 +1019,8 @@ Decided 2026-11-06 (D4, option B′). The word lists are wordfreq 3.1.1's Filipi
 3. ratio = English ÷ (English + Tagalog). A question with no counted words has no ratio, and its band doesn't match.
 4. Band: low below 0.10, mid 0.10–0.30, high above 0.30.
 
+**The hand check** (`questions/words.py`; added 2026-11-15). The counter sets each Filipino question's band, is the router's `cs_ratio`, and is the variable H5 analyses, yet only the fixture words below tested it. `lexroute questions words --version V --n 50` writes `data/cs_words_V.csv`: 50 PASS seeds' Filipino questions (drawn with the project seed), one word per row, with the counter's tag (`EN`, `TL`, `UNK`, or `skip` for a number or a name), the rule that gave it, and an empty `hand` column. Two members each fill their own copy with `EN` or `TL` (review guide RG-04), and `--score <copy>` prints, for the words the person tagged: the share on which the counter agrees, with its 95% interval and Cohen's κ; how many questions get the same band from the hand tags; and each word and band that differs. The thesis reports these numbers as the counter's measured accuracy. Nothing in the counter changes because of them without a new decision.
+
 **Language ID check** (the `language_ok` check): lingua on the whole question, English vs Tagalog only. The English question must read as English and the Filipino one as Tagalog. An English-framed mix (*"Can I file a case kasi …"*) reads as English, so it fails as a Filipino question.
 
 **Fixtures** (`tests/unit/test_codeswitch.py`): *i-evict*, *magfile*, *nagfa-file* → English; *nang*, *ng*, *ba*, *na*, *pa*, *po*, *may* → Tagalog; the traps *isang*, *ibig*, *ilang*, *pala* → Tagalog; *security*, *okay* → English; the FAKE sample *"Pwede ba nilang i-deduct sa security deposit ko yung repair ng pader kahit luma na talaga yung crack?"* → 5 English ÷ 18 = 0.28, mid.
@@ -1040,6 +1064,8 @@ Why: `v0b`'s list caught everyday words that a lay question can hardly avoid. S0
 4. `PASS`: every check passes.
 
 **Near-duplicate.** Each language separately: bge-m3 cosine of every pair of questions not `DROP`; at 0.90 or more, the seed with the higher ID gets `near_duplicate_of`.
+
+**What became of each level and band** (added 2026-11-15). The check report counts, for each planned level (a relabelled seed counts under the level the plan gave it) and each target band: seeds, PASS, relabelled to L1, DROP and the share dropped. A level that loses many seeds is thinner than planned, and the survivors are the ones the writer found easy (`v0b` dropped 7 of its 16 L3 seeds), so the losses are reported with the results. At full scale a dropped seed is replaced by a new seed in the same level × band × book cell (Runbook P2.4).
 
 **Out-of-scope seeds.** No banned terms, necessity `n/a`, answerability not run (null), no overlap. The check report lists each one's top 5 BM25 hits for the reviewer (P2.4 item 3; R1 itself is built in Session 5).
 
@@ -1249,7 +1275,7 @@ Everything below runs once per generator: each generator's silver labels come fr
 
 Each rule is fixed here before its pilot runs (Design, *How the models are chosen*). The code computes the numbers and prints the decision the rule gives; people confirm it in the pilot report.
 
-1. **Writers (P2.4a at M0 scale, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%). In a version with one writer, the LLM checks are its own (`--checker own`), the report says so, and the decision reads: the writer clears all five bars and writes the full-scale seeds, or it misses one and the prompts are revised once and rerun on 20 new seeds. **The rerun** (a version planned with `--after`, e.g. `v0d`; added 2026-11-12) is reported on the same five bars, over its own seeds only, and the decision reads `rerun of v0b with prompt set v2: glm-5.2 clears all five bars` or `... misses <the bars>`, then `the team decides (P2.4a step 3); the rule allows no second revision`. The report's first paragraph names the earlier version and the prompt set. It also gives, for comparison with `v0b` only, a strict equivalence: the share of seeds settled *yes* where no rater's note starts with `background only:` (RG-03 asks raters to mark a *yes* whose versions differ only in background). The bar uses the settled value.
+1. **Writers (P2.4a at M0 scale, `questions report --by writer`).** For each writer, over its own seeds: first-try pass rate (all six checks, LLM checks by the other writer); tries per accepted seed; share of Filipino questions in their target band within two tries; share rejected as unnatural (the settled rating), per language; share of pairs equivalent. A writer is used if it meets all five bars (≥ 60%, ≤ 2.0, ≥ 80%, ≤ 15%, ≥ 85%). In a version with one writer, the LLM checks are its own (`--checker own`), the report says so, and the decision reads: the writer clears all five bars and writes the full-scale seeds, or it misses one and the prompts are revised once and rerun on 20 new seeds. **The rerun** (a version planned with `--after`, e.g. `v0d`; added 2026-11-12) is reported on the same five bars, over its own seeds only, and the decision reads `rerun of v0b with prompt set v2: glm-5.2 clears all five bars` or `... misses <the bars>`, then `the team decides (P2.4a step 3); the rule allows no second revision`. The report's first paragraph names the earlier version and the prompt set. It also gives, for comparison with `v0b` only, a strict equivalence: the share of seeds settled *yes* where no rater's note starts with `background only:` (RG-03 asks raters to mark a *yes* whose versions differ only in background). The bar uses the settled value. The card also shows how much the batch can tell (added 2026-11-15): each share with its count and 95% Wilson interval (15 of 20 is 53% to 89%), and how far each seed's first two raters agreed before any settling vote, as the share of seeds on which they gave the same judgment and as Cohen's κ, per pair of raters and over all pairs. The decision still applies the bars to the shares, as fixed before the data.
 2. **Decoding (M0.1).** Share of M0-run answers that hit the token cap or repeat a 20-token span three times, per generator. Temperature 0 is kept if every generator's share is ≤ 2%.
 2a. **Test size (M0.3).** From the M0 run, with the dry-run judge: p = the share of questions where C1 and C2 disagree on correctness (and C1 vs C5, the larger is used); ρ = the correlation between a seed's English and Filipino disagreement. Seeds needed = (z_α √p + z_β √(p − d²))² ⁄ d² × (1 + ρ) ⁄ 2, with d = 0.08, z_α for α 0.025, z_β for 80% power (Connor, 1987); round up to a multiple of 25, then clamp to 150–200.
 3. **Answer gates (P4.3).** Per generator, on the dev answer round: share of Filipino questions answered in Filipino (≥ 95%); share of answers citing an ID not in their context (≤ 2%); share cut off or looping (≤ 2%). A failed gate is reported with its examples; it never swaps a generator out. Also: C1's English − Filipino correctness gap across the three generators, with its CI, for the H3 decision.
@@ -1305,12 +1331,13 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | Step | Command | Writes |
 | --- | --- | --- |
 | P2.1 | `lexroute questions plan --version v0 --corpus v0c --n 50 --books IV,III,II --writers glm-5.2,minimax-m3` | `data/generation_plan_v0.csv`, `data/questions_v0.jsonl` with the spec fields (writers alternate within level × band × Code book, seed 2026). Prints the counts per level, band, book, writer, type and persona, the pool sizes and any shortfall, the L3 seeds' segmentation, each out-of-scope topic's top 5 BM25 hits, and both files' SHA-256 |
-| P2.1 | `lexroute questions plan --version v0d --corpus v0c --n 20 --books IV,III,II --writers glm-5.2 --after v0b --prompts v2` | The M0 rerun (P2.4a; *Every tunable number*, M0 rerun): the same two files for `v0d`. `--after vA` reads version A's seed file (and its plan file, if there, for the primary articles as first drawn, before any relabel), draws no primary article it used, prefers L3 decisions it did not use, and numbers the new seeds after its highest seed ID (still in a shuffled order). `--n 20` uses the rerun grid and `--n 50` the M0 grid; at M0 scale any other `--n` is refused. One key in `--writers` gives every seed that writer. `--prompts v1\|v2` (default `v1`) sets `provenance.prompts`; with `v2` the L3 pool leaves out quoting passages, and the summary prints the pairs removed per book |
+| P2.1 | `lexroute questions plan --version v0d --corpus v0c --n 20 --books IV,III,II --writers glm-5.2 --after v0b --prompts v2` | The M0 rerun (P2.4a; *Every tunable number*, M0 rerun): the same two files for `v0d`. `--after vA` reads version A's seed file (and its plan file, if there, for the primary articles as first drawn, before any relabel), draws no primary article it used, prefers L3 decisions it did not use, and numbers the new seeds after its highest seed ID (still in a shuffled order). `--n 20` uses the rerun grid and `--n 50` the M0 grid; at M0 scale any other `--n` is refused. One key in `--writers` gives every seed that writer. `--prompts v1\|v2\|v3` (default `v1`) sets `provenance.prompts`; with `v2` or `v3` the L3 pool leaves out quoting passages, and the summary prints the pairs removed per book. New versions use `v3` |
 | P2.1 | `lexroute questions reassign --from v0 --to v0b --writer glm-5.2` | `data/generation_plan_v0b.csv`, `data/questions_v0b.jsonl`, `data/qgen_calls_v0b.jsonl`: version `v0b` with one writer, made from `v0` without changing it (*The generation loop*, *A new version with one writer*). Prints how many seeds were kept and how many are to be written again, the call-log lines copied, and the three files' SHA-256. `--dry-run` prints the counts and writes nothing |
 | P2.2 | `lexroute questions stage-a --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `stage_a` fields; `data/qgen_calls_v0.jsonl`. `--backend stub` rehearses with the stub writers (no network); `--limit N` does at most N seeds, and a rerun resumes. `--writer KEY` does only that writer's seeds (`spec.writer`), counts `--limit` within them, and builds only that writer's backend, so the other writer's key is not needed; it prints how many seeds were left for the other writer (`not run: minimax-m3 27 (another --writer)`). A key that is not one of the seeds' writers is refused. Without it, both writers (decided 2026-11-07, so GLM's seeds can run while MiniMax's route is not paid). Progress per seed as in *Tooling*, Screen output; a seed's line says `saved` only after it is saved |
 | P2.3 | `lexroute questions stage-b --version v0 [--backend api\|stub] [--limit N] [--writer KEY]` | `questions` fields. `--writer` and the progress lines as in `stage-a` |
 | P2.4 | `lexroute questions check --version v0 [--checker other\|all\|own] [--changed-only] [--backend api\|stub] [--limit N]` | `checks` fields, `docs/cards/check_report_v0.md`. Needs bge-m3 for the near-duplicate check, so it runs on Colab. `--checker own` for a version with one writer (`v0b`) |
 | P2.4a | `lexroute questions report --version v0 --by writer` | `docs/cards/writer_check_v0.md`: each bar, each writer's value, the decision the rule gives |
+| P2.4a | `lexroute questions words --version v0 [--n 50] [--score FILE]` | `data/cs_words_v0.csv` for the code-switch hand check (*Code-switch ratio*, The hand check); `--score` prints the agreement of a hand-tagged copy and writes nothing |
 | P2.4–P2.9 | `lexroute sheet push --version v0 [--tab questions\|review\|rate] [--raters CN,LC,EE]` / `lexroute sheet pull --version v0 --tab review\|rate` | The sheet ↔ the JSONL (`--raters` with `--tab rate`) |
 | P2.5 | `lexroute questions carry --from v0 --to v1` | carries each M0 seed whose gold units are byte-identical in v1 into `questions_v1` (split `train`), and lists the dropped ones with the reason |
 | P2.5 | `lexroute questions split --version v1` | `split` field |
