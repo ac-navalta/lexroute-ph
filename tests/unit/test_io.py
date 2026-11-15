@@ -84,3 +84,42 @@ def test_file_card(tmp_path):
     assert card["file"] == "abc.jsonl"
     assert card["lines"] == 2
     assert card["sha256"] == io.sha256_bytes(b"abc\nabc\n")
+
+
+def test_read_unsealed_seeds_withholds_the_test_rows(tmp_path):
+    """`questions_vN.jsonl` holds the test seeds too (the split is a field), so readers outside
+    question generation get them only with the explicit flag (CLAUDE.md hard rule 4)."""
+    from lexroute.schemas import Seed
+
+    def seed(sid, split):
+        return Seed.model_validate({
+            "seed_id": sid, "split": split,
+            "spec": {"writer": "glm-5.2", "level": "L1", "persona": "tenant",
+                     "question_type": "definition", "fil_band_target": "mid"},
+        })  # fmt: skip
+
+    p = tmp_path / "questions_v9.jsonl"
+    io.write_jsonl(p, [seed("S0001", "train"), seed("S0002", "test"), seed("S0003", "dev"),
+                       seed("S0004", None)])  # fmt: skip
+    assert [s.seed_id for s in io.read_unsealed_seeds(p)] == ["S0001", "S0003", "S0004"]
+    every = io.read_unsealed_seeds(p, sealed_test_ok=True)
+    assert [s.seed_id for s in every] == ["S0001", "S0002", "S0003", "S0004"]
+
+
+def test_only_question_generation_reads_a_seed_file_directly():
+    """A guard on the code itself: outside `questions/` and the question commands in `cli.py`,
+    no module may load seeds with `read_jsonl(..., Seed)` or `load_seeds`; they must use
+    `io.read_unsealed_seeds`, which withholds the test split."""
+    import re
+    from pathlib import Path
+
+    src = Path(io.__file__).resolve().parent
+    direct = re.compile(r"read_jsonl\([^)]*\bSeed\b|iter_jsonl\([^)]*\bSeed\b|\bload_seeds\(")
+    offenders = []
+    for path in sorted(src.rglob("*.py")):
+        rel = path.relative_to(src).as_posix()
+        if rel.startswith("questions/") or rel in ("cli.py", "io.py"):
+            continue
+        if direct.search(path.read_text(encoding="utf-8")):
+            offenders.append(rel)
+    assert offenders == []

@@ -7,7 +7,11 @@ in force (statutes only), was in the context, and is supported by its source.
 Choices the spec leaves open (simplest option):
 * A bracket may hold several IDs separated by commas or semicolons: `[CC-1, CC-2]`.
 * Each distinct ID counts once (first appearance); its claim is the sentence
-  where it first appears.
+  where it first appears. A citation written at the very start of a sentence,
+  straight after the full stop of the sentence before it ("... may eject the
+  lessee. [CC-1673] Notice ..."), belongs to that earlier sentence when it has no
+  citation of its own; the prompt asks for a citation after every claim, and
+  models put it on either side of the full stop.
 * "In force" means a statute that exists and is not `repealed` (`amended` and
   `unverified` count as in force). Decisions and unknown IDs get None.
 * Support is checked only when a `support_fn` is given (P7.4); otherwise
@@ -27,6 +31,7 @@ from lexroute.schemas import DecisionPassage, StatuteUnit
 CITE_ID = re.compile(r"^(?:(?:CC|RA\d+|ROC\d+)-\d+(?:-[A-Z])?|GR-(?:[A-Z]{1,3}-)?\d+)$")
 _BRACKET = re.compile(r"\[([^\[\]]+)\]")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_LEADING = re.compile(r"\s*(?:\[[^\[\]]+\]\s*)+")  # brackets that open a sentence
 
 SupportFn = Callable[[str, str, str], bool]  # (claim_sentence, cite_id, source_text) -> supported
 
@@ -77,17 +82,43 @@ def build_sources(units: Iterable[StatuteUnit | DecisionPassage]) -> dict[str, S
     return {c: Source(meta[c][0], meta[c][1], "\n".join(t)) for c, t in texts.items()}
 
 
+def _ids(text: str) -> list[str]:
+    """The valid cite_ids inside the brackets of a piece of text, in order."""
+    return [
+        token.strip()
+        for group in _BRACKET.findall(text)
+        for token in re.split(r"[,;]", group)
+        if CITE_ID.match(token.strip())
+    ]
+
+
 def parse_citations(answer: str) -> list[tuple[str, str]]:
-    """(cite_id, claim sentence) for each distinct valid ID, in order of first appearance."""
+    """(cite_id, claim sentence) for each distinct valid ID, in order of first appearance.
+
+    The claim is the sentence the citation is written in. Brackets that open a sentence
+    belong to the sentence before them when that sentence cites nothing itself (see the
+    module notes); they are then left out of the claim text of the sentence they open."""
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
+
+    def add(text: str, claim: str) -> None:
+        for cid in _ids(text):
+            if cid not in seen:
+                seen.add(cid)
+                out.append((cid, claim))
+
+    earlier: str | None = None  # the sentence before, if it has words and no citation
     for sentence in _SENTENCE_END.split(answer):
-        for group in _BRACKET.findall(sentence):
-            for token in re.split(r"[,;]", group):
-                cid = token.strip()
-                if CITE_ID.match(cid) and cid not in seen:
-                    seen.add(cid)
-                    out.append((cid, sentence.strip()))
+        lead = _LEADING.match(sentence)
+        head = lead.group(0) if lead and earlier is not None else ""
+        rest = sentence[len(head) :].strip()
+        if head:
+            add(head, earlier)
+        add(rest, rest)
+        if rest:
+            earlier = rest if not _ids(rest) else None
+        elif head:
+            earlier = None  # the sentence before now has its citation
     return out
 
 

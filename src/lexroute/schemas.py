@@ -349,6 +349,9 @@ class RunLogLine(Record):
     condition: Condition
     split: Split
     question_id: str
+    # The text the run asked, word for word. A seed file is rewritten by `check` and
+    # `sheet pull`, so the log, not the file, says what was answered (null before 2026-11-15).
+    question: str | None = None
     seed_id: str = Field(pattern=SEED_ID)
     lang: Lang
     route: Route

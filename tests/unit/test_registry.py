@@ -203,3 +203,32 @@ def test_with_no_git_and_no_record_the_commit_is_unknown(monkeypatch):
     monkeypatch.setattr(subprocess, "run", no_git)
     monkeypatch.setattr(md, "distribution", missing)
     assert registry.git_commit() == "0000000" and registry.code_tag() == "0000000"
+
+
+def test_a_dirty_checkout_is_named_in_the_code_tag(monkeypatch):
+    """Tracked files with uncommitted changes: the row's code_tag says `-dirty`, so edited
+    code is never passed off as a tag's."""
+    import subprocess
+
+    def fake_git(dirty):
+        def run(cmd, **kw):
+            out = {"describe": "m0-x\n", "rev-parse": "abc1234\n",
+                   "status": " M src/lexroute/x.py\n" if dirty else ""}[cmd[1]]  # fmt: skip
+            return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+        return run
+
+    monkeypatch.setattr(subprocess, "run", fake_git(dirty=False))
+    assert registry.git_dirty() is False and registry.code_tag() == "m0-x"
+    monkeypatch.setattr(subprocess, "run", fake_git(dirty=True))
+    assert registry.git_dirty() is True and registry.code_tag() == "m0-x-dirty"
+
+
+def test_outside_a_checkout_nothing_is_dirty(monkeypatch):
+    import subprocess
+
+    def no_git(cmd, **kw):
+        raise OSError("no git")
+
+    monkeypatch.setattr(subprocess, "run", no_git)
+    assert registry.git_dirty() is False

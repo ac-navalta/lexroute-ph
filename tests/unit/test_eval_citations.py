@@ -123,3 +123,38 @@ def test_empty_answer_and_no_gold():
     r = check_citations("INSUFFICIENT: no sources.", SOURCES, [], support_fn=lambda *a: True)
     assert r.n_cited == 0 and r.n_supported == 0
     assert r.precision is None and r.recall is None
+
+
+# A citation written after the full stop belongs to the sentence before it (2026-11-15) -----
+
+
+def test_a_citation_after_the_full_stop_belongs_to_the_sentence_before():
+    from lexroute.eval.citations import parse_citations
+
+    after = "The lessor may eject the lessee. [CC-1673] Notice is needed first. [CC-1687]"
+    assert parse_citations(after) == [
+        ("CC-1673", "The lessor may eject the lessee."),
+        ("CC-1687", "Notice is needed first."),
+    ]
+    before = "The lessor may eject the lessee [CC-1673]. Notice is needed first [CC-1687]."
+    assert [c for c, _ in parse_citations(before)] == ["CC-1673", "CC-1687"]
+    assert parse_citations(before)[1][1] == "Notice is needed first [CC-1687]."
+
+
+def test_a_leading_citation_stays_when_the_sentence_before_has_its_own():
+    from lexroute.eval.citations import parse_citations
+
+    text = "Rule one applies [CC-1]. [CC-2] provides the exception."
+    assert parse_citations(text) == [
+        ("CC-1", "Rule one applies [CC-1]."),
+        ("CC-2", "[CC-2] provides the exception."),
+    ]
+    # The first sentence of an answer has no sentence before it.
+    assert parse_citations("[CC-5] opens the answer.") == [("CC-5", "[CC-5] opens the answer.")]
+    # Two citations after one full stop both belong to that sentence; the next one does not.
+    text = "A holds. [CC-1] [GR-123456] B holds. [CC-3]"
+    assert parse_citations(text) == [
+        ("CC-1", "A holds."),
+        ("GR-123456", "A holds."),
+        ("CC-3", "B holds."),
+    ]

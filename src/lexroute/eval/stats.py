@@ -3,6 +3,8 @@
 * McNemar's test on paired correct/incorrect outcomes: exact (two-sided binomial)
   when there are fewer than 25 discordant pairs, otherwise chi-square with one
   degree of freedom and continuity correction.
+* Cohen's kappa for two raters, and the Wilson interval for a share (rater agreement
+  and the writer bars now; the judge and relevance checks at P4.4).
 * Holm step-down correction of a family of p-values.
 * Bootstrap that resamples **seeds**, not questions, so both language versions
   of a seed always move together (10,000 resamples, percentile intervals).
@@ -59,6 +61,41 @@ def mcnemar_pairs(first: Sequence[bool], second: Sequence[bool]) -> McNemarResul
     b = sum(1 for x, y in zip(first, second, strict=True) if x and not y)
     c = sum(1 for x, y in zip(first, second, strict=True) if y and not x)
     return mcnemar(b, c)
+
+
+# Agreement and intervals ----------------------------------------------------
+
+
+def cohen_kappa(first: Sequence[T], second: Sequence[T]) -> float | None:
+    """Cohen's kappa between two raters' labels on the same items: (observed agreement -
+    agreement expected by chance) / (1 - agreement expected by chance), where chance comes
+    from each rater's own label shares. None when it is undefined: no items, or both raters
+    gave one and the same label to everything (chance agreement is then 1)."""
+    if len(first) != len(second):
+        raise ValueError("both raters must label the same items")
+    n = len(first)
+    if n == 0:
+        return None
+    observed = sum(a == b for a, b in zip(first, second, strict=True)) / n
+    labels = set(first) | set(second)
+    expected = sum((list(first).count(x) / n) * (list(second).count(x) / n) for x in labels)
+    if math.isclose(expected, 1.0):
+        return None
+    return (observed - expected) / (1 - expected)
+
+
+def wilson(successes: int, n: int, z: float = 1.959964) -> tuple[float, float] | None:
+    """The Wilson score interval for a share (95% by default): the range of true shares that
+    `successes` out of `n` is compatible with. It stays inside 0-1 and is sound for small
+    `n`, unlike the plain +/- interval. None when n is 0."""
+    if n < 0 or not 0 <= successes <= n:
+        raise ValueError("need 0 <= successes <= n")
+    if n == 0:
+        return None
+    p = successes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
 
 
 # Holm -----------------------------------------------------------------------

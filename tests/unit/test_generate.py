@@ -238,3 +238,33 @@ def test_a_bad_complete_line_is_reported(tmp_path):
     p.write_text('{"run_id": "x"}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="line 1: not a run-log line"):
         RunLog(p).lines()
+
+
+# 2026-11-15: a disclaimer inside a longer sentence stays; retries get a seed ----------------
+
+
+@pytest.mark.parametrize(
+    ("reply", "kept"),
+    [
+        # The model's own sentence: cutting the line would leave "Tandaan na" behind.
+        ("Sagot [CC-1].\n\nTandaan na ito ay impormasyong legal, hindi legal na payo.",
+         "Sagot [CC-1].\n\nTandaan na ito ay impormasyong legal, hindi legal na payo."),
+        ("Answer [CC-1]. Please note that this is legal information, not legal advice.",
+         "Answer [CC-1]. Please note that this is legal information, not legal advice."),
+        # A sentence of its own, after a full stop, a bracket or on its own line: removed.
+        ("Answer. This is legal information, not legal advice.", "Answer."),
+        ("Answer [CC-1] This is legal information, not legal advice.", "Answer [CC-1]"),
+        ("Answer\nIto ay impormasyong legal, hindi legal na payo.", "Answer"),
+    ],
+)  # fmt: skip
+def test_only_a_disclaimer_that_is_its_own_sentence_is_removed(reply, kept):
+    assert close_with_disclaimer(reply, "EN") == f"{kept}\n\n{DISCLAIMER['EN']}"
+
+
+def test_every_question_sets_the_seed_its_retries_sample_from():
+    g = Generator(StubBackend(), cfg())  # greedy decoding
+    g.start_question("S0001-EN")
+    assert g.backend.seed is None  # the first try stays greedy
+    assert g.backend.retry_seed == question_seed(2026, "S0001-EN")
+    g.start_question("S0001-FIL")
+    assert g.backend.retry_seed == question_seed(2026, "S0001-FIL")

@@ -5,8 +5,9 @@ configs/models.yaml; P3.6).
   `hf_id` at the config's `revision` (main until pinned at P4.6).
 * One prompt per call, never batched, so each call's latency is its own.
 * `greedy` decoding is temperature 0; `model_card` uses the entry's `sampling` values with the
-  per-call `seed`. `thinking` is passed to the chat template as `enable_thinking`, which
-  templates without that switch ignore.
+  per-call `seed`. A retry of a JSON prompt (`attempt` above 0) samples in either mode, so it
+  can differ from the reply that failed. `thinking` is passed to the chat template as
+  `enable_thinking`, which templates without that switch ignore.
 * A reply cut off at `max_output_tokens` is returned with `finish_reason: length`; the caller
   decides (answers keep it). A `<think>` block, if any, is cut from the text and its tokens
   counted as `tokens_thinking`.
@@ -27,6 +28,9 @@ from lexroute.llm.families import ModelEntry
 
 MAX_MODEL_LEN = 8_192  # Build specs: Every tunable number, vLLM context length (16,384 until P3.9)
 GPU_MEMORY_UTILIZATION = 0.90
+# A retry of a JSON prompt samples at temperature 1: the model's own probabilities, with no
+# sharpening or flattening chosen by us (Build specs: Route mechanics, retries).
+RETRY_TEMPERATURE = 1.0
 _THINK_END = "</think>"
 
 
@@ -71,10 +75,18 @@ class VllmBackend(LLMBackend):
             )
 
     def sampling_params(self) -> Any:
-        if self.decoding == "greedy":
-            kw: dict[str, Any] = {"temperature": 0.0}
+        card = dict(self.entry.sampling or {})  # type: ignore[union-attr]
+        if self.attempt > 0:
+            # A retry: greedy decoding (or the same seed) would repeat the reply that just
+            # failed, so it samples, with the model card's values when they are known, and a
+            # seed that is fixed for this question and try, so a rerun retries the same way.
+            kw: dict[str, Any] = card or {"temperature": RETRY_TEMPERATURE}
+            base = self.seed if self.seed is not None else self.retry_seed
+            kw["seed"] = (self.engine_seed if base is None else base) + self.attempt
+        elif self.decoding == "greedy":
+            kw = {"temperature": 0.0}
         else:
-            kw = dict(self.entry.sampling or {})  # type: ignore[union-attr]
+            kw = card
             kw["seed"] = self.seed
         return self._vllm.SamplingParams(max_tokens=self.max_output_tokens, **kw)
 

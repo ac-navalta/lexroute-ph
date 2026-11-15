@@ -148,3 +148,17 @@ def test_require_runnable():
         require_runnable(load_config(CONFIGS / "c8.yaml").config)
     with pytest.raises(ConfigError, match="model_path"):
         require_runnable(load_config(CONFIGS / "c7.yaml").config)
+
+
+def test_an_abstention_threshold_is_refused_until_p4_5(tmp_path):
+    """The evidence score's ceiling depends on the route (1.00 R1, 0.67 R2, 0.29 R3 with
+    three sub-queries), so no threshold is accepted until P4.5 fixes the score."""
+    from lexroute.config import check_abstain, load_config, require_runnable
+
+    cfg = load_config(CONFIGS / "c2.yaml").config
+    assert require_runnable(cfg) == "C2"  # threshold null: runs
+    cfg = cfg.model_copy(update={"abstain": cfg.abstain.model_copy(update={"threshold": 0.5})})
+    with pytest.raises(ConfigError, match="only null .* until P4.5"):
+        check_abstain(cfg.abstain)
+    with pytest.raises(ConfigError, match="abstain.threshold is 0.5"):
+        require_runnable(cfg)

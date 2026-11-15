@@ -213,3 +213,19 @@ def test_unknown_unit_and_bad_budget():
         assemble(rrf({"x": ["CC-0000"]}), UNITS, n_lists=1)
     with pytest.raises(ValueError):
         assemble([], UNITS, n_lists=1, articles=-1)
+
+
+def test_evidence_score_ceiling_depends_on_the_number_of_lists():
+    """Build specs, Context assembly and abstention, item 6 (found 2026-11-15). The same best
+    case, one unit ranked first by both lists of one query, scores 2/61 fused. Divided by
+    the most any unit could score (lists x 1/61): R1's 2 lists 1.00, R2's 3 lists 0.67, R3's
+    7 lists (three sub-queries and links) 0.29. So one threshold can't serve every route;
+    `config.check_abstain` refuses a threshold until P4.5 fixes the score."""
+    from fractions import Fraction
+
+    from lexroute.assemble import Fused, evidence_score
+
+    top = [Fused("CC-9001", Fraction(2, 61), 1, ("a", "b"))]
+    assert evidence_score(top, 2) == pytest.approx(1.0)
+    assert evidence_score(top, 3) == pytest.approx(2 / 3)
+    assert evidence_score(top, 7) == pytest.approx(2 / 7)

@@ -130,10 +130,16 @@ class Searcher:
         return RankedList(name, tuple(h.unit_id for h in hits), tuple(h.score for h in hits))
 
     def encode(self, text: str) -> np.ndarray:
+        """The query vector. The last text's vector is kept, so R3 (which searches with a
+        sub-query, then ranks linked passages by the same vector) encodes it once."""
+        last = getattr(self, "_last", None)
+        if last is not None and last[0] == text:
+            return last[1]
         vec = check_embeddings(self._encoder.encode([text]), 1)[0]  # type: ignore[union-attr]
         dim = self._dense.emb.shape[1]  # type: ignore[union-attr]
         if vec.shape[0] != dim:
             raise RouteError(f"the encoder gives {vec.shape[0]} numbers, the index has {dim}")
+        self._last = (text, vec)
         return vec
 
     def dense_list(self, query: str, name: str = "dense") -> RankedList:
@@ -188,6 +194,7 @@ def json_call(
             tokens_out=r.tokens_out,
             tokens_thinking=r.tokens_thinking,
             latency_ms=r.latency_ms,
+            finish_reason=r.finish_reason,
         )
         for r in responses
     )

@@ -1,7 +1,9 @@
 """The one LLM interface, and the JSON reply contract (Build specs: Prompt templates).
 
-Prompts that feed code ask for JSON only. `call_json` rejects any reply that is
-not valid JSON (or fails the caller's check) and retries, at most twice.
+Prompts that feed code ask for JSON only. `call_json` rejects any reply that holds no
+valid JSON object (or fails the caller's check) and retries, at most twice. A retry is
+marked on the backend (`attempt`), so a backend that decodes greedily can sample instead of
+repeating the reply that just failed.
 """
 
 from __future__ import annotations
@@ -41,6 +43,27 @@ def clean_reply(text: str) -> str:
     text = _THINK.sub("", text).strip()
     m = _FENCE.match(text)
     return m.group(1).strip() if m else text
+
+
+def read_json(text: str) -> Any:
+    """The JSON object a reply holds (Build specs: Route mechanics, reading a reply as JSON).
+
+    The whole reply when it is JSON (after `clean_reply`); otherwise the first complete JSON
+    object in it, so a sentence before the object, a note after it, or a code fence that does
+    not wrap the whole reply no longer makes a usable reply fail. Raises
+    `json.JSONDecodeError` when the reply holds no JSON object."""
+    cleaned = clean_reply(text)
+    try:
+        return json.loads(cleaned)
+    except json.JSONDecodeError as whole:
+        decoder = json.JSONDecoder()
+        start = cleaned.find("{")
+        while start >= 0:
+            try:
+                return decoder.raw_decode(cleaned, start)[0]
+            except json.JSONDecodeError:
+                start = cleaned.find("{", start + 1)
+        raise whole
 
 
 MAX_JSON_RETRIES = 2
@@ -101,6 +124,12 @@ class LLMBackend(ABC):
     thinking: bool = False
     # A sampling seed for the next call (decoding: model_card); None with greedy decoding.
     seed: int | None = None
+    # Which try of a JSON prompt the next call is: 0 the first, 1 and 2 the retries
+    # (`call_json` sets it). A retry must be able to differ from the reply that failed, so a
+    # backend that decodes greedily samples on a retry, seeded from `retry_seed` (the caller
+    # sets one per question). Backends that already sample ignore both (the writers' API).
+    attempt: int = 0
+    retry_seed: int | None = None
     calls: list[LLMResponse] = field(default_factory=list, repr=False)
 
     @abstractmethod
@@ -126,18 +155,22 @@ def call_json(
     """
     responses: list[LLMResponse] = []
     problem = ""
-    for _ in range(1 + max_retries):
-        resp = backend.complete(prompt_name, prompt)
-        responses.append(resp)
-        try:
-            data = json.loads(clean_reply(resp.text))
-        except json.JSONDecodeError as e:
-            problem = f"invalid JSON: {e}"
-            continue
-        if check is not None and not check(data):
-            problem = "JSON has the wrong shape"
-            continue
-        return data, responses
+    try:
+        for attempt in range(1 + max_retries):
+            backend.attempt = attempt
+            resp = backend.complete(prompt_name, prompt)
+            responses.append(resp)
+            try:
+                data = read_json(resp.text)
+            except json.JSONDecodeError as e:
+                problem = f"invalid JSON: {e}"
+                continue
+            if check is not None and not check(data):
+                problem = "JSON has the wrong shape"
+                continue
+            return data, responses
+    finally:
+        backend.attempt = 0  # the next call (the answer) is a first try again
     start = responses[-1].text[:SNIPPET] if responses else ""
     raise LLMError(
         f"{prompt_name}: no valid reply after {len(responses)} tries ({problem}); "

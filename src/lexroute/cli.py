@@ -438,7 +438,7 @@ COMMANDS: tuple[Command, ...] = (
         ("sample", "grading"),
         "P7.5",
         "draw the human grading sample",
-        (Arg(("--frac",), {"type": float, "default": 0.15}), VERSION_OPT),
+        (Arg(("--frac",), {"type": float, "default": 0.10}), VERSION_OPT),
     ),
     Command(("oracle",), "P7.8", "derive the C8 oracle rows", (VERSION_OPT,)),
     *(

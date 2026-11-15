@@ -97,3 +97,45 @@ def test_context_length_matches_build_specs(fake_vllm):
     assert row, "Build specs has no 'vLLM context length' row"
     assert vllm_backend.MAX_MODEL_LEN == int(row.group(1).replace(",", "")) == 8192
     assert backend(fake_vllm).max_model_len == 8192
+
+
+# A retry of a JSON prompt samples, so it can differ from the failed reply (2026-11-15) ----
+
+
+def test_a_retry_under_greedy_decoding_samples_with_a_fixed_seed(fake_vllm):
+    b = backend(fake_vllm)
+    b.retry_seed = 100  # set once per question by the generator
+    b.attempt = 1
+    b.complete("rewrite_v1", "QUESTION: q")
+    b.attempt = 2
+    b.complete("rewrite_v1", "QUESTION: q")
+    assert [c["params"].kw for c in b.engine.calls] == [
+        {"max_tokens": 700, "temperature": 1.0, "seed": 101},
+        {"max_tokens": 700, "temperature": 1.0, "seed": 102},
+    ]
+    b.attempt = 0  # the first try of the next call is greedy again, exactly as before
+    b.complete("answer_v1", "QUESTION: q")
+    assert b.engine.calls[-1]["params"].kw == {"max_tokens": 700, "temperature": 0.0}
+
+
+def test_a_retry_uses_the_model_card_values_when_they_are_known(fake_vllm):
+    b = backend(fake_vllm, entry=CARD)  # greedy decoding, but the card's sampling is on file
+    b.retry_seed, b.attempt = 7, 1
+    b.complete("decompose_v1", "QUESTION: q")
+    assert b.engine.calls[0]["params"].kw == {
+        "max_tokens": 700, "temperature": 1.0, "top_p": 0.95, "top_k": 64, "seed": 8,
+    }  # fmt: skip
+
+
+def test_a_retry_under_model_card_decoding_moves_the_seed(fake_vllm):
+    b = backend(fake_vllm, entry=CARD, decoding="model_card")
+    b.seed, b.attempt = 12345, 2
+    b.complete("rewrite_v1", "QUESTION: q")
+    assert b.engine.calls[0]["params"].kw["seed"] == 12347
+
+
+def test_a_retry_without_a_question_seed_falls_back_to_the_engine_seed(fake_vllm):
+    b = backend(fake_vllm)
+    b.attempt = 1
+    b.complete("rewrite_v1", "QUESTION: q")
+    assert b.engine.calls[0]["params"].kw["seed"] == 2026 + 1
