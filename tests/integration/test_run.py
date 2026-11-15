@@ -518,3 +518,40 @@ def test_a_helper_call_keeps_its_finish_reason(overlay, monkeypatch):
     assert [(c.purpose, c.finish_reason) for c in line.llm_calls] == [
         ("rewrite", "length"), ("answer", "stop"),
     ]  # fmt: skip
+
+
+def test_what_a_resume_compares_and_what_it_ignores():
+    """The same run: the same commit, config hash, prompt and data fingerprints and model
+    settings. A tag added to the commit later, a path typed another way, other packages or
+    another machine change nothing."""
+    from lexroute import manifest
+
+    def m(**over):
+        base = {
+            "code": {"tag": "abc1234", "commit": "a" * 40, "dirty": False},
+            "config": {"path": "configs/c2.yaml", "sha256": "1" * 64, "overlay": "configs/m0.yaml"},
+            "prompts": {"answer": {"name": "answer_v2", "sha256": "2" * 64}},
+            "model": {"key": "gemma-4-31b", "revision": "r1", "entry": {"family": "Google"}},
+            "data": {"questions": {"path": "data/questions_v0b.jsonl", "sha256": "3" * 64}},
+            "packages": {"numpy": "2.3.5"}, "platform": "Linux", "python": "3.12.1",
+        }  # fmt: skip
+        base.update(over)
+        return base
+
+    same = m(
+        code={"tag": "m0-m0.1c", "commit": "a" * 40, "dirty": False},  # tagged afterwards
+        config={"path": "./configs/c2.yaml", "sha256": "1" * 64, "overlay": "configs/m0.yaml"},
+        data={"questions": {"path": "data\\questions_v0b.jsonl", "sha256": "3" * 64}},
+        packages={"numpy": "2.4.0"}, platform="Windows", python="3.13.0",
+    )  # fmt: skip
+    assert manifest.differences(m(), same) == []
+    changed = m(
+        code={"tag": "m0-m0.1c", "commit": "b" * 40, "dirty": True},
+        prompts={"answer": {"name": "answer_v2", "sha256": "9" * 64}},
+        model={"key": "gemma-4-31b", "revision": "r2", "entry": {"family": "Google"}},
+        data={"questions": {"path": "data/questions_v0b.jsonl", "sha256": "8" * 64}},
+    )
+    assert manifest.differences(m(), changed) == [
+        "code: commit, dirty", "prompts: answer", "model: revision", "data: questions",
+    ]  # fmt: skip
+    assert manifest.differences(m(), m(config={"sha256": "7" * 64})) == ["config: sha256"]

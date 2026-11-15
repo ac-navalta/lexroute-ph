@@ -98,18 +98,28 @@ def read(runs_dir: Path, run_id: str) -> dict[str, Any] | None:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def _core(m: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The facts that make a run the same run: the commit (a tag added to it later changes
+    nothing), the config's hash (not how its path was typed), each prompt's and data file's
+    fingerprint (not its path), and the model's settings."""
+    code, config = m.get("code") or {}, m.get("config") or {}
+    return {
+        "code": {"commit": code.get("commit"), "dirty": code.get("dirty")},
+        "config": {"sha256": config.get("sha256")},
+        "prompts": {k: v.get("sha256") for k, v in (m.get("prompts") or {}).items()},
+        "model": dict(m.get("model") or {}),
+        "data": {k: v.get("sha256") for k, v in (m.get("data") or {}).items()},
+    }
+
+
 def differences(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     """What differs between a run's manifest and the same facts now, in words; empty when a
     resume would continue the same run. Packages, the platform and the hardware may differ
     (a resumed Colab session is a new machine); each log line still names its hardware."""
+    a, b = _core(old), _core(new)
     out: list[str] = []
     for part in MUST_MATCH:
-        a, b = old.get(part), new.get(part)
-        if a == b:
-            continue
-        if isinstance(a, dict) and isinstance(b, dict):
-            keys = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+        keys = sorted(k for k in set(a[part]) | set(b[part]) if a[part].get(k) != b[part].get(k))
+        if keys:
             out.append(f"{part}: {', '.join(keys)}")
-        else:
-            out.append(part)
     return out

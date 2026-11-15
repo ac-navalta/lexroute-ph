@@ -456,7 +456,7 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 
 ## Review fixes (2026-11-15)
 
-A review of the whole study on 2026-11-14 and 2026-11-15 (the research design, and the code end to end) found 20 flaws in the research plan and 24 in the code and process. The user asked for all of them to be fixed in one pass, with the authority to change the spec. Built on branch `claude/lucid-tesla-y0slam` from `origin/main`, spec first, then code, in six commits. It touches both streams' files (CLAUDE.md, *Two sessions at once*), as asked. No live call, no model, no data: everything is tested on fixtures and the stub. 1,222 tests pass (1,156 before); coverage 98%.
+A review of the whole study on 2026-11-14 and 2026-11-15 (the research design, and the code end to end) found 20 flaws in the research plan and 24 in the code and process. The user asked for all of them to be fixed in one pass, with the authority to change the spec. Built on branch `claude/lucid-tesla-y0slam` from `origin/main`, spec first, then code, in seven commits. It touches both streams' files (CLAUDE.md, *Two sessions at once*), as asked. No live call, no model, no data: everything is tested on fixtures and the stub. 1,223 tests pass (1,156 before); coverage 98%.
 
 **The reasons, the evidence and the alternatives rejected are in Evidence, *Review fixes (2026-11-15)*: 28 rows, and 4 for what was left alone.**
 
