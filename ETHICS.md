@@ -49,6 +49,44 @@ The two question writers are called through their providers' APIs (GLM 5.2 throu
 - **Court decisions are public records,** but they can name private parties. We keep their text exactly as published (never edited) and use it only for retrieval inside the study. We don't extract, index or report personal details about the parties.
 - **Storage.** `data/` lives on the team's Google Drive, never in git, and isn't redistributed. The final archive holds hashes and data cards; any shared copy of the raw text follows the sources' terms.
 
+## People who review, annotate and grade (added 2026-11-15)
+
+The study asks people for judgments: the three members rate questions, two law students
+judge relevance and grade answers, and a practising lawyer adjudicates and signs off the
+test answers. Nothing about them is studied, and no personal data about them is collected
+beyond their initials on their own work. Even so:
+
+- **Taking part is voluntary,** and each reviewer is told in writing what the work is, how
+  many hours it takes, how their judgments are used, and that they are named in the
+  acknowledgements only if they agree.
+- **Their judgments are stored by initials** in the sheet and the seed files; the grading key
+  that links an answer to its condition stays with the pipeline lead (Build specs, *Columns
+  of `grading`*).
+- **TO CHECK before the first annotation (P2.8):** whether the University of the
+  Cordilleras requires ethics clearance or a consent form for student annotators, and
+  whether they may be paid or credited. The answer and its date are written here.
+
+## How AI assistance was used (added 2026-11-15)
+
+Stated here so the thesis and any paper can say it plainly.
+
+- **The system under study uses language models by design:** the question writers (GLM 5.2),
+  the three answering models and the judge. Their roles and limits are in Design, *How the
+  models are chosen*.
+- **The code, tests, run sheets and most of these documents were written with Claude Code**
+  (Anthropic), working from the team's decisions. Every design decision was taken or
+  approved by a member and is dated in Evidence and PROGRESS; where a choice was first
+  proposed by the assistant, the record says so.
+- **Run reports were filed by Claude Code** from the screen output, logs and accounts a
+  member supplied, and each report says that at its top. The runs themselves were started
+  and watched by a member.
+- **Human judgments are human:** the naturalness and equivalence ratings, the code-switch
+  hand tags, the legal review, the relevance labels and the answer grades are made by
+  people, without an assistant.
+- **What the members must be able to do without it:** explain every result and every rule
+  to the panel, and rerun any step from its run sheet. Each member runs RS-01 and files
+  their own report for that reason.
+
 ## The not-legal-advice line
 
 Every answer ends with this line, in the reply's language (Build specs, answer prompt rule 6):
@@ -67,3 +105,5 @@ The abstention reply (when the sources don't cover the question) carries the sam
 - [x] MiniMax's use of inputs to improve its services is accepted (Anthony Cedric Navalta, 2026-11-07).
 - [x] A person confirms the Z.ai and MiniMax rows (read by Claude Code, 2026-11-06 and 2026-11-07) before RS-05.
 - [ ] A person confirms the OpenRouter row before RS-05.
+- [ ] The university's requirement for annotators (clearance, consent, payment or credit) is checked and written above, before P2.8.
+- [ ] All three members have read *How AI assistance was used* and agree it is accurate.

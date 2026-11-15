@@ -35,6 +35,7 @@ lexroute-ph/
     cards/                corpus cards and index sanity reports, committed (P1.6, P1.7)
     Getting-started.md    one-time setup for a team member: Git, uv, VS Code, Drive, Colab
     Repo-tour.md          every file in plain words; how GitHub, Drive and Colab fit together
+    Risk-register.md      every open risk: owner, mitigation, next review date, status
     runsheets/            RS-NN-<name>.md: exact steps for one real run, written before it runs
     review-guides/        RG-NN-<name>.md: checklists for human review jobs
   configs/
