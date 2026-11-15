@@ -49,8 +49,9 @@ lexroute-ph/
     cli.py                the `lexroute` command and its subcommands
     config.py             load and validate YAML configs
     schemas.py            one record type per file shape in this tab
-    io.py                 JSONL read/write, SHA-256 hashing, data-card helpers
+    io.py                 JSONL read/write, SHA-256 hashing, data-card helpers, the test seal
     registry.py           run IDs and registry rows
+    manifest.py           the run manifest: code, packages, prompts, model entry and data fingerprints of a run
     scrape/               statutes.py  decisions.py  cache.py
     ingest/               articles.py  segments.py  citations.py  validity.py
     index/                bm25.py  dense.py  graph.py  sanity.py
@@ -223,6 +224,7 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | --- | --- | --- |
 | `run_id`, `condition`, `split` | `C7_test_20261215_a1b2c3d`, `C7`, `test` |  |
 | `question_id`, `seed_id`, `lang` | `S0142-FIL`, `S0142`, `FIL` |  |
+| `question` | the question's text | The text the run asked, word for word (added 2026-11-15; null in older logs). A version's seed file is rewritten by `check` and `sheet pull`, so the log line, not the file, says what an answer was written to. `score answers` (P7.6) grades against this text, and the score commands print how many questions were edited in the seed file after their run |
 | `route`, `router_confidence` | `R3`, `0.71` | `none` for C0 and C1, where no router chooses a route (C1 runs R1's code in dense-only mode; decided 2026-11-13); `router_confidence` is null for every condition without a learned router |
 | `retrieved` | list of `{unit_id, score, rank, list}` | Every ranked list before fusion, labelled by source (`bm25`, `dense`, `rewrite_bm25`, `rewrite_dense`, `hyde`, `sub1_bm25`, `sub1_dense`, …, `links`; *Route mechanics*, List names) |
 | `context_units` | list of `unit_id` | What the generator saw, in order |
@@ -230,8 +232,8 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 | `queries` | `{"rewrite": "…"}` | The generated search text by name (`rewrite`, `hyde`, `sub1`…); empty for R1, C0 and C1. A record of what was searched; it never reached the generator (added 2026-11-13) |
 | `abstained` | `false` |  |
 | `answer`, `citations` | text, list of `cite_id` | `citations` parsed from the answer |
-| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms, finish_reason}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host; `finish_reason` is `stop`, or `length` when cut off at the token cap (added 2026-11-13) |
-| `retrieval_ops`, `router_ms`, `total_ms` | integers |  |
+| `llm_calls` | list of `{purpose, model, provider, prompt_version, tokens_in, tokens_out, tokens_thinking, latency_ms, finish_reason}` | `purpose` is `rewrite`, `hyde`, `decompose` or `answer`; `provider` is `vllm` or the API host; `finish_reason` is `stop`, or `length` when cut off at the token cap (added 2026-11-13), for helper calls as well as answers (until 2026-11-15 a helper call always logged `stop`). One entry per call, so a retried helper call shows as two or three entries with the same `purpose` |
+| `retrieval_ops`, `router_ms`, `total_ms` | integers | `retrieval_ops` counts every search the question cost: the route's lists, plus a learned router's probe (two searches) when the router did not pick R1. When it picks R1 the probe's lists are R1's lists and are searched once (2026-11-15) |
 | `hardware` | `NVIDIA RTX PRO 6000` or an API model ID | Read at run start |
 | `error` | null | Filled if the question failed; failed lines are retried, never dropped |
 
@@ -240,6 +242,21 @@ The `checks` object holds `banned_terms_ok`, `necessity` (`pass`, `fail` or `n/a
 Run IDs are condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d`. Resuming a run keeps its ID. A new run whose ID is already in the registry gets `_2`, `_3`, … (e.g. `C3_m0_20261110_a1b2c3d_2`).
 
 Columns: run\_id, condition, split, step, code\_tag, config\_path, config\_sha256, corpus\_version, questions\_version, index\_version, generator, generator\_version, judge, judge\_version, hardware, started, finished, status (`planned`, `running`, `done`, `failed`), n\_questions, notes.
+
+**Run manifest**: `runs/<run_id>.manifest.json`, written once when a run registers *(added 2026-11-15; P3.9 onward)*
+
+The registry row names a config hash and data *versions*. The manifest records what those leave out, so a number can be traced to its exact inputs and a resumed run stays one run:
+
+| Key | Holds |
+| --- | --- |
+| `code` | `tag`, `commit` (40 characters) and `dirty` (true when tracked files of a checkout had uncommitted changes; the row's `code_tag` then ends in `-dirty`) |
+| `python`, `platform`, `packages` | The Python version, the platform line and every installed package with its version. The Colab notebooks install with pip, which does not read `uv.lock`, so this is the record of what a run really used |
+| `config` | `path`, `sha256` (the row's), `overlay` |
+| `prompts` | For `answer`, `rewrite`, `hyde`, `decompose`: the prompt's name and the SHA-256 of its text as loaded |
+| `model` | The key, the backend, the revision, the model's whole `configs/models.yaml` entry (its `sampling` values and IDs are not in the config hash) and the vLLM context length |
+| `data` | Path and SHA-256 of the questions file and, for a condition that searches, the statutes, decisions and graph files and both indexes' `meta.json` |
+
+`run --resume` builds the same facts again and refuses when `code`, `config`, `prompts`, `model` or `data` differ, naming what changed. Packages, platform and hardware may differ (a resumed Colab session is a new machine; each log line names its hardware). A run registered before 2026-11-15 has no manifest: it resumes with a printed note. The manifest is never rewritten.
 
 **Score files**: `scores/`, one row per run per question *(P7)*
 
@@ -358,7 +375,7 @@ r3:
   max_iterations: 1             # default 1, at most 3; P4.2
 
 abstain:
-  threshold: null               # provisional until P4.5
+  threshold: null               # null = never abstain; any other value is refused until P4.5 (Context assembly, item 6)
 
 router:
   type: none                    # none | fixed | rules | learned
@@ -865,7 +882,7 @@ Used from M0.1 on (decided 2026-11-13, after the P3.9 smoke run, RS-11, ac-naval
 
 **The closing line is the generator's (decided 2026-11-14, after RS-12 part 1).** Rule 6 stays in both prompts, but the generator makes it hold: after every model reply it removes the reply's own closing line if it is either disclaimer, and then adds the disclaimer in the **question's** language (`EN` or `FIL`), after a blank line. Every reply then ends with exactly one disclaimer, the right one. The abstention replies above already end with theirs and are not touched.
 
-- *Which line counts as the reply's own:* the end of the reply, matched against either disclaimer with any letter case, an optional comma, final full stop or `!`, and any surrounding spaces, `*`, `_`, quotes, dashes, `>` or brackets `( )`. Removed repeatedly, so a reply ending with both lines loses both. Anything else stays as the model wrote it, so a reworded disclaimer stays in the text and the right line is still added after it.
+- *Which line counts as the reply's own:* the end of the reply, matched against either disclaimer with any letter case, an optional comma, final full stop or `!`, and any surrounding spaces, `*`, `_`, quotes, dashes, `>` or brackets `( )`. Removed repeatedly, so a reply ending with both lines loses both. Anything else stays as the model wrote it, so a reworded disclaimer stays in the text and the right line is still added after it. The line is removed only when it is a sentence of its own: it opens the reply or a line, or the character before it is not a letter, a digit, a comma or a semicolon. Inside a longer sentence ("Tandaan na ito ay impormasyong legal, hindi legal na payo.") it is the model's wording and stays, since cutting it left "Tandaan na" behind (changed 2026-11-15).
 - *Why:* in RS-12 part 1 (`answer_v2`, 10 questions, C0 and C2), Gemma ended 4 of 10 Filipino answers with the English line (7 of 15 in C0–C2), while SEA-LION and Qwen passed (9 of 10). The disclaimer is an ethics safeguard (ETHICS.md), not something the study measures, so it should not depend on the model.
 - *What changes downstream:* the run log's `answer` and `citations` are taken from the reply after this step; `llm_calls` keeps the model's own token counts. The language score (P7.7) ignores the closing line, since the generator wrote it. Part 1's logs, written before this step, stay as they are.
 
@@ -1132,6 +1149,8 @@ The index check uses no hand-written questions (the question set is fully synthe
   - The rewrite is one call to `rewrite_v1.txt` with the question; HyDE (when `r2.hyde` is on) is one call to `hyde_v1.txt`, whose `{query}` is the **rewrite**, so the passage is written from the English legal query (decided 2026-11-13).
   - The rewrite, decompose and HyDE calls are made by the run's own generator (the model being tested, role `answering`), with `generator.aux_thinking`.
   - A reply is read as JSON after removing any `<think>` block and one code fence that wraps the whole reply (```` ``` ```` or ```` ```json ````), as for the writers. When the last try still fails, the error ends with the first 80 characters of that reply (decided 2026-11-13, P3.9: Gemma 4 31B failed every rewrite and decompose call at the first character).
+  - **The first JSON object counts** (changed 2026-11-15, for the helper calls and the writers alike). If the cleaned reply is not JSON as a whole, the first complete JSON object in it is read, and text before or after it is ignored: a sentence before the object, a note after it, a fence on one line, or a fence followed by a remark. The reply's shape is still checked. Measured before the change: of six ordinary reply shapes, the reader accepted two.
+  - **A retry can differ from the reply that failed** (changed 2026-11-15). With greedy decoding a retry of the same prompt gives the same reply, so the two retries were wasted and a resumed question failed the same way (RS-11: Gemma failed 25 of 25, three tries in about 3 s each). The first try is unchanged. A retry (the second and third try) samples: the model card's `sampling` values when `configs/models.yaml` has them, otherwise temperature 1.0, which is the model's own probabilities with nothing chosen by us; its seed is the question's seed (the first 8 hex digits of SHA-256 of `<seed>:<question_id>`, as for `model_card` decoding) plus the try number, so a rerun retries the same way. The answer call is never retried and is never affected. A run in which no reply was bad is identical to before.
   - If a reply is still not valid JSON of the right shape after two retries, the question fails (`error` in its log line) and is retried on resume. A route never falls back to another route's lists, so a C3 question can't silently become a C2 question (decided 2026-11-13).
 - **List names** (the `list` of each `retrieved` item; decided 2026-11-13): every ranked list a route fuses has its own name. R1: `bm25`, `dense`. R2: `rewrite_bm25`, `rewrite_dense`, `hyde`, and `dense` for the original question. R3: `sub1_bm25`, `sub1_dense`, `sub2_bm25`, … per sub-query, and `links`. `dense` always means dense on the question as written.
 - **R3:**
@@ -1144,7 +1163,7 @@ The index check uses no hand-written questions (the question set is fully synthe
   - **The fused top results** are each sub-query's own fused top `r3.link_window` units (default 10), from its two lists. Each sub-query links from its own window, using its own query vector.
   - **Article → decisions** comes from `data/graph_vN.json` (`article_to_decisions`, P1.5). When more decisions cite an article than `decisions_per_article`, the ones whose best passage is most similar to the sub-query are kept (ties by `cite_id`).
   - **Passage → articles** comes from the passage's own `cites`, in order. An article split into parts adds every part, in order. A cited article that is not in the corpus is skipped.
-  - **The `links` list** is ordered by the parent's rank in its sub-query's fused ranking, then by sub-query, then by the order the parent gave (decisions by similarity, articles as cited), then by `unit_id`. A unit linked twice keeps its first place. Each item's logged `score` is its parent's fused score. With no linked unit, there is no `links` list, so the evidence score's denominator counts only lists that exist.
+  - **The `links` list** is ordered by the parent's rank in its sub-query's fused ranking, then by sub-query, then by the order the parent gave (decisions by similarity, articles as cited), then by `unit_id`. A unit linked twice keeps its first place. Each item's logged `score` is its parent's fused score. With no linked unit, there is no `links` list, so the evidence score's denominator counts only lists that exist. Like every list, it is cut to `retrieval.per_list_k` before it is logged (changed 2026-11-15): fusion always cut it there, but the log held it whole, so a rescore from the log fused a ranking the run never had.
   - **One hop only:** a linked unit is never expanded again. `r3.link_hops: 0` turns linking off.
   - **Iterations:** `r3.max_iterations` above 1 is refused until a later step specifies what a second round does; P4.2 decides whether to pilot it. The cap stays at 3.
   - **Retrieval operations** = the number of ranked lists (two per sub-query, plus `links`), as in R1 and R2.
@@ -1157,6 +1176,7 @@ The index check uses no hand-written questions (the question set is fully synthe
 4. If the evidence score is below `abstain.threshold`, abstain without calling the generator.
 5. **Tuning at P4.5:** first agree the most in-scope questions you will tolerate refusing. Then pick the threshold that catches the most out-of-scope questions within that limit.
 6. **Open for P4.5 (found 2026-11-13, P3.2):** the evidence score reads ranks only. With one list (C1) the top unit is always rank 1, so the score is 1 for every question and C1 can never abstain; with two lists it is also 1 whenever both put the same unit first, however weak the match. P4.5 decides whether that stands (a test pins the current behaviour).
+7. **The score does not mean the same in every route (found 2026-11-15).** Its denominator is the number of lists the route fuses. Take the same best case in each route, a unit ranked first by both lists of one query (fused 2 ÷ 61): R1 fuses 2 lists, score 1.00; R2 fuses 3, score 0.67; R3 with three sub-queries and links fuses 7, score 0.29, because different sub-queries are meant to find different units. One threshold would therefore abstain by route, not by evidence, and conditions would differ in abstention for a reason that has nothing to do with retrieval quality. Until P4.5 chooses a score that means the same in every route (the candidates are written down there before any dev number is read), `abstain.threshold` accepts only null, and `run` and `demo` refuse any other value before registering anything. The evidence score of a logged question can be rebuilt from its `retrieved` lists, so P4.5 needs no new runs to compare candidates.
 
 ### Router features (`features.py`; P3.1)
 
@@ -1210,14 +1230,14 @@ Everything below runs once per generator: each generator's silver labels come fr
 
 ### Retrieval metrics (`eval/retrieval.py`; P3.7, P7.3)
 
-1. **The ranking scored** is the fused ranking, recomputed with RRF from the run log's `retrieved` lists (not `context_units`, which the budget caps below 10).
+1. **The ranking scored** is the fused ranking, recomputed with RRF from the run log's `retrieved` lists (not `context_units`, which the budget caps below 10), with every list cut where the run cut it. That width is read from the line itself: the length of its longest search list (every list but `links`). A search list is cut to `retrieval.per_list_k` when it is made and a dense list always holds exactly that many units, so the longest one is the cut. This matters for logs written before 2026-11-15, which hold R3's `links` list uncut (*Route mechanics*): scored without the cut, a unit sitting low in `links` and in another list gains a score the run never gave it.
 2. **Statutes are scored by `cite_id`.** Map each ranked `unit_id` to its `cite_id` (`CC-1673#p2` → `CC-1673`; `GR-123456:ruling:3` → `GR-123456`) and keep only each `cite_id`'s first appearance, so the parts of one split article take one rank, not several. Gold is `gold.statutes`. (Decision gold at P7.2 is pooled by unit; how it is scored is settled there.)
 3. Recall@k = gold found in the top k ÷ gold. MRR = 1 ÷ rank of the first gold item (0 if none). nDCG@10 uses binary relevance: DCG = Σ rel_i ÷ log2(i + 1), divided by the DCG of an ideal ranking with min(gold, 10) relevant items first.
 4. Questions with no gold (out-of-scope) get blank retrieval metrics.
 
 ### Citation checker (`eval/citations.py`; P3.7, P7.4)
 
-1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`).
+1. Find every bracketed ID in the answer that matches a known `cite_id` pattern (`CC-`, `RA…-`, `ROC…-`, `GR-`). Each ID's **claim** is the sentence it is written in. A citation written at the very start of a sentence, straight after the full stop of the sentence before ("… may eject the lessee. \[CC-1673\] Notice …"), belongs to that earlier sentence when it carries no citation of its own; otherwise it stays with the sentence it opens (changed 2026-11-15: the support check was otherwise handed the wrong sentence for every model that puts citations after the full stop).
 2. For each ID, record:
    - *exists*: it is in the corpus
    - *in force*: for statutes only; a statute counts as in force unless its `validity` is `repealed` (`amended` and `unverified` count as in force; decisions and unknown IDs get no value)
@@ -1246,6 +1266,7 @@ Every κ is reported with a bootstrap 95% CI (resampling questions), so the marg
 ### Statistics (`eval/stats.py`; P8)
 
 - **McNemar's test:** exact (binomial) when there are fewer than 25 discordant pairs.
+- **Agreement and shares:** Cohen's κ for two raters (`cohen_kappa`), and the Wilson score interval for a share of a small sample (`wilson`), both in `eval/stats.py` with hand-computed tests (added 2026-11-15; used by the writer report now, by the judge and relevance checks at P4.4).
 - **Bootstrap:** 10,000 resamples, drawing **seeds** (not questions), so both language versions, and all three generators' answers, move together.
 - **Across generators (primary test):** for each hypothesis, the paired difference in correctness is averaged over the three generators within each resample; the 95% CI and p-value come from that bootstrap. Each generator's own McNemar or Wilcoxon result is reported beside it as a consistency check.
 - **Gap (H3):** in each resample, compute (EN − FIL) under C1 minus (EN − FIL) under C7.
@@ -1318,7 +1339,9 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 - **The questions** are the seeds of `--split` whose `checks.status` is `PASS`, out-of-scope seeds included, in seed-ID order, English then Filipino. `--limit N` keeps the first N questions in that order (the P3.9 smoke run uses 10). The `test` split is refused until P6, since it is sealed.
 - **The data must agree:** the BM25 and dense indexes must both name the config's `corpus_version`, and the dense index's embedder must be `index.embedder`; otherwise nothing is registered.
 - **A rerun is its own command** (decided 2026-11-13, M0.1 step 2): the C2 rerun that measures run-to-run flips is a separate `run`, so the model loads afresh. Within one load, greedy answers repeat character for character (RS-11, C5 against the fixed routes), so a rerun inside the same load would always show no flips; across loads they can differ (Evidence, *vLLM context length*).
-- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's. It takes one `--config` and at most one `--overlay` (the run's own). Questions whose latest log line has no error are skipped; failed ones are run again.
+- **`--resume RUN_ID`** continues a registered run with its ID and log; the config's hash must match the registry row's, and the run's manifest must still hold: the same code commit, prompt texts, model entry and data files (*Run manifest*; added 2026-11-15, so one log never mixes two versions of the code or of the questions). It takes one `--config` and at most one `--overlay` (the run's own). Questions whose latest log line has no error are skipped; failed ones are run again.
+- **A run that is stopped** by hand, or by an error outside one question, is marked `failed` (not every question has a line), so its row never stays `running` for good; `--resume` continues it. Only a process killed outright leaves `running` (changed 2026-11-15).
+- **One session at a time on a Drive folder** (added 2026-11-15). The registry is one file and Drive shows another session's writes late, so two Colab sessions on the same folder can pick the same run ID or drop each other's rows. Runs are started one session at a time. As a net, a new run refuses to start when the log file of the ID it would take already exists without a registry row.
 - **`--backend`** overrides `generator.backend`; a stub run says `backend stub` in the row's notes, so a rehearsal is never mistaken for a model run.
 - **At the end of each run** it prints (screen only) the numbers P3.9 records: answers cut off at the cap, abstentions, seconds per question (mean and max), model calls, and tokens in, out and thinking.
 - **Each question:** the query features (not for C0); the route (C0 none; C1 R1's code in dense-only mode, logged `none`; C2–C4 fixed; C5 the rule router); the route's lists; context assembly; the answer. A question that fails (a bad reply after retries, a search error) gets a line with `error` and the run goes on; the row is `done` when every question has a line without an error, `failed` otherwise.
@@ -1363,7 +1386,7 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 | P7.1 | `lexroute pool --split test` | `pools_v1.jsonl`, the sheet's `pooling` tab |
 | P7.3 | `lexroute score retrieval [--version v1] [--runs <run_ids>]` | `scores/retrieval_v1.csv` |
 | P7.4 | `lexroute score citations [--version v1] [--runs <run_ids>]` | `scores/citations_v1.csv` |
-| P7.5 | `lexroute sample grading --frac 0.15` | The sheet's `grading` tab, a private key file |
+| P7.5 | `lexroute sample grading --frac 0.10` | The sheet's `grading` tab, a private key file (10% of test seeds, as in *Every tunable number*; the command's default read 0.15 until 2026-11-15) |
 | P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
 | P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
 | P7.8 | `lexroute oracle` | C8 rows in every score file |
@@ -1374,7 +1397,8 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 
 - **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it), leaving out the P0.3 dummy row (`notes: dummy`) and stub rehearsals (`notes` starting `backend stub`), which are scored only when named. Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
 - **The seeds** come from the row's `questions_version`: `level` from `spec.level`, `cs_band` from the Filipino question (blank for English), gold from `gold.statutes`. Out-of-scope seeds have no gold, so their metrics are blank (*Retrieval metrics*).
-- **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, no further cut, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
+- **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, each list at the width the run fused it, *Retrieval metrics* item 1, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
+- **Seeds are read with the test rows withheld** (`io.read_unsealed_seeds`; added 2026-11-15): the unsplit `questions_vN.jsonl` also holds the test seeds, so every reader outside question generation loads it this way, and a test in CI fails if a new module reads seeds directly.
 - **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
 - Like every command that writes data, each refuses to write over an existing version's file.
 - `run` writes `overlay <file>` in the row's `notes` when an overlay was used, so a score can be traced to the data versions.
