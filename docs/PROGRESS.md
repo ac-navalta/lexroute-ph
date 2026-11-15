@@ -454,6 +454,52 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 - [x] **In CI**, on the fixture corpus with the stub LLM: `lexroute run` for C1–C5 writes schema-valid logs, and `score retrieval` and `score citations` produce their score files (`test_m0_code_gate_ci_half`, 2026-11-13).
 - [x] **On Colab**, the same commands run on the real v0c corpus and the M0 questions with the three generators (the P3.9 smoke run at M0 scale): RS-11 (2026-11-13; `score retrieval` 150 rows and `score citations` 180 rows from the 18 runs; ac-navalta/lexroute-ph#48).
 
+## Review fixes (2026-11-15)
+
+A review of the whole study on 2026-11-14 and 2026-11-15 (the research design, and the code end to end) found 20 flaws in the research plan and 24 in the code and process. The user asked for all of them to be fixed in one pass, with the authority to change the spec. Built on branch `claude/lucid-tesla-y0slam` from `origin/main`, spec first, then code, in six commits. It touches both streams' files (CLAUDE.md, *Two sessions at once*), as asked. No live call, no model, no data: everything is tested on fixtures and the stub. 1,222 tests pass (1,156 before); coverage 98%.
+
+**The reasons, the evidence and the alternatives rejected are in Evidence, *Review fixes (2026-11-15)*: 28 rows, and 4 for what was left alone.**
+
+Code (each with tests):
+
+- [x] Retrieval is rescored at the width the run fused; R3 cuts its `links` list before logging (`eval/retrieval.py`, `eval/scoring.py`, `routes/r3.py`).
+- [x] A reply is read by its first JSON object; a retry samples, so it is not a repeat of the failed reply (`llm/base.py`, `llm/vllm_backend.py`).
+- [x] A citation after the full stop belongs to the sentence before it (`eval/citations.py`).
+- [x] The run manifest; `--resume` refused when the code, a prompt, the model entry or a data file changed; `-dirty` in the code tag (`manifest.py`, `pipeline.py`, `registry.py`).
+- [x] The question's text in every log line; `score` reports questions edited since their run (`schemas.py`, `eval/scoring.py`).
+- [x] A stopped run is marked `failed`; a new run refuses a log file the registry does not know; the end-of-run count reads the log once (`pipeline.py`).
+- [x] The test seal on rows: `io.read_unsealed_seeds`, and a test that fails if a module reads seeds directly.
+- [x] `abstain.threshold` refused until P4.5 (`config.py`); the evidence score's ceilings pinned by a test.
+- [x] A learned router's probe is searched once and counted; helper calls keep `finish_reason`; a query is encoded once.
+- [x] The closing disclaimer is removed only when it is a sentence of its own (`generate.py`).
+- [x] Prompt set v3: `check_v2`, required points without their source IDs (`questions/`, `prompts/check_v2.txt`).
+- [x] Statute gold is every statute source unit, whatever its law (`questions/plan.py`).
+- [x] The writer card: intervals and rater agreement; the check report: losses by planned level and band (`questions/report.py`, `eval/stats.py`: `cohen_kappa`, `wilson`).
+- [x] `lexroute questions words`: the code-switch hand check (`questions/words.py`).
+- [x] Citation links read "NCC"; pages are cached whole or not at all (`ingest/citations.py`, `scrape/cache.py`).
+- [x] `wordfreq` and `lingua` pinned exactly; CI also runs Python 3.13 on Linux and gates overall coverage at 90%.
+
+The plan (Design, Runbook, Build specs):
+
+- [x] H1 is the confirmatory family (two comparisons, Holm); its metric is correctness. H2 is a non-inferiority claim with a margin of 8 points (*proposed*) and one cost unit, mean seconds per question. H4 is an estimate with its CI. The human-sample correction is a bias check beside the judge-label tests. A family-balanced estimate sits beside each pooled one.
+- [x] The M0 run includes C0; the M0 gate reads retrieval recall, the oracle's lead, the cost ratios and C5's route mix.
+- [x] Dev holds at least 10 out-of-scope seeds; P4 keeps a default unless a candidate beats it by more than the paired half-width; P4.5 chooses the evidence score first.
+- [x] Before full-scale P2.1: the lawyer's validity pass, the code-switch hand check (RG-04), the citation-link check (RG-05). At P2.4 dropped seeds are replaced in their cell; at P2.8 the lawyer marks whether each L3 question needs its decision.
+- [x] Design, *Limits a reader should know*: what L3 measures, which seeds survive, who judged naturalness, the level in the wording, whether the law is current.
+- [x] `docs/Risk-register.md` (21 risks, each with an owner, a mitigation, a review date and a status); ETHICS.md: the people who review and grade, and how AI assistance was used; review guides RG-04 and RG-05.
+
+**Decisions taken for the team in this pass (veto any; each is one row in Evidence):** H4 becomes an estimate; H2's margin is 8 points and its cost unit seconds; H1 alone is confirmatory; the PPI correction is a bias check; retries sample at temperature 1.0; the run ID keeps its form and sessions run one at a time; the rule router is left as frozen.
+
+**Not done, on purpose:** a licence and `CITATION` file (the owners' choice); real questions (reverses a locked decision; listed as open); a type checker (its own change); fetch-time sidecars in the page cache. Not built yet, as before: the full-scale question plan, `split`, `seal` and `carry` (P2 at full scale).
+
+**Next, in order (the user's real runs and checks):**
+
+1. Merge this branch; tag the merge commit **`m0-m0.1c`** (never move `m0-m0.1b`). RS-12 parts 2 and 3 run at `m0-m0.1c`, with C0 added (the sheet is updated).
+2. Send the reviewer requests (P0.4): the lawyer and two law students. It is the most urgent open risk (Risk register, R1).
+3. RG-04 (two members, about 2 hours each) and RG-05 (one member, about 2 hours), each with a Review report.
+4. At the M0 gate: read the four M0.2 readings and confirm or change the proposed margins.
+5. Ask the lawyer for the validity pass before full-scale P2.1; check the university's requirement for annotators (ETHICS.md).
+
 ## Not in the checklist, still open from P0 (Gate G0)
 
 - [x] Team kit for members without Claude Code (2026-11-05): `docs/Getting-started.md`, `docs/Repo-tour.md`, run sheet RS-01 (rebuild the v0b keyword index and match its fingerprints), review guides RG-01 (corpus card) and RG-02 (passage labels on 20 decisions), and the *Run report* / *Review report* issue forms. CLAUDE.md has the matching *Working agreement*.
@@ -540,6 +586,11 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 | 2026-11-14 | Build specs, *Answer contract v2*: the closing line is the generator's (removes the reply's own disclaimer, adds the one in the question's language); Evidence: one row, reversing the 2026-11-13 rejection | RS-12 part 1: Gemma ended 4 of 10 Filipino answers with the English line (user chose option A) |
 | 2026-11-14 | Build specs: `demo --web` (the page, its three endpoints, Colab's link, the notebook exception); `demo_page.html` in the layout. Evidence: one row. Run sheet RS-14 | The panel needs a frontend for the live demo (user, 2026-11-14) |
 
+| 2026-11-15 | Build specs: *Run manifest* (new); run log `question`, helper `finish_reason`, `retrieval_ops` with the probe; *Route mechanics* (the first JSON object, retries that sample, `links` cut before logging); *Retrieval metrics* item 1 (the run's width); *Context assembly* item 7 and `abstain.threshold` null only; *Citation checker* (the claim's sentence); *Answer contract v2* (own-sentence rule); `run` (resume checks the manifest, a stopped run is `failed`, one session at a time); `sample grading --frac 0.10`; `eval/stats.py` κ and Wilson; `manifest.py` in the layout | The review of 2026-11-14/15, run path (Evidence, *Review fixes*); the user asked for every fix, with authority over the spec |
+| 2026-11-15 | Build specs: prompt set `v3` and `check_v2.txt`; `gold.statutes` for every law; *The hand check* and `questions words`; the writer card's intervals and rater agreement; the check report's losses table; *Which citations become links* (NCC); Tooling (Python 3.13 in CI, 90% overall coverage, exact pins) | The same review, questions and corpus |
+| 2026-11-15 | Design: H1 confirmatory and its metric; H2 as non-inferiority (8 points, proposed) with seconds as the cost unit; H4 an estimate; the PPI correction's role; the family-balanced estimate; dev's out-of-scope seeds; *Limits a reader should know*; four risks; five open items. Runbook: M0.1 with C0, M0.2's four readings, M0.3 and the M0 gate; P1.2 step 5 (the lawyer's validity pass); P1.5 (RG-05); P2.1 (set v3, 10 out-of-scope seeds in dev); P2.4 step 5; P2.4a (RG-04); P2.8 step 4; P4 (two rules for dev), P4.2, P4.5; P5.3 (grouped by primary article, two leak checks); P6.1; P7.3; P8.2, P8.5, P8.7 | The same review, research plan |
+| 2026-11-15 | New files: `docs/Risk-register.md`, review guides RG-04 and RG-05; ETHICS.md (*People who review, annotate and grade*, *How AI assistance was used*); CONVENTIONS (the seal on rows, the manifest, one session at a time, prompt set v3, exact pins); Testing (four validity checks, three module rows); RS-12 (tag `m0-m0.1c`, C0, twelve runs) | The same review, process |
+
 ## Small choices made in code (veto any of them)
 
 - A special division ("SPECIAL THIRD DIVISION") is recorded as the division it is drawn from (`third`); the schema has no special divisions.
@@ -584,6 +635,15 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
   - **The shared search code** lives in `routes/__init__.py`, so R2 and R3 call the same BM25 and dense search as R1.
   - **A ranked list refuses a repeated unit**, and fusing two lists with one name is refused, so no unit can be counted twice.
   - **The query encoder** must name the same embedder as the dense index's `meta.json` (when both name one), and give vectors of the index's size, normalized.
+- Review fixes (2026-11-15):
+  - **The run's width** for rescoring is the longest search list of the log line (a dense list always holds exactly `per_list_k` units), so old logs need no config.
+  - **The first JSON object** is found by trying each `{` in turn, so braces in prose (`{query}`) are skipped.
+  - **A retry's seed** is the question's seed plus the try number; without a question seed, the engine seed plus the try number.
+  - **The manifest lists every installed package** (several hundred on Colab), not a chosen few; hardware and packages are not compared on resume.
+  - **A leading citation** goes to the sentence before only when that sentence has no citation of its own.
+  - **The stub writer's answer points** name their source in words ("resting on CC-9001"), so stub rehearsals give the same verdicts under `check_v1` and `check_v2`.
+  - **Rater agreement** uses each seed's first two raters as `review.reviewer` lists them; a settling vote is left out.
+  - **`questions words`** takes every accepted Filipino question when a version has fewer than `--n`.
 - Session 5, P3.3–P3.9:
   - **Helper-call thinking** is a switch the caller sets on the backend before each call (`LLMBackend.thinking`, and `seed` for model-card sampling), so no backend's call signature changed; the stub and the writers' API backend ignore it.
   - **The vLLM backend** loads with `gpu_memory_utilization` 0.90 and passes `enable_thinking` to the chat template (templates without the switch ignore it). It is pinned to vLLM 0.32.0, the newest release more than two weeks old (2026-11-13).

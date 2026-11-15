@@ -53,7 +53,7 @@ These terms are used with one meaning throughout every tab. They are listed roug
 | **Role-family rule** | The models that write the questions, answer them and judge them come from separate model families; no family plays two roles (defined in *How the models are chosen*). |
 | **Pilot** | A small experiment on the dev split that picks a component (embedder, generator, judge) by a rule written before it runs. |
 | **Generator** | The answering model. The architecture is tested with three: Gemma 4 31B, SEA-LION v4.5 27B and Qwen 3.6 27B. Every condition runs with each. |
-| **M0 scale** | A small pass through the same steps on the v0 corpus: about 50 seeds, a C1–C5 run with the three generators, and dry runs of scoring and the judge check. It qualifies the writers, proves the code on real data and measures what sizes full scale. Its numbers are design evidence, never thesis results. |
+| **M0 scale** | A small pass through the same steps on the v0 corpus: about 50 seeds, a C0–C5 run with the three generators, and dry runs of scoring and the judge check. It qualifies the writers, proves the code on real data and measures what sizes full scale. Its numbers are design evidence, never thesis results. |
 | **Freeze** | Lock a choice so later steps cannot change it, recorded with a git tag. |
 | **Gate** | The checklist that closes a phase. The next phase starts only after it passes. |
 | **Data card** | A one-page description of a dataset version: contents, counts, known gaps. |
@@ -96,7 +96,7 @@ Two kinds of source are indexed once and shared by every route and every conditi
 - **What:** the Civil Code (RA 386), plus the special laws the questions need, such as RA 9653 and Rule 70 of the Rules of Court.
 - **How:**
   - Each article becomes one unit with an ID, such as `CC-1673` or `RA9653-9`.
-  - A long article is split by paragraph but keeps its ID.
+  - An article is one unit, whole. Splitting a long article by paragraph (`#pN`) is reserved and not used: bge-m3 reads 8,192 tokens, and no Civil Code article needs it (v0c has 0 split parts; corrected 2026-11-15, the text said articles were split).
   - Each unit carries its book, title and chapter; its cross-references (found by regex); and its validity: in force, amended or repealed, and by which law.
 - **Why:** legal meaning, including exceptions, lives inside the provision, and token-sized chunks can split a rule from its exception (Qin et al., 2024; Ma et al., 2024; Zhao et al., 2024). A relevant but repealed article is a wrong answer (Nghiem et al., 2026).
 - **Produces:** `statutes.jsonl`, with each source URL and its retrieval date.
@@ -214,15 +214,17 @@ The four specific objectives become five hypotheses, tested on nine conditions w
 
 **Hypotheses**
 
-- **H1, quality:** C7 answers more test questions correctly, with valid citations, than C1 (conventional RAG) and C2 (always R1).
-- **H2, efficiency:** C7 matches C3 (always-translate) and C4 (always multi-step) on correctness while costing less per question, and stays within the preset cost margin of C1.
+- **H1, quality (the primary hypothesis):** C7 answers more test questions correctly than C1 (conventional RAG) and C2 (always R1). The metric is correctness; citation validity is reported beside it as a secondary metric (clarified 2026-11-15: "correctly, with valid citations" could be read as one metric or two).
+- **H2, efficiency:** C7 is not worse than C3 (always-translate) or C4 (always multi-step) on correctness by more than a margin fixed in advance, while costing less per question, and stays within the preset cost margin of C1. *Made testable 2026-11-15:* "matches" is a non-inferiority claim (not finding a difference would not show a match), so it has a margin: **8 points** (*proposed*; confirmed or changed at the M0 gate, frozen at P6.1). Eight points is the gain H1 is sized to detect, and it is also what the test size can support here: at 20% disagreement, showing non-inferiority within 8 points takes about 193 seeds, within 5 points about 494. The cost unit is **mean seconds per question** on one GPU type within one model load; tokens, LLM calls and searches are reported beside it.
 - **H3, language gap:** the English − Filipino correctness gap is smaller under C7 than under C1.
-- **H4, language features matter:** C7 beats C6 (the complexity-only router) on Filipino questions.
+- **H4, language features matter:** C7 beats C6 (the complexity-only router) on Filipino questions. *Reported as an estimate with its CI, not a pass/fail test (changed 2026-11-15).* Two reasons. First, by the expected policy below, language changes the best route only for simple Filipino questions in the low and mid bands, about 22% of Filipino questions (a third of the levels × two thirds of the bands); at 200 seeds a test on Filipino questions detects about 8–10 points, so that slice alone would have to gain about 40. Second, C6 is not blind to language: it keeps the probe features, and `probe_agree` falls when BM25 searches English text with Tagalog words. So H4 is reported three ways: the C7 − C6 difference on Filipino questions and on the simple low- and mid-band slice, each with its CI; how often C6 and C7 choose different routes, by language and band; and how well language can be predicted from C6's own features (the leak, measured on train).
 - **H5, code-switching (exploratory):** for heavily code-switched Filipino questions, C7 picks R1 more often than for near-pure Tagalog ones, with no drop in correctness.
+
+**Which results are confirmatory (fixed 2026-11-15).** H1 is the primary hypothesis: its two comparisons (C7 vs C1, C7 vs C2) are Holm-corrected at α 0.05, which is the α 0.025 the test-size rule assumes. H2 (two non-inferiority comparisons, Holm-corrected between them) and H3 (one test, or an estimate) are secondary and are labelled so; H4 and H5 are estimates. The text used to say "Holm correction across hypotheses" without listing the tests: with six tests in one family the first step needs α 0.0083, and detecting 8 points at 20% disagreement would take about 244 seeds, over the 200 cap, so the test size would no longer match the claim.
 
 **H3 is tested only if the test can see it.** At 150–200 test seeds, H3 can detect a change in the gap of about 9–14 points. If C1's own gap on dev (measured in the P4.3 dev answer round) is smaller than that, H3 is pre-registered as an estimate with its CI, with no pass/fail.
 
-**Three generators, one test per hypothesis.** Every condition runs with all three generators, and each generator has its own trained router. Each hypothesis is tested once, on the answers of all three together: a paired comparison bootstrapped over seeds, so all of a seed's answers move together, with Holm correction across hypotheses. Each generator's own estimate is reported beside it with its CI, as a consistency check, not a separate test. The headline claim is then about the architecture: "across three generators, language-aware routing…".
+**Three generators, one test per hypothesis.** Every condition runs with all three generators, and each generator has its own trained router. Each hypothesis is tested once, on the answers of all three together: a paired comparison bootstrapped over seeds, so all of a seed's answers move together, with Holm correction across hypotheses. Each generator's own estimate is reported beside it with its CI, as a consistency check, not a separate test. The headline claim is then about the architecture: "across three generators, language-aware routing…". Two of the three are one family (SEA-LION v4.5 is fine-tuned from Qwen 3.6), so the pooled average counts that family twice; a **family-balanced** estimate (Gemma, and the mean of SEA-LION and Qwen, weighted equally) is reported beside every pooled one (added 2026-11-15).
 
 **Secondary analysis** (pre-registered at P6.1; exploratory): **regional tuning.** The English − Filipino gap under SEA-LION v4.5 vs its base, Qwen 3.6 27B, in the same conditions, as an estimate with its CI. Does a Filipino-tuned model shrink the gap on its own, and does routing still help it?
 
@@ -266,13 +268,13 @@ The four specific objectives become five hypotheses, tested on nine conditions w
 
 - **The judge** is Muse Glimmer 30B on the G4, used only after it clears a pre-set agreement bar against human grades (Hada et al., 2024). The fallbacks, in a fixed order, are gpt-oss-120b, the two as a pair, and DeepSeek V4 Pro (hosted) (on pairs and panels: Verga et al., 2024).
 - **Humans** grade every answer for a stratified 10% of test seeds: all conditions, both languages, all three generators, shuffled and blind to condition. A paired sample lets the correction work on the differences the hypotheses test, and graders read each question and rubric once.
-- **Bias correction:** prediction-powered inference uses that human sample to correct the judge's scores (Angelopoulos et al., 2023; Saad-Falcon et al., 2024).
+- **Bias correction:** prediction-powered inference uses that human sample to correct the judge's scores (Angelopoulos et al., 2023; Saad-Falcon et al., 2024). *Its role (fixed 2026-11-15):* the hypothesis tests use the judge's labels on every answer, the data the test size was computed for. The correction is reported beside each estimate as a bias check: the mean human − judge gap and the corrected estimate with its CI. It cannot be the primary test: 10% of 150–200 seeds is 15–20 seeds, and with a judge that disagrees with people on 10% of answers the correction alone carries about ±8–9 points on a difference between two conditions, as much as the effect H1 looks for.
 - **Role-family rule:** the judges, the answering models and the question writers come from separate families, since judges favor their own outputs (Panickssery et al., 2024).
 - **Relevance labels for pooling:** a judge model labels the test pools only if it matches the law students on a 200-pair dev check (P4.4); the students then label a 20% sample (Thomas et al., 2023; Upadhyay et al., 2024).
 
 **Statistics**
 
-- **Paired comparisons:** every condition answers the same questions with the same three generators. The primary test for each hypothesis pools the three generators: the paired difference in correctness, averaged over generators, with a 95% CI and p-value from a paired bootstrap that resamples seeds. McNemar's test (correct/incorrect) and Wilcoxon signed-rank (scores) give each generator's own result as a consistency check. Holm correction runs across the hypotheses' comparisons (Dror et al., 2018; Koehn, 2004; Holm, 1979).
+- **Paired comparisons:** every condition answers the same questions with the same three generators. The primary test for each hypothesis pools the three generators: the paired difference in correctness, averaged over generators, with a 95% CI and p-value from a paired bootstrap that resamples seeds. McNemar's test (correct/incorrect) and Wilcoxon signed-rank (scores) give each generator's own result as a consistency check. Holm correction runs within each hypothesis's own comparisons, H1's being the confirmatory family (*Which results are confirmatory*, above; Dror et al., 2018; Koehn, 2004; Holm, 1979).
 - **Language gap (H3):** a difference-in-differences of the English − Filipino gap, bootstrapped over seeds.
 - **Code-switching (H5):** a mixed-effects logistic model, correct \~ condition × language + condition × code-switch band + generator + (1 | seed) (Barr et al., 2013).
 - **Thresholds are pre-registered before the test run** (P6.1): the cost margin, the minimum correctness gain, the judge-agreement bar, and the code-switch band cut-offs.
@@ -309,6 +311,8 @@ Two question writers, GLM 5.2 and MiniMax M3, each write half the seeds, assigne
 | Language ID | The English reads as English; the Filipino reads as Tagalog |
 | Band match | The measured code-switch ratio falls in the target band |
 
+From prompt set v3 (2026-11-15) the necessity and answerability checks show the answer points without their source IDs. With the IDs on, a checker shown one source could see that a point was tagged with the other, which pushed L2 and L3 seeds toward passing necessity whatever the sources said (Build specs, *Necessity and answerability check*).
+
 Word overlap with the source (ROUGE-L) is also recorded for every question. The 10% with the highest overlap get a human look, even if they passed.
 
 **Human review**
@@ -317,7 +321,7 @@ Word overlap with the source (ROUGE-L) is also recorded for every question. The 
 - **Pair equivalence:** do the English and Filipino versions ask the same thing?
 - **Coverage:** every test question is reviewed; train and dev get a 20% sample. The M0-scale seeds are reviewed in full, each by two raters blind to the writer.
 
-**Out-of-scope items.** About 5% of seeds per split are generated from topics outside the corpus. The correct behaviour is to abstain. A reviewer confirms that nothing in the corpus governs them. At M0 scale the topics are ones nothing in v0c governs (passport renewal, driver's licence renewal, voter registration, barangay clearance, national ID registration), because v0c holds labour, tax and criminal decisions, so those topics would make "should abstain" arguable (decided 2026-11-06). The cost: these topics are far from the corpus in wording, so abstention looks easier than it is. Full-scale topics are an open question.
+**Out-of-scope items.** About 5% of seeds per split are generated from topics outside the corpus. The correct behaviour is to abstain. A reviewer confirms that nothing in the corpus governs them. At M0 scale the topics are ones nothing in v0c governs (passport renewal, driver's licence renewal, voter registration, barangay clearance, national ID registration), because v0c holds labour, tax and criminal decisions, so those topics would make "should abstain" arguable (decided 2026-11-06). The cost: these topics are far from the corpus in wording, so abstention looks easier than it is. Full-scale topics are an open question. Abstention accuracy is descriptive at any scale here: about 10 out-of-scope seeds in test give an interval of roughly ±20 points. Dev holds at least 10 out-of-scope seeds (changed 2026-11-15; 5% of 60 would be 3 seeds, too few to choose an abstention threshold on).
 
 **Code-switch bands.** Low is below 0.10, mid is 0.10–0.30, high is above 0.30: the share of English words, counting affixed English stems like *i-evict* as English. A word counts as Tagalog only when it is clearly more common in Filipino text than in English text, or is on a short list of Tagalog words that are also English words (*may*, *at*); a close call counts as English, because the Filipino word-frequency list is built from Taglish and so rates common English words nearly as high as English does (Build specs, *Code-switch ratio*). The M0-scale pass tests these cut-offs; they are frozen before the rest of generation and pre-registered.
 
@@ -345,7 +349,7 @@ Before annotating, both students and the lawyer label the same 10 items and sett
 | Split | Seeds | Questions (English + Filipino) | Used for |
 | --- | --- | --- | --- |
 | Train | 240 | 480 | Silver labels and router training |
-| Dev | 60 | 120 | Pilots and threshold tuning |
+| Dev | 60, of which at least 10 out of scope | 120 | Pilots and threshold tuning |
 | Test | 150–200 | 300–400 | The final run, used once; size set at the M0 gate |
 
 - **Group by primary source article:** every seed built on the same main article goes to the same split.
@@ -356,6 +360,14 @@ Before annotating, both students and the lawyer label the same 10 items and sett
 - **M0 seeds** (about 50) join train only if every gold unit is unchanged in v1 (same hash); otherwise they are dropped.
 
 **Limitation.** Results describe performance on synthetic questions. Two robustness checks back the conclusions (see *Statistics* above), and testing on real user questions is future work.
+
+**Limits a reader should know (written 2026-11-15; each is reported with the results).**
+
+- **What L3 measures.** An L3 seed pairs an article with a decision drawn from the citation graph, and Stage A must write a point on how the court applied the rule. So "needs a decision" is partly made by the rubric, and the pairs come from the same graph R3 follows. R3 therefore starts ahead on L3 by construction. H1 is reported with and without L3 seeds; on test the lawyer marks, for each L3 seed, whether a competent answer needs the decision; and the share of rubric points covered is reported beside all-or-nothing correctness.
+- **Which seeds survive.** A seed that keeps failing its checks is dropped (`v0b`: 16 of 55, 7 of them L3). The survivors are the questions a model found easy to write and to verify. The check report gives the losses by level and band, and at full scale a dropped seed is replaced in its own cell.
+- **Who judged naturalness.** At M0 scale the raters were the three authors; on the `v0d` rerun they knew it was the revised prompt set, and the guide's equivalence examples were added between the rounds (which is why the report also gives the strict figure). The card reports the raters' agreement and each bar's interval: 15 of 20 first-try passes is compatible with 53% to 89%.
+- **How the level may show in the wording.** The writer is told the level, so a question's length or connectives may carry it. A classifier given only the question's text is trained to predict the level on train, and its accuracy is reported: if the level can be read off the wording, the router may be learning the writer's habits.
+- **Whether the law is current.** 2,000 of the 2,270 articles are `unverified`, and a rubric says what the provision says. Later laws have replaced parts of Books II and IV (for example, the Personal Property Security Act, RA 11057, sec. 66, repeals the Civil Code's articles on pledge, 2085–2123, and others; the Water Code, PD 1067, revised the law on waters). Before full-scale P2.1 the lawyer marks the Titles and articles that later laws superseded, and those leave the pools. The thesis claims answers grounded in the corpus, not legally current advice.
 
 ## How the models are chosen
 
@@ -418,7 +430,7 @@ The writers must clear five bars on the M0-scale seeds (MS2, below) before full-
 | ID | Check | Data | Rule | When |
 | --- | --- | --- | --- | --- |
 | MS2 | Writers | The M0-scale seeds (about 50 on v0c), half per writer; LLM checks run by the other writer; two blind raters per seed. From 2026-11-10: GLM 5.2 writes all of them and runs its own LLM checks (questions `v0b`); the same five bars apply to it alone | A writer is used if it clears all five bars: ≥ 60% of seeds pass all six checks on the first try; ≤ 2.0 tries per accepted seed; ≥ 80% of Filipino questions in their target band within two tries; ≤ 15% rejected as unnatural in each language; ≥ 85% of pairs equivalent. Both clear: half each. One clears: it writes all full-scale seeds and rewrites the other's M0 seeds. Neither: revise the prompts once and rerun on 20 new seeds | P2.4a (M0 scale) |
-| MS4 | Decoding | The M0 run (C1–C5 × three generators) | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | M0.1 |
+| MS4 | Decoding | The M0 run (C0–C5 × three generators) | Temperature 0 unless more than 2% of answers loop or hit the token cap; then each model card's sampling settings with a fixed seed per question | M0.1 |
 | MS11 | Test size | The M0 run: how often conditions disagree, and how often a seed's two language versions flip together | The smallest size, in steps of 25 seeds, at which H1 can detect an 8-point gain (Holm α 0.025, 80% power); at least 150, at most 200 | M0.3 |
 | MS5 | Answer gates | The dev answer round, each generator | Filipino questions answered in Filipino ≥ 95%; answers citing an ID not in their context ≤ 2%; cut off or looping ≤ 2%. A generator that fails a gate is not swapped out: the cause is found and fixed, the team decides, and it is reported | P4.3 |
 | MS6 | Judge | 120 dev answers (40 questions × 3 generators), graded blind by the law students, both on a shared 30 | The students must agree at κ ≥ 0.60, or the grading guide is fixed first. Muse Glimmer is the judge if its κ with the settled grade is ≥ 0.70 overall and ≥ 0.60 on Filipino, with Filipino no more than 0.10 below English. Otherwise try, in order: gpt-oss-120b; the pair (correct only if both say so); DeepSeek V4 Pro. If none passes, revise the judge prompt once; then the team decides and the thesis reports it | P4.4 |
@@ -533,7 +545,7 @@ Boehm defined these gates for building software, not for research, so this mappi
 
 Boehm's look-alikes give the panel a test: a risk register that never changes which pilots run, gates that never say no, or leftover pilot code would make this a spiral in name only. So the proof is in the records we keep:
 
-- dated revisions of the risk register
+- dated revisions of the risk register (`docs/Risk-register.md`, started 2026-11-15: every entry has an owner, a mitigation, a review date and a status)
 - pilot decisions tied to named risks
 - each gate's decision (proceed, rework, rescope or fall back), with its evidence
 - a hashed preregistration and a deviation log
@@ -567,7 +579,7 @@ The design is locked except for a few small items, and none of them blocks the w
 | Question writers | GLM 5.2 and MiniMax M3, half the seeds each, checking each other; the M0-scale pass qualifies them (2026-11-06). At M0 scale GLM 5.2 writes and checks every seed, because MiniMax M3 could not be paid for (2026-11-10) |
 | Judge | Muse Glimmer 30B on the G4, checked against human grades at P4.4; fallbacks in order: gpt-oss-120b, the pair, DeepSeek V4 Pro (changed 2026-11-06) |
 | Reviewers | A practicing lawyer adjudicates; UC College of Law students annotate, if they agree |
-| Delivery | Two passes through one runbook: M0 scale on the v0 corpus (about 50 seeds, a C1–C5 run with the three generators, dry runs of scoring and judging), then full scale on v1 (changed 2026-11-06) |
+| Delivery | Two passes through one runbook: M0 scale on the v0 corpus (about 50 seeds, a C0–C5 run with the three generators, dry runs of scoring and judging), then full scale on v1 (changed 2026-11-06) |
 | Test size | 150–200 seeds, set at the M0 gate by the power rule (changed 2026-11-06) |
 | Development model | Spiral (Boehm): four risk-driven loops with LCO-, LCA- and IOC-style gates; the evaluation freezes at the LCA gate |
 
@@ -576,7 +588,11 @@ The design is locked except for a few small items, and none of them blocks the w
 - [ ] The decision date window for the full corpus (the prototype uses one year).
 - [x] The generators, writers and judge (2026-11-06; see *How the models are chosen*).
 - [ ] Reviewer commitments: the lawyer's time, and two student annotators.
-- [ ] Pre-registered thresholds: the cost margin and the minimum correctness gain. The judge-agreement bar is set (κ ≥ 0.70 overall, ≥ 0.60 on Filipino).
+- [ ] Pre-registered thresholds: the cost margin and the minimum correctness gain. The judge-agreement bar is set (κ ≥ 0.70 overall, ≥ 0.60 on Filipino). Proposed 2026-11-15, to confirm at the M0 gate: H2's non-inferiority margin, 8 points; the cost unit, mean seconds per question.
+- [ ] The lawyer's validity pass on the Civil Code (which Titles and articles later laws superseded), before full-scale P2.1.
+- [ ] Whether the law students write 30–50 real questions as an unscored probe (route mix and retrieval only). It would answer the first objection to a synthetic set; it costs reviewer time and reopens "no hand-written questions".
+- [ ] Whether RA 9653 and Rule 70 stay in scope: both are about lease, a leftover of an earlier, narrower scope, and the question plan draws only Civil Code articles.
+- [ ] The university's ethics requirement for the annotators, and the licence under which code and questions are released (ETHICS.md).
 
 **Risks**
 
@@ -596,5 +612,9 @@ The design is locked except for a few small items, and none of them blocks the w
 | Always-translate (C3) ties the router (C7) | Still a result: compare their cost, especially on heavily code-switched questions |
 | A small training set gives a noisy router | Simple models, cross-validation, escalation at low confidence |
 | The judge misreads Filipino | A separate agreement bar on Filipino answers, human grading of a sample, and PPI correction |
+| Retrieval misses so often that routing cannot matter (RS-11: 26–47% of answers said the sources did not cover the question) | Recall@5 of gold statutes under C2 is an M0 gate reading; P4.2 pilots separate statute and passage lists and a passage budget of "up to 3" |
+| The cost side of H2 has little room (RS-11: always-R3 took 25–69% more seconds than always-R1, with input tokens within 3%) | The M0 run measures the cost ratios; the M0 gate decides whether H2's cost claim stays a test or is reported as a description |
+| L3's need for a decision is partly made by the rubric and the graph | H1 with and without L3; the lawyer's mark on test; partial credit reported |
+| Rubrics rest on provisions that later laws replaced | The lawyer's validity pass before full-scale P2.1; the claim is "grounded in the corpus" |
 
-Ethics: every answer carries a not-legal-advice line, questions contain no personal data, and scraping follows each site's terms.
+Ethics: every answer carries a not-legal-advice line, questions contain no personal data, and scraping follows each site's terms. ETHICS.md also covers the people who review and grade, and how AI assistance was used in building the system.
