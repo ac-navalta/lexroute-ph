@@ -59,6 +59,7 @@ FIXED_JSON: dict[str, dict] = {
 
 _SOURCE_ID = re.compile(r"^\[([A-Z][A-Z0-9]*-[0-9A-Za-z-]+)\]", re.MULTILINE)
 _ANY_ID = re.compile(r"\[([A-Z][A-Z0-9]*-[0-9A-Za-z-]+)\]")
+_RESTS_ON = re.compile(r"resting on ([A-Z][A-Z0-9]*-[0-9A-Za-z-]+)")
 _BAND = re.compile(r"^CODE-SWITCHING LEVEL: (low|mid|high)$", re.MULTILINE)
 
 # Stage B, Filipino, by target band (each lands in its band; FAKE-0 has a digit, so the
@@ -85,8 +86,10 @@ def stub_stage_a(prompt: str) -> str | None:
         return None
     ids = (ids * 2)[: max(2, min(len(ids), 4))]
     reply = dict(FIXED_JSON["qgen_a"])
+    # Each point names its source in words, so the stub check can tell what a point needs
+    # when the prompt shows the points without their source IDs (check_v2).
     reply["answer_points"] = [
-        {"point": f"FAKE STUB point {i}", "source": c} for i, c in enumerate(ids, 1)
+        {"point": f"FAKE STUB point {i} resting on {c}", "source": c} for i, c in enumerate(ids, 1)
     ]
     return json.dumps(reply, ensure_ascii=False)
 
@@ -95,7 +98,7 @@ def stub_check(prompt: str) -> str | None:
     """Supported only if every required point's source is among the prompt's sources."""
     given = set(_SOURCE_ID.findall(_block(prompt, "SOURCES:", "REQUIRED POINTS:")))
     points = _block(prompt, "REQUIRED POINTS:", "\n\nFor each")
-    needed = _ANY_ID.findall(points)
+    needed = _ANY_ID.findall(points) + _RESTS_ON.findall(points)
     if not needed:
         return None
     ok = all(n in given for n in needed)

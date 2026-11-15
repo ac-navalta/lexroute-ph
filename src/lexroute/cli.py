@@ -183,7 +183,7 @@ COMMANDS: tuple[Command, ...] = (
             Arg(
                 ("--prompts",),
                 {
-                    "choices": ("v1", "v2"),
+                    "choices": ("v1", "v2", "v3"),
                     "default": "v1",
                     "help": "the prompt set the seeds use (default v1)",
                 },
@@ -280,6 +280,25 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--by",), {"choices": ("writer",), "default": "writer", "help": "writer"}),
         ),
         handler="questions_report",
+    ),
+    Command(
+        ("questions", "words"),
+        "P2.4a",
+        "write Filipino questions one word per row for the code-switch hand check, or score one",
+        (
+            VERSION,
+            Arg(("--n",), {"type": int, "default": 50, "help": "questions to draw (default 50)"}),
+            Arg(
+                ("--score",),
+                {
+                    "metavar": "FILE",
+                    "help": "a hand-tagged copy of the file: print how far the counter and "
+                    "the person agree (writes nothing)",
+                },
+            ),
+            CONFIG,
+        ),
+        handler="questions_words",
     ),
     Command(
         ("questions", "carry"),
@@ -1315,6 +1334,43 @@ def _questions_report(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _questions_words(ns: argparse.Namespace) -> int:
+    from lexroute.config import ConfigError, load_config
+    from lexroute.questions import DATA as QDATA
+    from lexroute.questions import load_seeds, words
+
+    if err := _version_error(ns.version):
+        return _fail(err)
+    if ns.score:
+        try:
+            lines = words.score(words.read(Path(ns.score)))
+        except (FileNotFoundError, ValueError) as e:
+            return _fail(str(e))
+        for line in lines:
+            print(line)
+        return 0
+    out = QDATA / f"cs_words_{ns.version}.csv"
+    try:
+        cfg = load_config(ns.config).config
+        chosen = words.sample(load_seeds(ns.version), ns.n, cfg.seed)
+    except (ConfigError, FileNotFoundError, ValueError) as e:
+        return _fail(str(e))
+    records = words.rows(chosen)
+    if ns.dry_run:
+        print(f"would write {len(records)} words of {len(chosen)} questions to {out}")
+        return 0
+    try:
+        words.write(out, records)
+    except FileExistsError as e:
+        return _fail(str(e))
+    print(
+        f"wrote {out}: {len(records)} words of {len(chosen)} Filipino questions (seed {cfg.seed})"
+    )
+    print("each tagger fills the `hand` column of their own copy with EN or TL (RG-04), then:")
+    print(f"  lexroute questions words --version {ns.version} --score <their copy>")
+    return 0
+
+
 def _sheet_args(ns: argparse.Namespace):
     from lexroute.questions import load_seeds
 
@@ -1507,6 +1563,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "questions_stage_b": _questions_stage_b,
     "questions_check": _questions_check,
     "questions_report": _questions_report,
+    "questions_words": _questions_words,
     "sheet_push": _sheet_push,
     "sheet_pull": _sheet_pull,
 }

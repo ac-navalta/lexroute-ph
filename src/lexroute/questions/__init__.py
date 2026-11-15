@@ -18,6 +18,11 @@ from lexroute.schemas import HistoryEntry, Seed
 
 DATA = Path("data")
 CARDS = Path("docs/cards")
+# Prompt sets (Build specs: Prompt sets). Set v3 is set v2 with the check prompt `check_v2`,
+# whose required points are shown without their source IDs (added 2026-11-15).
+PROMPT_SETS = ("v1", "v2", "v3")
+BRIEF_SETS = ("v2", "v3")  # Stage A writes the brief; the v2 banned terms and L3 rules apply
+CHECK_PROMPT = {"v1": "check_v1", "v2": "check_v1", "v3": "check_v2"}
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 

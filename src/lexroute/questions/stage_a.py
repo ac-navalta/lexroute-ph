@@ -22,14 +22,18 @@ from collections import Counter
 from dataclasses import dataclass
 
 from lexroute.index.bm25 import STOPWORDS as BM25_STOPWORDS
-from lexroute.questions import fill, load_prompt, note
+from lexroute.questions import BRIEF_SETS, fill, load_prompt, note
 from lexroute.questions.plan import Article, shares_run, words
 from lexroute.questions.writers import CallLog, current_try, json_call, stage_done
 from lexroute.schemas import AnswerPoint, DecisionPassage, Seed, StageA
 
 PROMPT = "qgen_a_v1"
 PROMPT_OOS = "qgen_oos_v1"
-PROMPTS = {"v1": ("qgen_a_v1", "qgen_oos_v1"), "v2": ("qgen_a_v2", "qgen_oos_v2")}
+PROMPTS = {
+    "v1": ("qgen_a_v1", "qgen_oos_v1"),
+    "v2": ("qgen_a_v2", "qgen_oos_v2"),
+    "v3": ("qgen_a_v2", "qgen_oos_v2"),  # set v3 changes only the check prompt
+}
 TOP_TERMS = 8
 SOURCE_RUN = 8  # Build specs, Every tunable number: Stage A source-run guard (set v2)
 KEY_FACTS = (2, 3)
@@ -203,7 +207,7 @@ def reply_problem(seed: Seed, data, banned: list[str], sources: str = "") -> str
         return "the situation names an article, the Code or a source ID"
     if hits := contains_banned(situation, banned):
         return f"the situation uses banned terms: {', '.join(hits)}"
-    if seed.provenance.prompts == "v2" and (problem := _brief_problem(data, banned, sources)):
+    if seed.provenance.prompts in BRIEF_SETS and (problem := _brief_problem(data, banned, sources)):
         return problem
     if seed.out_of_scope:
         return None
@@ -217,7 +221,7 @@ def reply_problem(seed: Seed, data, banned: list[str], sources: str = "") -> str
         if p.get("source") not in allowed:
             return f"an answer point cites {p.get('source')!r}, not one of the seed's sources"
     if (
-        seed.provenance.prompts == "v2"
+        seed.provenance.prompts in BRIEF_SETS
         and seed.spec.level in ("L2", "L3")
         and len({p["source"] for p in points}) < 2
     ):
@@ -274,7 +278,7 @@ def run_seed(
         answer_points=points,
         banned_terms=banned,
     )
-    if seed.provenance.prompts == "v2":
+    if seed.provenance.prompts in BRIEF_SETS:
         seed.stage_a.ask = data["ask"].strip()
         seed.stage_a.key_facts = [f.strip() for f in data["key_facts"]]
     note(

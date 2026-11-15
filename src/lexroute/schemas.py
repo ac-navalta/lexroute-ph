@@ -259,7 +259,7 @@ class GenCall(Record):
 
 class SeedProvenance(Record):
     corpus_version: str | None = None
-    prompts: Literal["v1", "v2"] = "v1"  # the prompt set (Build specs, Prompt sets)
+    prompts: Literal["v1", "v2", "v3"] = "v1"  # the prompt set (Build specs, Prompt sets)
     planned_after: str | None = None  # `questions plan --after vA`: the M0 rerun (P2.4a)
     segmentation: Literal["cues", "fallback"] | None = None  # L3 seeds: the decision's
     stage_a_units: list[str] = Field(default_factory=list)

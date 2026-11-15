@@ -9,8 +9,13 @@
 * **Rate limit.** One request at a time, at least `min_interval` seconds apart
   per host; a longer robots.txt Crawl-delay wins.
 * **Cache.** Every page is saved raw under the cache root, mirroring the URL
-  path, and is never fetched twice or overwritten. A cache hit reports the
-  time the page was saved (the file's modification time) as `fetched_at`.
+  path, and is never fetched twice or overwritten. It is written to a `.part`
+  file and then moved into place, so a stopped crawl never leaves half a page
+  in the cache. A cache hit reports the time the page was saved (the file's
+  modification time) as `fetched_at`. A copy made with a tool that resets file
+  times would change that, so archives of `data/raw/` are made with tar, which
+  keeps them; the scrape log and `sources.csv` hold the first fetch time of
+  every page a version uses.
 * **Retry once, transient failures only.** A network error (including a
   response cut off mid-transfer, http.client.IncompleteRead), HTTP 429 or 5xx is
   retried once after `backoff` seconds (or the server's Retry-After). Any other
@@ -210,8 +215,13 @@ class Fetcher:
             code = resp.status if resp is not None else None
             if resp is not None and resp.status == 200:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                with open(path, "xb") as f:  # add-only: never overwrite
-                    f.write(resp.body)
+                # Written whole or not at all: to a `.part` file first, then moved into
+                # place. A stop in mid-write used to leave a cut-off page that the cache
+                # then trusted for good. Add-only still holds: `fetch` returns a cached
+                # page before it ever gets here, so this never replaces one.
+                part = path.with_name(path.name + ".part")
+                part.write_bytes(resp.body)
+                part.replace(path)
                 digest = sha256_bytes(resp.body)
                 return FetchResult(url, "ok", 200, attempt, now_iso(), str(path), digest, False)
             if not _transient(resp):

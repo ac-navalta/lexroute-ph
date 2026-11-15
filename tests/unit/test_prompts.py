@@ -19,6 +19,7 @@ HEADS = {
     "qgen_b_en_v2": "**Stage B, English: `qgen_b_en_v2.txt`**",
     "qgen_b_fil_v2": "**Stage B, Filipino: `qgen_b_fil_v2.txt`**",
     "check_v1": "### Necessity and answerability check: `check_v1.txt`",
+    "check_v2": "**From prompt set v3: `check_v2.txt`**",
     "rewrite_v1": "### R2 rewrite: `rewrite_v1.txt`",
     "hyde_v1": "### R2 HyDE: `hyde_v1.txt`",
     "decompose_v1": "### R3 decomposition: `decompose_v1.txt`",

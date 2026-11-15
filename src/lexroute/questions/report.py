@@ -8,8 +8,9 @@ bars on its own seeds (Design, How the models are chosen).
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from lexroute.eval.stats import cohen_kappa, wilson
 from lexroute.questions import now
 from lexroute.questions.checks import CHECK_NAMES
 from lexroute.schemas import Rating, Seed
@@ -113,6 +114,8 @@ class WriterBars:
     equivalent: float | None
     n_rated: int
     strict_equivalent: float | None = None  # the M0 rerun's comparison with v0b (RG-03)
+    # (successes, out of) behind each share, for the intervals the report prints.
+    counts: dict[str, tuple[int, int]] = field(default_factory=dict)
 
     def results(self) -> list[tuple[str, str, bool | None]]:
         """(bar, value, cleared) for the five bars; cleared is None when not measured yet."""
@@ -190,6 +193,19 @@ def writer_bars(seeds: list[Seed], writer: str) -> WriterBars:
         equivalent=share(sum(eq), len(eq)),
         n_rated=min(len(en), len(fil), len(eq)),
         strict_equivalent=share(sum(strict), len(strict)),
+        counts={
+            "First-try pass": (
+                sum(s.checks.by_try[0].status == "PASS" for s in checked),
+                len(checked),
+            ),
+            "Filipino in band within two tries": (
+                sum(any(t.band_match for t in s.checks.by_try[:2]) for s in banded),
+                len(banded),
+            ),
+            "Rejected as unnatural, English": (sum(v == "reject" for v in en), len(en)),
+            "Rejected as unnatural, Filipino": (sum(v == "reject" for v in fil), len(fil)),
+            "Pairs equivalent": (sum(eq), len(eq)),
+        },
     )
 
 
@@ -357,9 +373,125 @@ def writer_report(seeds: list[Seed], version: str, writers: list[str]) -> str:
     ]
     for w in writers:
         lines += band_table(seeds, w)
+    lines += ["", "## How sure these numbers are", ""]
+    lines += interval_lines(bars)
+    lines += ["", "## How far the first two raters agreed", ""]
+    lines += agreement_lines(seeds)
     lines += ["", "## How lenient each writer is with its own seeds", ""]
     lines += leniency_lines(seeds, writers)
     return "\n".join(lines) + "\n"
+
+
+def interval_lines(bars: list[WriterBars]) -> list[str]:
+    """Each share with its count and 95% Wilson interval: the range of true shares the count
+    is compatible with. The bars are applied to the share itself (the rule was fixed that
+    way); the interval shows how much a small batch can tell."""
+    rows = [
+        "Each share with the count behind it and its 95% interval (Wilson): the range of true "
+        "shares this count is compatible with. The bar is applied to the share, as the rule "
+        "says; an interval that crosses the bar means a batch this size cannot settle it "
+        "alone.",
+        "",
+        "| Writer | Share | Count | 95% interval |",
+        "| --- | --- | --- | --- |",
+    ]
+    for b in bars:
+        for name, (k, n) in b.counts.items():
+            ci = wilson(k, n)
+            span = "–" if ci is None else f"{100 * ci[0]:.0f}% to {100 * ci[1]:.0f}%"
+            rows.append(f"| {b.writer} | {name} | {k} of {n} ({pct(share(k, n))}) | {span} |")
+    return rows
+
+
+def first_two(seed: Seed) -> tuple[Rating, Rating] | None:
+    """The seed's first two raters' ratings (its assigned pair; `review.reviewer` lists the
+    raters in settling order, the pair first), or None before both have rated."""
+    names = (seed.review.reviewer or "").split("+")
+    by = {r.rater: r for r in seed.review.ratings}
+    if len(names) < 2 or names[0] not in by or names[1] not in by:
+        return None
+    return by[names[0]], by[names[1]]
+
+
+def agreement_lines(seeds: list[Seed]) -> list[str]:
+    """Agreement between each seed's first two raters, before any settling vote: the share
+    of seeds on which they gave the same judgment, and Cohen's kappa (agreement beyond
+    chance; undefined, shown as a dash, when a pair gave one and the same answer to every
+    seed). Rejects are rare, so kappa on them swings on one or two seeds."""
+    pairs: dict[str, list[tuple[Rating, Rating]]] = {}
+    for s in seeds:
+        two = first_two(s)
+        if two is not None:
+            pairs.setdefault(f"{two[0].rater}+{two[1].rater}", []).append(two)
+    if not pairs:
+        return ["Not measured yet: no seed has ratings from two raters."]
+    items = (
+        ("English: reject or not", lambda r: None if r.naturalness_en is None
+         else r.naturalness_en == "reject"),
+        ("Filipino: reject or not", lambda r: None if r.naturalness_fil is None
+         else r.naturalness_fil == "reject"),
+        ("Equivalent: yes or no", lambda r: r.equivalent),
+    )  # fmt: skip
+    rows = [
+        "Before any settling vote. Agreement is the share of seeds on which the two gave the "
+        "same judgment; kappa is agreement beyond chance (1 is perfect, 0 is chance; a dash "
+        "means it is undefined because the pair gave one answer to every seed). Rejects are "
+        "rare, so kappa on them moves a lot with one or two seeds.",
+        "",
+        "| Raters | Seeds | " + " | ".join(name for name, _ in items) + " |",
+        "| --- | --- | " + " | ".join("---" for _ in items) + " |",
+    ]
+    groups = [*sorted(pairs.items()), ("all pairs", [t for ts in pairs.values() for t in ts])]
+    for name, twos in groups:
+        cells = []
+        for _, get in items:
+            both = [(get(a), get(b)) for a, b in twos]
+            both = [(x, y) for x, y in both if x is not None and y is not None]
+            if not both:
+                cells.append("–")
+                continue
+            xs, ys = [x for x, _ in both], [y for _, y in both]
+            k = cohen_kappa(xs, ys)
+            agree = share(sum(x == y for x, y in both), len(both))
+            cells.append(f"{pct(agree)} (kappa {'–' if k is None else f'{k:.2f}'})")
+        rows.append(f"| {name} | {len(twos)} | " + " | ".join(cells) + " |")
+    return rows
+
+
+def planned_level(seed: Seed) -> str:
+    """The level the plan gave the seed: a relabelled seed's `spec.level` is L1 now, and its
+    history says what it was."""
+    for h in seed.history:
+        if h.step == "P2.4" and h.change.startswith("relabelled L"):
+            return h.change.split()[1]
+    return seed.spec.level
+
+
+def level_lines(seeds: list[Seed]) -> list[str]:
+    """What became of the seeds of each planned level and target band. A level or band that
+    loses many seeds ends up under-represented, and the seeds that survive are the ones the
+    writer found easy, so the losses are reported, not only the survivors."""
+    rows = [
+        "By the level the plan gave each seed (a relabelled seed counts under its planned "
+        "level) and by target band. Seeds that are dropped never reach the raters or a run, "
+        "so a level that loses many is thinner than planned.",
+        "",
+        "| Group | Seeds | PASS | Relabelled to L1 | DROP | Other | Share lost (DROP) |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    ins = [s for s in seeds if not s.out_of_scope]
+    groups = [(lv, [s for s in ins if planned_level(s) == lv]) for lv in ("L1", "L2", "L3")]
+    groups += [(f"band {b}", [s for s in ins if s.spec.fil_band_target == b]) for b in BANDS]
+    for name, mine in groups:
+        relabelled = sum(planned_level(s) != s.spec.level for s in mine)
+        dropped = sum(s.checks.status == "DROP" for s in mine)
+        passed = sum(s.checks.status == "PASS" for s in mine)
+        other = len(mine) - passed - dropped
+        rows.append(
+            f"| {name} | {len(mine)} | {passed} | {relabelled} | {dropped} | {other} | "
+            f"{pct(share(dropped, len(mine)))} |"
+        )
+    return rows
 
 
 def strict_line(b: WriterBars) -> str:
@@ -496,6 +628,8 @@ def check_report(
     ]
     lines += ["", "## Relabelled and dropped", ""]
     lines += [f"- {sid}: {h.change}" for sid, h in changed] or ["None."]
+    lines += ["", "## What became of each level and band", ""]
+    lines += level_lines(seeds)
     lines += [
         "",
         "## Highest overlap with the source (top 10% per language, look at each)",

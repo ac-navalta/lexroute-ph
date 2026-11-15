@@ -19,7 +19,7 @@ import numpy as np
 
 from lexroute.llm.base import LLMBackend
 from lexroute.progress import Progress
-from lexroute.questions import fill, load_prompt, note
+from lexroute.questions import CHECK_PROMPT, fill, load_prompt, note
 from lexroute.questions.codeswitch import count, language_of
 from lexroute.questions.overlap import rouge_l, top_share
 from lexroute.questions.plan import Article
@@ -27,7 +27,7 @@ from lexroute.questions.stage_a import contains_banned
 from lexroute.questions.writers import CallLog, StopRun, json_call, other_writer
 from lexroute.schemas import AnswerPoint, DecisionPassage, LlmVote, Seed, TryResult
 
-PROMPT = "check_v1"
+PROMPT = "check_v1"  # prompt sets v1 and v2; set v3 uses check_v2 (CHECK_PROMPT)
 NEAR_DUPLICATE = 0.90
 MAX_TRIES = 3
 CHECK_NAMES = (
@@ -88,13 +88,25 @@ def gold_groups(seed: Seed, ctx: Context) -> dict[str, list[str]]:
     return groups
 
 
+def prompt_of(seed: Seed) -> str:
+    """The check prompt of the seed's prompt set (`check_v1`, or `check_v2` from set v3)."""
+    return CHECK_PROMPT[seed.provenance.prompts]
+
+
 def check_prompt(seed: Seed, uids: list[str], ctx: Context) -> str:
+    """Under `check_v1` each required point carries its source ID (`point [CC-1670]`). For the
+    necessity check that gives the answer away: shown one source, the checker can see that a
+    point is tagged with the other one. From `check_v2` (prompt set v3) the points are shown
+    bare, so the verdict rests on what the sources say."""
+    name = prompt_of(seed)
     sources = "\n\n".join(f"[{c}] {t}" for c, t in (unit_text(u, ctx) for u in uids))
+    tagged = name == PROMPT
     points = "\n".join(
-        f"{i}. {p.point} [{p.source}]" for i, p in enumerate(seed.stage_a.answer_points, 1)
+        f"{i}. {p.point}" + (f" [{p.source}]" if tagged else "")
+        for i, p in enumerate(seed.stage_a.answer_points, 1)
     )
     return fill(
-        load_prompt(PROMPT), question=seed.questions.EN.text, sources=sources, answer_points=points
+        load_prompt(name), question=seed.questions.EN.text, sources=sources, answer_points=points
     )
 
 
@@ -109,8 +121,9 @@ def vote(seed: Seed, checker: str, ctx: Context) -> LlmVote | None:
     backend = ctx.backends[checker]
     groups = gold_groups(seed, ctx)
     every = [u for uids in groups.values() for u in uids]
+    name = prompt_of(seed)
     data, problem = json_call(
-        ctx.log, backend, seed, "check", PROMPT, check_prompt(seed, every, ctx), _reply_problem
+        ctx.log, backend, seed, "check", name, check_prompt(seed, every, ctx), _reply_problem
     )
     if data is None:
         ctx.llm_failures.append((seed.seed_id, f"{checker}: answerability: {problem}"))
@@ -125,7 +138,7 @@ def vote(seed: Seed, checker: str, ctx: Context) -> LlmVote | None:
                 backend,
                 seed,
                 "check",
-                PROMPT,
+                name,
                 check_prompt(seed, uids, ctx),
                 _reply_problem,
             )

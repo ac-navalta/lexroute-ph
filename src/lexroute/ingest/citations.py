@@ -14,7 +14,12 @@ Recognised forms (case-insensitive), for the M0 sources:
   a longer range keeps its two ends). An article number with no Civil Code named
   next to it is not counted (it may belong to another law, e.g. the Family Code),
   nor is "Civil Code, Article 26 of the Family Code": a number with its own "of"
-  belongs to the law named there.
+  belongs to the law named there. The short form "NCC" (New Civil Code) counts
+  wherever "Civil Code" may stand: "Art. 1191, NCC", "Article 1191 of the NCC",
+  "NCC, Art. 1191" (added 2026-11-15). Known misses, left on purpose because the
+  sentence before would have to be read: "Article 1456 of the same Code",
+  "Article 448 thereof", and "The Civil Code is clear. Article 1403 provides ...".
+  What they cost is measured by review guide RG-05 (recall on 10 decisions).
 * Rule 70 of the Rules of Court: "Rule 70, Section 2", "Section 2, Rule 70",
   "Section 2 of Rule 70" -> ROC70-2.
 * RA 9653: "Section 9 of Republic Act No. 9653", "Sec. 9, R.A. No. 9653" -> RA9653-9.
@@ -36,7 +41,9 @@ _SEP = rf"(?:,\s*(?:and|or|{_REL})?|and|or|&|to|[-–]|{_REL})\s*(?:{_ART}\s*)?"
 # by "Civil Code" fails at once instead of backtracking exponentially.
 _LIST = rf"(?>{_ITEM}(?:\s*{_SEP}{_ITEM})*)"
 _ARTS = rf"\b{_ART}\s*({_LIST})"
-_CIVIL = r"(?:new\s+|philippine\s+)?civil\s+code(?:\s+of\s+the\s+philippines)?"
+# "NCC" (New Civil Code) is the usual short form in decisions and their footnotes
+# ("Art. 1191, NCC"); added 2026-11-15, where the link regex found none of them.
+_CIVIL = r"(?:(?:new\s+|philippine\s+)?civil\s+code(?:\s+of\s+the\s+philippines)?|NCC\b)"
 
 _OF = r"of\s+(?:the\s+|our\s+)?"
 _CC_AFTER = re.compile(rf"{_ARTS}(?:\s*,\s*(?:{_OF})?|\s+{_OF}){_CIVIL}", re.I)

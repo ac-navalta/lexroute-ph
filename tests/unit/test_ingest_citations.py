@@ -48,6 +48,14 @@ from lexroute.ingest.citations import civil_relevance, find_citations, unique
         ("Article 2208 (11) of the Civil Code", ["CC-2208"]),
         ("Article 2208(2) of the Civil Code", ["CC-2208"]),
         ("Article 1724 and Article 1725 of the Civil Code", ["CC-1724", "CC-1725"]),
+        # "NCC", the usual short form in decisions and footnotes (added 2026-11-15)
+        ("as provided in Art. 1191, NCC", ["CC-1191"]),
+        ("Article 1191 of the NCC", ["CC-1191"]),
+        ("NCC, Arts. 19 and 21", ["CC-19", "CC-21"]),
+        ("the NCCP ruling under Article 5 of the Labor Code", []),  # not the word NCC
+        # Known misses: the sentence before would have to be read (RG-05 measures them)
+        ("Article 1456 of the same Code", []),
+        ("Article 448 thereof", []),
     ],
 )  # fmt: skip
 def test_forms(text, cites):
