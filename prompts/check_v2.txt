@@ -1,0 +1,11 @@
+You check whether some legal sources are enough to answer a question.
+
+QUESTION: {question}
+SOURCES:
+{sources}
+REQUIRED POINTS:
+{answer_points}
+
+For each required point, decide whether the sources ALONE fully support it.
+Return only JSON:
+{"points": [{"point": "...", "supported": true}], "all_supported": true}

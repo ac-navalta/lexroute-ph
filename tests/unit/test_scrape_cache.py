@@ -197,3 +197,16 @@ def test_robots_fetched_once_per_host(tmp_path):
     f.fetch(f"{HOST}/b.html")
     assert sum(u.endswith("robots.txt") for u, _ in client.calls) == 1
     assert f.requests == 3
+
+
+def test_a_page_is_written_whole_or_not_at_all(tmp_path):
+    """The page goes to a `.part` file and is then moved into place (2026-11-15). A leftover
+    `.part` from a stopped crawl is not a cache hit: the page is fetched again."""
+    body = b"<html>FAKE page</html>"
+    f, client, _ = make(tmp_path, {f"{HOST}/a.html": page(body)})
+    target = cache_path(tmp_path / "raw", f"{HOST}/a.html")
+    target.parent.mkdir(parents=True)
+    target.with_name(target.name + ".part").write_bytes(b"<html>FAKE pa")  # a cut-off write
+    r = f.fetch(f"{HOST}/a.html")
+    assert r.ok and not r.from_cache and target.read_bytes() == body
+    assert not target.with_name(target.name + ".part").exists()

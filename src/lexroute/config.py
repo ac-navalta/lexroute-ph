@@ -247,10 +247,23 @@ def check_iterations(r3: R3Cfg) -> None:
         )
 
 
+def check_abstain(abstain: AbstainCfg) -> None:
+    """No threshold until P4.5 fixes the evidence score (Build specs: Context assembly and
+    abstention, item 6). Today's score divides by the number of lists a route fuses, so its
+    ceiling is 1.00 for R1, 0.67 for R2 and 0.29 for R3 with three sub-queries: one threshold
+    would abstain by route, not by evidence."""
+    if abstain.threshold is not None:
+        raise ConfigError(
+            f"abstain.threshold is {abstain.threshold}: only null (never abstain) is accepted "
+            "until P4.5 chooses an evidence score that means the same in every route"
+        )
+
+
 def require_runnable(cfg: Config) -> Condition:
     """The checks `lexroute run` makes before it registers a run."""
     check_reranker(cfg.retrieval)
     check_iterations(cfg.r3)
+    check_abstain(cfg.abstain)
     if cfg.condition is None:
         raise ConfigError("config has no condition; set `condition: C0` ... `C7`")
     if cfg.condition == "C8":

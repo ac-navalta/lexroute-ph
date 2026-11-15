@@ -49,7 +49,7 @@ DISCLAIMER: dict[str, str] = {
     "FIL": "Ito ay impormasyong legal, hindi legal na payo.",
 }
 _QUOTES = "\"'\u201c\u201d\u2018\u2019"
-_BEFORE = rf"[\s*_{_QUOTES}\u2014\u2013>(-]*"  # what may open the line: no ")" from the answer
+_BEFORE = rf"(?P<pre>[\s*_{_QUOTES}\u2014\u2013>(-]*)"  # what may open the line: no ")"
 _AFTER = rf"[\s*_{_QUOTES})]*[.!]?[\s*_{_QUOTES})]*"
 _LINES = (
     r"this is legal information,? not legal advice",
@@ -59,12 +59,25 @@ _CLOSING = re.compile(rf"{_BEFORE}(?:{'|'.join(_LINES)}){_AFTER}\Z", re.IGNORECA
 
 
 def close_with_disclaimer(text: str, lang: Lang) -> str:
-    """Remove the reply's own closing disclaimer(s), in either language, and end it with the
-    disclaimer in the question's language after a blank line."""
+    """Remove the reply's own closing disclaimer(s), in either language, when each is a
+    sentence of its own, and end the reply with the disclaimer in the question's language
+    after a blank line."""
     body = text.rstrip()
-    while (m := _CLOSING.search(body)) is not None:
+    while (m := _CLOSING.search(body)) is not None and _own_sentence(body, m):
         body = body[: m.start()].rstrip()
     return f"{body}\n\n{DISCLAIMER[lang]}" if body else DISCLAIMER[lang]
+
+
+def _own_sentence(body: str, m: re.Match[str]) -> bool:
+    """Whether the matched disclaimer is a sentence of its own: it opens the reply or a line,
+    or follows something that ends a sentence (a full stop, a closing bracket of a citation,
+    a quote). When a word or a comma comes straight before it ("Tandaan na ito ay
+    impormasyong legal, ..."), it is part of the model's own sentence and stays, so cutting
+    it never leaves half a sentence behind."""
+    before = body[: m.start()]
+    if not before or "\n" in m.group("pre"):
+        return True
+    return not (before[-1].isalnum() or before[-1] in ",;")
 
 
 def question_seed(seed: int, question_id: str) -> int:
@@ -80,9 +93,10 @@ class Answer:
 
 
 class Generator:
-    def __init__(self, backend: LLMBackend, cfg: Config):
+    def __init__(self, backend: LLMBackend, cfg: Config, entry: ModelEntry | None = None):
         self.backend = backend
         self.cfg = cfg
+        self.entry = entry  # the model's configs/models.yaml entry (the run manifest records it)
         self.prompt = prompt_name(cfg.prompts.answer)
         self.template = load_prompt(self.prompt)
 
@@ -95,11 +109,12 @@ class Generator:
         return self.cfg.generator.aux_thinking
 
     def start_question(self, question_id: str) -> None:
-        """Set the sampling seed every call for this question uses (decoding: model_card)."""
+        """Set the sampling seed every call for this question uses (decoding: model_card),
+        and the seed a helper call's retries sample from (either decoding)."""
         g = self.cfg.generator
-        self.backend.seed = (
-            question_seed(self.cfg.seed, question_id) if g.decoding == "model_card" else None
-        )
+        seed = question_seed(self.cfg.seed, question_id)
+        self.backend.seed = seed if g.decoding == "model_card" else None
+        self.backend.retry_seed = seed  # a helper call's retries sample from this seed
 
     def answer(self, question: str, lang: Lang, context: str | None, *, abstained: bool) -> Answer:
         if abstained:
@@ -152,7 +167,7 @@ def make_generator(
     else:
         llm = get_backend("api", entry=entry)
         llm.max_output_tokens = g.max_output_tokens
-    return Generator(llm, cfg)
+    return Generator(llm, cfg, entry)
 
 
 # The run log: checkpoint and resume ------------------------------------------------------

@@ -11,6 +11,7 @@ from lexroute.llm.base import (
     LLMResponse,
     call_json,
     prompt_key,
+    read_json,
     to_messages,
 )
 
@@ -21,6 +22,7 @@ __all__ = [
     "call_json",
     "get_backend",
     "prompt_key",
+    "read_json",
     "to_messages",
 ]
 

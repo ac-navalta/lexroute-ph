@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from lexroute.questions import note
+from lexroute.questions import BRIEF_SETS, note
 from lexroute.questions.report import settle
 from lexroute.schemas import Rating, Seed
 
@@ -66,7 +66,7 @@ COLUMNS_V2 = SPEC + STAGE_A_V2 + STAGE_B + CHECKS + SPLIT + REVIEW
 
 
 def columns_for(seeds: list[Seed]) -> list[str]:
-    return COLUMNS_V2 if any(s.provenance.prompts == "v2" for s in seeds) else COLUMNS
+    return COLUMNS_V2 if any(s.provenance.prompts in BRIEF_SETS for s in seeds) else COLUMNS
 
 
 PEOPLE = set(REVIEW) | {"fil_text"}  # what people may change in the review tab

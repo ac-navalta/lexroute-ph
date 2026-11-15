@@ -36,13 +36,15 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 ## Splits and the test seal
 
 - **Split names:** `train`, `dev`, `test`, plus `m0` for M0-scale seeds. An M0 seed joins train only if every gold unit is byte-identical in v1 (`questions carry`); never test.
-- **The seal:** any file whose name starts with `test_` is sealed. Code refuses to read it unless it passes `sealed_test_ok=True`, which only the P6 test run and P7 scoring may do.
+- **The seal:** any file whose name starts with `test_` is sealed. Code refuses to read it unless it passes `sealed_test_ok=True`, which only the P6 test run and P7 scoring may do. The unsplit `questions_vN.jsonl` holds the test seeds too, so every reader outside question generation loads seeds with `io.read_unsealed_seeds`, which withholds the test rows under the same flag; a test fails if a module reads seeds any other way (added 2026-11-15).
 
 ## Runs and the registry
 
 - **Run IDs:** condition\_split\_date\_commit, e.g. `C3_m0_20261110_a1b2c3d` (date `YYYYMMDD`, 7-character commit). Resuming a run keeps its ID. A new run that would reuse an ID gets `_2`, `_3`, …
 - **Register first:** every run adds its row to `runs/registry.csv` with status `running` before it starts, then sets `done` or `failed`. Rows are never deleted.
 - **Hardware:** the GPU name from `nvidia-smi`, or the API model ID, read at run start.
+- **The run manifest:** `runs/<run_id>.manifest.json`, written once at registration: the code commit, the installed packages, each prompt's fingerprint, the model's `models.yaml` entry and the data files' fingerprints. `--resume` is refused when any of them changed (Build specs, *Run manifest*; added 2026-11-15). A `code_tag` ending in `-dirty` means the run came from a checkout with uncommitted changes; a thesis run never has it, because Colab installs a tag.
+- **One session at a time on a Drive folder** (added 2026-11-15). The registry is one file, and Drive shows another session's writes late. Two Colab sessions on the same `lexroute-ph/` folder can take the same run ID or drop each other's rows, so runs are started one session at a time: finish (or stop) one model's session before starting the next. A new run refuses to start if the log file of its ID already exists without a registry row.
 
 ## Gates, tags and code
 
@@ -52,7 +54,7 @@ A **unit** is one retrievable piece of text. A **cite\_id** is what an answer ci
 - **Random seed:** `2026`, stored as `seed` in `configs/base.yaml`. Frozen at P0.2.
 - **Configs:** `configs/base.yaml` plus one `cN.yaml` per condition that sets `condition` and only what differs.
 - **Dates and times:** ISO 8601. Timestamps are UTC with a `Z`, e.g. `2026-11-03T16:10:42Z`.
-- **Prompts:** `prompts/<name>_vN.txt`. Once used in a registered run, a prompt is never edited; a change goes into `_v(N+1)`.
+- **Prompts:** `prompts/<name>_vN.txt`. Once used in a registered run, a prompt is never edited; a change goes into `_v(N+1)`. Question prompt sets: `v1`, `v2`, and `v3` (set `v2` with `check_v2`; every new question version uses `v3`).
 
 ## Models (P2, P3.6, P4.3, P4.4; agreed 2026-11-06)
 
@@ -79,7 +81,7 @@ The algorithm is in Build specs (*Code-switch ratio*); this section records its 
 
 **The word lists**
 
-- [x] **Tagalog wordlist:** wordfreq 3.1.1, the Filipino list (`fil`, the "small" list, 30,270 words), read with `zipf_frequency(word, "fil")`. Code: Apache-2.0. Data: CC BY-SA 4.0, as wordfreq's README states (it credits the sources it was built from). The data ships inside the package, and `uv.lock` pins 3.1.1, so the same word always gets the same score.
+- [x] **Tagalog wordlist:** wordfreq 3.1.1, the Filipino list (`fil`, the "small" list, 30,270 words), read with `zipf_frequency(word, "fil")`. Code: Apache-2.0. Data: CC BY-SA 4.0, as wordfreq's README states (it credits the sources it was built from). The data ships inside the package. `pyproject.toml` pins `wordfreq==3.1.1` (and `lingua-language-detector==2.1.1`) exactly, so the laptops (through `uv.lock`) and Colab (through pip, which does not read the lockfile) count with the same lists, and the same word always gets the same score (pinned exactly on 2026-11-15; before that only `uv.lock` held the version).
 - [x] **English wordlist:** wordfreq 3.1.1, the English list (`en`), read with `zipf_frequency(word, "en")`. Same licences.
 - [x] **Language ID for leftover words and the whole-question check:** lingua 2.1.1 (`lingua-language-detector`, Apache-2.0), limited to English and Tagalog, offline.
 
@@ -110,6 +112,8 @@ The algorithm is in Build specs (*Code-switch ratio*); this section records its 
 | napa | was made to | English *Napa* |
 | e | particle (*e kasi*) | Single letter |
 | nay | mother (*Nay*) | English *nay* |
+
+How often the counter agrees with a person is measured by the hand check (review guide RG-04, `lexroute questions words`).
 
 Known misses (listed in review guide RG-03 so reviewers don't re-report them): a Tagalog word that is also English and not on the list counts as English; nativised spellings (*kontrata*, *aplay*) count as Tagalog; *okay* and *ok* count as English.
 

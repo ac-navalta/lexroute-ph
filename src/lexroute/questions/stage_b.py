@@ -10,13 +10,17 @@ can reach a Stage B prompt; a test proves it with a recording stub, for both pro
 
 from __future__ import annotations
 
-from lexroute.questions import fill, load_prompt, note
+from lexroute.questions import BRIEF_SETS, fill, load_prompt, note
 from lexroute.questions.writers import CallLog, current_try, json_call, stage_done
 from lexroute.schemas import QuestionEN, QuestionFIL, Seed
 
 PROMPT_EN = "qgen_b_en_v1"
 PROMPT_FIL = "qgen_b_fil_v1"
-PROMPTS = {"v1": (PROMPT_EN, PROMPT_FIL), "v2": ("qgen_b_en_v2", "qgen_b_fil_v2")}
+PROMPTS = {
+    "v1": (PROMPT_EN, PROMPT_FIL),
+    "v2": ("qgen_b_en_v2", "qgen_b_fil_v2"),
+    "v3": ("qgen_b_en_v2", "qgen_b_fil_v2"),  # set v3 changes only the check prompt
+}
 MAX_WORDS = 60  # the prompts ask for under 40; a reply far over that is retried
 
 
@@ -28,7 +32,7 @@ def prompt_inputs(seed: Seed) -> dict[str, str]:
         "persona": seed.spec.persona,
         "question_type": seed.spec.question_type,
     }
-    if seed.provenance.prompts == "v2":
+    if seed.provenance.prompts in BRIEF_SETS:
         inputs["ask"] = a.ask or ""
         inputs["key_facts"] = "\n".join(f"- {f}" for f in a.key_facts)
     return inputs

@@ -57,8 +57,25 @@ def git_commit(short: int = 7) -> str:
     return commit[:short] if commit else UNKNOWN_COMMIT
 
 
+def git_dirty() -> bool:
+    """Whether the checkout has uncommitted changes to tracked files. False outside a git
+    checkout: a pip install from a tag (Colab) is exactly that tag's code."""
+    try:
+        out = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return bool(out.stdout.strip())
+
+
 def code_tag() -> str:
-    """The exact git tag of HEAD (e.g. `m0-p3.9`), or the short commit when it has none."""
+    """The exact git tag of HEAD (e.g. `m0-p3.9`), or the short commit when it has none;
+    `-dirty` is added when tracked files have uncommitted changes, so a row never passes
+    edited code off as a tag's."""
     try:
         out = subprocess.run(
             ["git", "describe", "--tags", "--exact-match", "HEAD"],
@@ -67,8 +84,10 @@ def code_tag() -> str:
             check=True,
         )
     except (OSError, subprocess.CalledProcessError):
-        return installed_vcs().get("requested_revision") or git_commit()
-    return out.stdout.strip() or git_commit()
+        return installed_vcs().get("requested_revision") or (
+            git_commit() + ("-dirty" if git_dirty() else "")
+        )
+    return (out.stdout.strip() or git_commit()) + ("-dirty" if git_dirty() else "")
 
 
 def detect_hardware() -> str:

@@ -2,7 +2,7 @@
 
 ## How to use this runbook
 
-The runbook has one live view, **Full scale**, which covers the whole study in **two passes through the same steps** (decided 2026-11-06): first **M0 scale**, a small pass on the v0 corpus (about 50 seeds, a C1–C5 run with the three generators, dry runs of scoring and judging, then the M0 gate), then **full scale** on v1. Where a step differs at M0 scale, it says so in an *At M0 scale* line. The old **M0 prototype** view is kept as the record of how the v0 corpus was built.
+The runbook has one live view, **Full scale**, which covers the whole study in **two passes through the same steps** (decided 2026-11-06): first **M0 scale**, a small pass on the v0 corpus (about 50 seeds, a C0–C5 run with the three generators, dry runs of scoring and judging, then the M0 gate), then **full scale** on v1. Where a step differs at M0 scale, it says so in an *At M0 scale* line. The old **M0 prototype** view is kept as the record of how the v0 corpus was built.
 
 **Which view to read**
 

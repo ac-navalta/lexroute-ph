@@ -188,3 +188,56 @@ def test_the_dummy_row_and_stub_runs_are_left_out_unless_named(ws):
     assert {r.run_id for r in io.read_csv(out, scoring.RetrievalScore)} == {"R_real"}
     out = scoring.write("retrieval", "v8", ["R_stub"], say=lambda s: None)
     assert {r.run_id for r in io.read_csv(out, scoring.RetrievalScore)} == {"R_stub"}
+
+
+# The rescored ranking is the ranking the run fused (2026-11-15) -----------------------------
+
+
+def test_a_legacy_r3_line_is_rescored_at_the_width_the_run_fused(ws):
+    """Logs written before 2026-11-15 hold R3's `links` list uncut, although fusion cut it
+    to per_list_k. Hand-made line with per_list_k 3 (the dense list's length):
+
+    sub1_bm25 [A, B], sub1_dense [B, C, D], links [X, Y, Z, D] (D is the 4th link).
+    Fused at 3 (the run): B = 1/62 + 1/61 first; A = 1/61, C = 1/62, X = 1/61, ...; D only
+    has its dense rank 3 = 1/63, behind Y (1/62) and level with Z (1/63).
+    With no cut, D would also get its 4th-link score 1/64: 1/63 + 1/64 beats A's 1/61, so
+    D would jump to second place.
+    Gold is D: at the run's width it is not in the top 5 (order B, A, X, C, Y, D, Z)."""
+    from lexroute.assemble import rrf
+    from lexroute.eval.retrieval import search_width
+
+    ids = {"A": "CC-9001", "B": "CC-9002", "C": "CC-9004", "D": "CC-9003",
+           "X": "CC-9005", "Y": "CC-9006", "Z": "CC-9007"}  # fmt: skip
+    lists = {"sub1_bm25": "AB", "sub1_dense": "BCD", "links": "XYZD"}
+    retrieved = [
+        item(ids[u], rank, name) for name, us in lists.items() for rank, u in enumerate(us, 1)
+    ]
+    assert search_width(retrieved) == 3
+    live = [f.unit_id for f in rrf({n: [ids[u] for u in us] for n, us in lists.items()}, 3)]
+    assert live.index(ids["D"]) == 5  # sixth: outside the top 5
+    uncut = [f.unit_id for f in rrf({n: [ids[u] for u in us] for n, us in lists.items()}, 99)]
+    assert uncut.index(ids["D"]) == 1  # second, a ranking the run never had
+    add("R_a", [line("R_a", "S0002-EN", retrieved=retrieved, cond="C4")], cond="C4")
+    out = scoring.write("retrieval", "v9", say=lambda s: None)
+    (r,) = io.read_csv(out, scoring.RetrievalScore)
+    assert (r.recall_at_5, r.recall_at_10, r.mrr) == (0.0, 1.0, pytest.approx(1 / 6))
+
+
+def test_search_width_reads_the_longest_search_list():
+    from lexroute.eval.retrieval import search_width
+
+    assert search_width([]) is None
+    assert search_width([item("CC-9001", 1, "links")]) is None  # no search list to read
+    assert search_width(LISTS) == 2  # bm25 has two units, dense one
+
+
+def test_a_question_edited_after_its_run_is_reported(ws):
+    """The log line holds the text the run asked; `score` says when the seed file differs."""
+    same = line("R_a", "S0001-EN").model_copy(update={"question": "FAKE"})
+    edited = line("R_a", "S0001-FIL").model_copy(update={"question": "FAKE, as first written"})
+    old = line("R_a", "S0002-EN")  # a line from before the text was logged: not compared
+    add("R_a", [same, edited, old])
+    said = []
+    scoring.write("citations", "v9", say=said.append)
+    assert len(said) == 2 and said[1].startswith("note: 1 questions were edited")
+    assert "R_a:S0001-FIL" in said[1]

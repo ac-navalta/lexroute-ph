@@ -113,6 +113,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `Runbook.md`, `Runbook-M0.md`, `Runbook-Full-scale.md` | ✅ | The step list (P1.4, P2.3, …) with "done when" checks. Full scale is the only live view: it runs every step first at M0 scale (small, on v0c), then at full scale. `Runbook-M0.md` is the record of how the v0 corpus was built. Read the gate checklists at the end of each phase |
 | `Testing.md` | ✅ | Kinds of tests and how much code they must cover |
 | `Evidence.md` | ✅ | Decision log and references: why each choice, which paper backs it |
+| `Risk-register.md` | ✅ | The risk register (2026-11-15): every open risk with its owner, what is done about it, its next review date and its status; read at every gate |
 | `PROGRESS.md` | ✅ | The lab notebook: checklist, every number, fingerprint, decision and correction. Detailed on purpose; not meant to be read top to bottom |
 | `Getting-started.md` | ✅ | One-time setup for a team member: Git, uv, VS Code, Drive, Colab |
 | `Repo-tour.md` | ✅ | This page |
@@ -146,6 +147,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `qgen_b_en_v1.txt`, `qgen_b_fil_v1.txt` | ✅ | Stage B: the English question, then the Filipino one at its band, from the situation alone |
 | `qgen_a_v2.txt`, `qgen_oos_v2.txt`, `qgen_b_en_v2.txt`, `qgen_b_fil_v2.txt` | ✅ | Prompt set v2 (from questions `v0d`): Stage A also writes a brief (`ask`, 2–3 `key_facts`), and both Stage B calls get it so the two versions ask the same thing. A seed's `provenance.prompts` says which set it uses |
 | `check_v1.txt` | ✅ | The answerability and necessity check: do these sources alone support each answer point? |
+| `check_v2.txt` | ✅ | The same check for prompt set v3 (2026-11-15): the same words, but the code shows the answer points without their source IDs, so the checker can't read the answer off a tag |
 | `rewrite_v1.txt` | ✅ | Route R2: rewrite the question as a short English legal search query (*paalisin* → "eject the lessee"). A search aid only |
 | `hyde_v1.txt` | ✅ | Route R2, off by default: write a made-up passage in the style of a Civil Code article, to search with. Never shown to the answering model |
 | `decompose_v1.txt` | ✅ | Route R3: split the question into at most 3 English search queries |
@@ -163,6 +165,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `config.py` | ✅ | Reads `base.yaml` + a condition file, merges them, refuses misspelled settings, fingerprints the result for the run log |
 | `schemas.py` | ✅ | The blank forms for every record: article card, passage card, question, run-log line, score row. Missing or extra fields are rejected |
 | `io.py` | ✅ | Reads and writes files with two locks: never overwrite a data version; refuse to open `test_` files |
+| `manifest.py` | ✅ | Writes each run's manifest, `runs/<run_id>.manifest.json` (2026-11-15): the code, the installed packages, the prompts and the data files' fingerprints, so a number can be traced to its exact inputs and a resumed run can't mix versions |
 | `registry.py` | ✅ | Keeps the run logbook `runs/registry.csv`: every run gets a row before it starts |
 | `cards.py` | ✅ | Writes the corpus card |
 | `progress.py` | ✅ | What you see while a long command runs: a moving bar with a tick or cross per item and the time left, also on Colab; or plain lines in a log (`LEXROUTE_PLAIN=1` forces plain) |
@@ -200,6 +203,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `questions/stage_b.py` | ✅ | P2.3. Asks for the English and the Filipino question from the situation alone, never the law (CLAUDE.md rule 7) |
 | `questions/writers.py` | ✅ | One backend per writer, every call logged, the other writer as checker, resume after a stop |
 | `questions/checks.py` | ✅ | P2.4. The six checks and each seed's status: PASS, REGENERATE, RELABEL or DROP. The other writer runs the LLM checks, or the seed's own writer in a one-writer version (RS-06) |
+| `questions/words.py` | ✅ | The code-switch hand check (2026-11-15): writes Filipino questions one word per row with the counter's tag, and scores a hand-tagged copy (review guide RG-04) |
 | `questions/codeswitch.py` | ✅ | Counts English vs Tagalog words in a Filipino question: the band (low / mid / high). Rules in CONVENTIONS |
 | `questions/overlap.py` | ✅ | How much of a question copies its source's words (ROUGE-L); flags the top 10% |
 | `questions/report.py` | ✅ | The check report and the writer report: the five bars and the decision the MS2 rule gives (RS-08) |
@@ -319,5 +323,7 @@ fingerprints come back to GitHub.
 - **The corpus card:** review guide [RG-01](review-guides/RG-01-corpus-card.md).
 - **Passage labels:** review guide [RG-02](review-guides/RG-02-passage-labels.md).
 - **Questions:** rate them blind with review guide [RG-03](review-guides/RG-03-blind-rating.md).
+- **The code-switch counter:** tag words by hand with review guide [RG-04](review-guides/RG-04-code-switch-words.md).
+- **Citation links:** check 30 links and read 10 decisions with review guide [RG-05](review-guides/RG-05-citation-links.md).
 - **Configs:** does `configs/c7.yaml` describe the system the thesis says it does?
 - **Colab runs:** before the last cell, does the printed tag match the one in the settings cell?

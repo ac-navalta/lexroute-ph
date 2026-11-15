@@ -205,3 +205,28 @@ def test_clean_subqueries():
         "b c",
         "d",
     ]
+
+
+def test_the_links_list_is_cut_to_per_list_k_like_every_other_list(corpus):
+    """What is logged is what was fused (2026-11-15): with per_list_k 2, the three linked
+    units of the hand-computed case become two, and fusing the logged lists with no further
+    cut gives the run's own ranking."""
+    from lexroute.assemble import lists_from_retrieved, rrf
+
+    s = route_searcher(corpus, "c4", per_list_k=2)
+    r = r3.run("FAKE: a question", s, stub([S1, S2]), corpus["links"], r3cfg(link_window=1))
+    links = next(x for x in r.lists if x.name == "links")
+    assert len(links.unit_ids) == 2 and all(len(x.unit_ids) <= 2 for x in r.lists)
+    rebuilt = rrf(lists_from_retrieved(r.retrieved()), per_list_k=10**9)
+    assert [(f.unit_id, f.score) for f in rebuilt] == [(f.unit_id, f.score) for f in r.fused]
+
+
+def test_a_sub_query_is_encoded_once(corpus):
+    """R3 searches with a sub-query and ranks linked passages by the same vector; the
+    searcher keeps the last vector, so the encoder runs once per sub-query, not twice."""
+    s = route_searcher(corpus, "c4")
+    calls = []
+    real = s._encoder.encode
+    s._encoder.encode = lambda texts: calls.append(list(texts)) or real(texts)
+    r3.run("FAKE: a question", s, stub([S1, S2]), corpus["links"], r3cfg())
+    assert calls == [[S1], [S2]]

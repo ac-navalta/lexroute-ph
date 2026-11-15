@@ -43,3 +43,29 @@ jobs:
       - name: Coverage gate (eval/ and assemble.py at 95%)
         if: runner.os == 'Linux'  # coverage is the same on both; checked once
         run: uv run coverage report --include="src/lexroute/eval/*,src/lexroute/assemble.py" --fail-under=95
+
+      - name: Coverage gate (the whole package at 90%)
+        if: runner.os == 'Linux'
+        run: uv run coverage report --fail-under=90
+
+  # Colab runs a newer Python than the laptops (3.13 when the dense index was built), so the
+  # tests also run there. A separate job, so the two jobs above keep their names.
+  test-colab-python:
+    name: test (ubuntu-latest, Python 3.13)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --locked --python 3.13
+
+      - name: Test
+        run: uv run pytest -m "not gpu and not network"

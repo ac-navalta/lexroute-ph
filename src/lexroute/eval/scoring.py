@@ -14,7 +14,7 @@ from pathlib import Path
 
 from lexroute import io, registry
 from lexroute.eval.citations import build_sources, check_citations
-from lexroute.eval.retrieval import score_question
+from lexroute.eval.retrieval import score_question, search_width
 from lexroute.schemas import (
     CitationScore,
     DecisionPassage,
@@ -25,7 +25,7 @@ from lexroute.schemas import (
     StatuteUnit,
 )
 
-NO_CUT = 10**9  # the logged lists are already cut to per_list_k; rescoring cuts nothing
+NO_CUT = 10**9  # a line with no search list: nothing to cut
 
 
 class ScoreError(ValueError):
@@ -85,10 +85,24 @@ def pick_runs(reg: Path, runs_dir: Path, run_ids: Sequence[str] | None) -> list[
 
 def _seeds(data_dir: Path, version: str, cache: dict[str, dict[str, Seed]]) -> dict[str, Seed]:
     if version not in cache:
-        cache[version] = {
-            s.seed_id: s for s in io.read_jsonl(data_dir / f"questions_{version}.jsonl", Seed)
-        }
+        path = data_dir / f"questions_{version}.jsonl"
+        cache[version] = {s.seed_id: s for s in io.read_unsealed_seeds(path)}
     return cache[version]
+
+
+def changed_questions(runs: Iterable[Run], data_dir: Path) -> list[str]:
+    """Question IDs whose text in the seed file differs from the text a run logged: the
+    answer was written to the logged text. Lines from before the text was logged are skipped."""
+    cache: dict[str, dict[str, Seed]] = {}
+    out: list[str] = []
+    for run in runs:
+        seeds = _seeds(data_dir, run.row.questions_version, cache)
+        for line in run.lines:
+            seed = seeds.get(line.seed_id)
+            q = getattr(seed.questions, line.lang, None) if seed else None
+            if line.question is not None and (q is None or q.text != line.question):
+                out.append(f"{run.row.run_id}:{line.question_id}")
+    return out
 
 
 def retrieval_rows(runs: Iterable[Run], data_dir: Path) -> list[RetrievalScore]:
@@ -105,7 +119,11 @@ def retrieval_rows(runs: Iterable[Run], data_dir: Path) -> list[RetrievalScore]:
                 run_id=run.row.run_id, question_id=line.question_id, condition=line.condition,
                 lang=line.lang, cs_band=fil.cs_band if line.lang == "FIL" and fil else None,
                 level=seed.spec.level,
-                **score_question(line.retrieved, seed.gold.statutes, per_list_k=NO_CUT),
+                # Fused exactly as the run fused it: every list at the run's per_list_k.
+                **score_question(
+                    line.retrieved, seed.gold.statutes,
+                    per_list_k=search_width(line.retrieved) or NO_CUT,
+                ),
             ))  # fmt: skip
     return out
 
@@ -158,4 +176,9 @@ def write(
     io.write_csv(out, records, model)
     say(f"wrote {out}: {len(records)} rows from {len(runs)} runs "
         f"({', '.join(r.row.run_id for r in runs)}); sha256 {io.sha256_file(out)}")  # fmt: skip
+    if changed := changed_questions(runs, data_dir):
+        say(
+            f"note: {len(changed)} questions were edited in the seed file after their run "
+            f"(e.g. {changed[0]}); each answer was written to the text in its log line"
+        )
     return out

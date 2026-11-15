@@ -138,7 +138,9 @@ def test_killed_run_resumes_with_nothing_missing_or_duplicated(overlay, monkeypa
     monkeypatch.setattr(pipeline.Pipeline, "answer", dies_on_the_fourth)
     assert run(overlay, "c5") == 130
     (row,) = rows()
-    assert row["status"] == "running"  # a killed run is not marked done or failed
+    # Stopped by hand: the row says `failed` (not every question has a line), never `running`
+    # for good. A process killed outright can't write anything; its row stays `running`.
+    assert row["status"] == "failed"
     run_id = row["run_id"]
     log_path = Path("runs") / f"{run_id}.jsonl"
     assert [x.question_id for x in log_of(run_id)] == QIDS[:3]
@@ -345,3 +347,211 @@ def test_dry_run_names_each_overlays_questions(overlay, capsys):
     out = capsys.readouterr().out
     assert "8 questions of split m0 from questions vt;" in out
     assert "4 questions of split m0 from questions vt2;" in out
+
+
+# 2026-11-15: the run manifest, what a resume checks, and the router's probe ----------------
+
+
+def manifest_of(run_id):
+    return json.loads((Path("runs") / f"{run_id}.manifest.json").read_text(encoding="utf-8"))
+
+
+def test_every_run_writes_a_manifest_and_logs_the_question_text(overlay):
+    assert run(overlay, "c0", "c4") == 0
+    c0, c4 = rows()
+    m = manifest_of(c4["run_id"])
+    assert m["run_id"] == c4["run_id"] and m["config"]["sha256"] == c4["config_sha256"]
+    assert m["config"]["overlay"] == str(overlay)
+    assert set(m["prompts"]) == {"answer", "rewrite", "hyde", "decompose"}
+    assert m["prompts"]["answer"]["name"] == "answer_v2"
+    assert all(len(p["sha256"]) == 64 for p in m["prompts"].values())
+    assert m["model"]["key"] == "gemma-4-31b" and m["model"]["backend"] == "stub"
+    assert m["model"]["entry"]["family"] == "Google"
+    assert set(m["data"]) == {
+        "questions", "statutes", "decisions", "graph", "bm25_meta", "dense_meta",
+    }  # fmt: skip
+    assert m["data"]["questions"]["path"] == "data/questions_vt.jsonl"
+    assert m["code"]["dirty"] is False and m["python"] and m["packages"]["pydantic"]
+    # C0 searches nothing, so its manifest names only the questions file.
+    assert set(manifest_of(c0["run_id"])["data"]) == {"questions"}
+    # Each log line holds the text the run asked.
+    seeds = {s["seed_id"]: s for s in map(json.loads, open("data/questions_vt.jsonl"))}
+    for x in log_of(c4["run_id"]):
+        assert x.question == seeds[x.seed_id]["questions"][x.lang]["text"]
+
+
+def stop_after(monkeypatch, n):
+    real = pipeline.Pipeline.answer
+    calls = {"n": 0}
+
+    def dies(self, *a, **kw):
+        calls["n"] += 1
+        if calls["n"] == n:
+            raise KeyboardInterrupt
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(pipeline.Pipeline, "answer", dies)
+    return real
+
+
+def test_a_resume_is_refused_when_the_questions_changed_since_the_run_started(
+    overlay, monkeypatch, capsys
+):
+    """One log holds one version of everything: the manifest's fingerprints must still hold."""
+    real = stop_after(monkeypatch, 3)
+    assert run(overlay, "c2") == 130
+    monkeypatch.setattr(pipeline.Pipeline, "answer", real)
+    (row,) = rows()
+    path = Path("data/questions_vt.jsonl")
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original.replace("FAKE", "FAKE edited", 1), encoding="utf-8")
+    capsys.readouterr()
+    assert run(overlay, "c2", extra=["--resume", row["run_id"]]) == 1
+    err = capsys.readouterr().err
+    assert "cannot be resumed" in err and "data: questions" in err
+    assert len(log_of(row["run_id"])) == 2  # nothing was added
+    path.write_text(original, encoding="utf-8")  # the same file again: the resume goes on
+    assert run(overlay, "c2", extra=["--resume", row["run_id"]]) == 0
+    assert [x.question_id for x in log_of(row["run_id"])] == QIDS
+
+
+def test_a_resume_is_refused_when_the_code_changed(overlay, monkeypatch, capsys):
+    real = stop_after(monkeypatch, 3)
+    assert run(overlay, "c2") == 130
+    monkeypatch.setattr(pipeline.Pipeline, "answer", real)
+    (row,) = rows()
+    monkeypatch.setattr(pipeline.registry, "git_commit", lambda short=7: "f" * short)
+    capsys.readouterr()
+    assert run(overlay, "c2", extra=["--resume", row["run_id"]]) == 1
+    assert "these changed: code: commit" in capsys.readouterr().err
+
+
+def test_a_run_from_before_manifests_resumes_with_a_note(overlay, monkeypatch, capsys):
+    real = stop_after(monkeypatch, 3)
+    assert run(overlay, "c2") == 130
+    monkeypatch.setattr(pipeline.Pipeline, "answer", real)
+    (row,) = rows()
+    (Path("runs") / f"{row['run_id']}.manifest.json").unlink()
+    capsys.readouterr()
+    assert run(overlay, "c2", extra=["--resume", row["run_id"]]) == 0
+    assert "no manifest (a run from before 2026-11-15)" in capsys.readouterr().out
+
+
+def test_a_new_run_refuses_a_log_file_the_registry_does_not_know(overlay, capsys):
+    """Two sessions on one Drive folder, or an older registry copied over a newer one: the
+    log of the ID this run would take is already there. Nothing is registered or written."""
+    assert run(overlay, "c2") == 0
+    (row,) = rows()
+    log = Path("runs") / f"{row['run_id']}.jsonl"
+    before = log.read_bytes()
+    Path("runs/registry.csv").write_text(
+        Path("runs/registry.csv").read_text(encoding="utf-8").splitlines()[0] + "\n",
+        encoding="utf-8",
+    )  # the registry lost the row; the log is still there
+    capsys.readouterr()
+    assert run(overlay, "c2") == 1
+    assert "exists, but the registry has no run" in capsys.readouterr().err
+    assert rows() == [] and log.read_bytes() == before
+
+
+def learned_pipeline(overlay, monkeypatch, route):
+    """C7's pipeline with the stub generator and a stand-in router that always picks `route`
+    (the learned routers arrive at P5; the probe's handling is built and tested now)."""
+    from lexroute.config import load_config
+    from lexroute.generate import make_generator
+    from lexroute.router import Choice
+
+    cfg = load_config(
+        CONFIGS / "c7.yaml", overlay=overlay, overrides={"generator": {"backend": "stub"}}
+    ).config
+    monkeypatch.setattr(pipeline, "choose", lambda cfg, f: Choice(route, route, 0.9))
+    pipe = pipeline.Pipeline(cfg, make_generator(cfg), pipeline.load_data(cfg, Path("data")))
+    searches = []
+    for name in ("bm25_list", "dense_list"):
+        real = getattr(pipe.searcher, name)
+
+        def counted(query, *a, _real=real, _name=name, **kw):
+            searches.append(_name)
+            return _real(query, *a, **kw)
+
+        monkeypatch.setattr(pipe.searcher, name, counted)
+    return pipe, searches
+
+
+def test_a_learned_router_that_picks_r1_reuses_its_probe(overlay, monkeypatch):
+    """CONVENTIONS, Probe features: the probe's lists are R1's lists, so R1 is searched once."""
+    pipe, searches = learned_pipeline(overlay, monkeypatch, "R1")
+    res = pipe.answer("FAKE: may the owner make me leave?", "EN", "S0001-EN")
+    assert searches == ["bm25_list", "dense_list"]  # once, not twice
+    assert res.probe_ops == 0 and res.retrieval_ops == 2
+    assert res.features.probe is not None  # the probe features were computed and are logged
+    assert res.log_line(run_id="r", condition="C7", split="m0", hardware="cpu").retrieval_ops == 2
+
+
+def test_a_learned_router_that_picks_another_route_pays_for_its_probe(overlay, monkeypatch):
+    """The probe's two searches are real work on every C6 and C7 question, so they count in
+    `retrieval_ops` (and their time is inside `router_ms` and `total_ms`) for H2's cost."""
+    pipe, searches = learned_pipeline(overlay, monkeypatch, "R2")
+    res = pipe.answer("FAKE: pwede ba akong paalisin agad?", "FIL", "S0001-FIL")
+    assert res.route.retrieval_ops == 3 and res.probe_ops == 2
+    assert res.retrieval_ops == 5 and len(searches) == 5
+
+
+def test_a_helper_call_keeps_its_finish_reason(overlay, monkeypatch):
+    """A rewrite cut off at the token cap is logged as `length`, like an answer."""
+    from lexroute.llm.base import LLMResponse
+    from lexroute.llm.stub import StubBackend
+
+    real = StubBackend._generate
+
+    def cut(self, prompt_name, prompt):
+        r = real(self, prompt_name, prompt)
+        if prompt_name.startswith("rewrite"):
+            return LLMResponse(
+                r.text, r.model, r.tokens_in, r.tokens_out, 0, finish_reason="length"
+            )
+        return r
+
+    monkeypatch.setattr(StubBackend, "_generate", cut)
+    assert run(overlay, "c3", extra=["--limit", "1"]) == 0
+    (line,) = log_of(rows()[0]["run_id"])
+    assert [(c.purpose, c.finish_reason) for c in line.llm_calls] == [
+        ("rewrite", "length"), ("answer", "stop"),
+    ]  # fmt: skip
+
+
+def test_what_a_resume_compares_and_what_it_ignores():
+    """The same run: the same commit, config hash, prompt and data fingerprints and model
+    settings. A tag added to the commit later, a path typed another way, other packages or
+    another machine change nothing."""
+    from lexroute import manifest
+
+    def m(**over):
+        base = {
+            "code": {"tag": "abc1234", "commit": "a" * 40, "dirty": False},
+            "config": {"path": "configs/c2.yaml", "sha256": "1" * 64, "overlay": "configs/m0.yaml"},
+            "prompts": {"answer": {"name": "answer_v2", "sha256": "2" * 64}},
+            "model": {"key": "gemma-4-31b", "revision": "r1", "entry": {"family": "Google"}},
+            "data": {"questions": {"path": "data/questions_v0b.jsonl", "sha256": "3" * 64}},
+            "packages": {"numpy": "2.3.5"}, "platform": "Linux", "python": "3.12.1",
+        }  # fmt: skip
+        base.update(over)
+        return base
+
+    same = m(
+        code={"tag": "m0-m0.1c", "commit": "a" * 40, "dirty": False},  # tagged afterwards
+        config={"path": "./configs/c2.yaml", "sha256": "1" * 64, "overlay": "configs/m0.yaml"},
+        data={"questions": {"path": "data\\questions_v0b.jsonl", "sha256": "3" * 64}},
+        packages={"numpy": "2.4.0"}, platform="Windows", python="3.13.0",
+    )  # fmt: skip
+    assert manifest.differences(m(), same) == []
+    changed = m(
+        code={"tag": "m0-m0.1c", "commit": "b" * 40, "dirty": True},
+        prompts={"answer": {"name": "answer_v2", "sha256": "9" * 64}},
+        model={"key": "gemma-4-31b", "revision": "r2", "entry": {"family": "Google"}},
+        data={"questions": {"path": "data/questions_v0b.jsonl", "sha256": "8" * 64}},
+    )
+    assert manifest.differences(m(), changed) == [
+        "code: commit, dirty", "prompts: answer", "model: revision", "data: questions",
+    ]  # fmt: skip
+    assert manifest.differences(m(), m(config={"sha256": "7" * 64})) == ["config: sha256"]

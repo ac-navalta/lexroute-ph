@@ -20,6 +20,8 @@ that felt off.
 | [RG-01](RG-01-corpus-card.md) | P1.7 | The v0c corpus card against LawPhil and the data | All three members (each signs off) | 45 min |
 | [RG-02](RG-02-passage-labels.md) | P1.4 | Facts/issues/ruling labels on 20 decisions, by eye | Data lead, or anyone | 1.5–2 h |
 | [RG-03](RG-03-blind-rating.md) | P2.4a | Rate the M0-scale questions blind: naturalness and equivalence | All three members, each in their own tab | 1 h |
+| [RG-04](RG-04-code-switch-words.md) | P2.4a (after G2a) | Tag 50 Filipino questions word by word, English or Tagalog, to measure the code-switch counter | Two members, each alone | 1.5 h each |
+| [RG-05](RG-05-citation-links.md) | P1.5 | 30 citation links (are they right?) and 10 decisions (what was missed?) | Data lead, or anyone | 2 h |
 
 ## Format of a guide
 

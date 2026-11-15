@@ -36,6 +36,9 @@ The fixture corpus holds about 30 articles and 10 decision passages, stored in `
 | `questions/codeswitch.py` | Unit, the Filipino fixtures | *i-evict*, *magfile* → English; *nang*, *ng*, *ba*, *na*, *pa*, *po* → Tagalog; the traps *isang*, *ibig*, *pala* stay Tagalog; the brief's sample question → 5 ÷ 18, mid; band edges 0.10 and 0.30 exact | 95% |
 | `questions/plan.py`, `stage_a.py`, `stage_b.py` | Unit + integration, stub writers, a FAKE corpus sized for the grid | The M0 grid's counts exactly; same seed, same bytes; banned terms hand-computed by TF-IDF; no provision text, `cite_id`, legal issue or answer point in any Stage B prompt | 90% |
 | `questions/sheet.py` | Unit, a fake sheet client | Pushing twice writes nothing; pull changes only review fields and `fil_text`; rating tabs are blind and each seed is in exactly two; a disagreement goes to the third member | 90% |
+| `manifest.py`, `pipeline.py` (resume) | Integration, stub LLM | Every run writes a manifest; a resume is refused when the questions file, a prompt or the code changed, and goes on when nothing did; a new run refuses a log file the registry does not know | 90% |
+| `io.read_unsealed_seeds` | Unit | The test split's rows are withheld without the flag; no module outside question generation reads seeds directly | 95% |
+| `questions/words.py` | Unit, hand-computed | 5 of 6 words agree and one band differs on a hand-made file; the same seed draws the same questions | 90% |
 | `llm/api_backend.py` | Unit, a fake transport | Request shape; provider and thinking tokens logged; 429/5xx retried with backoff; a 401 stops without printing the key; an unconfirmed model ID is refused | 95% |
 
 **Write first.** The 95% modules come first, before any real run. Keep the scraper thin and cache raw pages, so parsing tests run offline. Filipino tokenization needs its own fixtures.
@@ -65,6 +68,10 @@ These checks protect the *results*, not just the code. Each one catches a failur
 | Judge agreement | Compare judge and human grades on the calibration set and the P7.5 sample, against the bar (κ ≥ 0.70 overall, ≥ 0.60 on Filipino) | Below the bar means human grades replace the judge for that metric |
 | Role families | `llm/families.py` checks every job against `configs/models.yaml` | A shared family between writing, answering and judging means the job never starts |
 | Overlap audit | Report the overlap distribution, and have humans review the top 10% | High-overlap items are fixed or dropped, and the main results are rerun on the low-overlap half (P8.5) |
+| Code-switch counter | Two members tag 50 Filipino questions word by word; `questions words --score` (RG-04) | Low agreement means the bands and H5 rest on a wrong measure: the rules are fixed and the questions re-banded before full scale |
+| Citation links | 30 links checked for precision, 10 decisions read for recall (RG-05) | Many wrong or missed links mean the L3 pool and R3's links are thinner or noisier than assumed: the pattern is fixed and the corpus re-ingested |
+| Level and language leaks | On train: predict the planned level from the question's text features; predict the language from C6's features (P5.3) | A level that can be read off the wording means the router may learn the writer's habits; a language that C6 can read means C6 is not a language-blind baseline. Both are reported |
+| Run manifest | `--resume` compares the manifest with the machine; `reproduce` reads it | A difference means the run's inputs changed: a new run is started |
 
 ## Reproducing any reported number
 
@@ -77,6 +84,7 @@ Every number in the thesis can be traced back to the exact code, data, model and
 3. **Score file:** `scores/*_v1.csv`, computed only from raw logs.
 4. **Raw log:** one line per question per call, never edited.
 5. **Registry row:** the run ID gives the code tag, the config, the corpus, question and index versions, the generator and judge versions, and the hardware.
+   **Run manifest** (`runs/<run_id>.manifest.json`): the exact code commit, every installed package, each prompt's fingerprint, the model's settings and the fingerprint of every data file the run read.
 6. **Data cards:** each data version's SHA-256 hash proves the files are the ones used.
 
 **Recipe: re-derive a table**
@@ -93,7 +101,7 @@ Every number in the thesis can be traced back to the exact code, data, model and
 - [ ] Data: corpus and question versions, with their data cards and hashes.
 - [ ] Indexes and router files, with their hashes.
 - [ ] Configs, prompts and `prereg.md`.
-- [ ] Raw logs, score files and `runs/registry.csv`.
+- [ ] Raw logs with their manifests, score files and `runs/registry.csv`.
 - [ ] Reports: pilot, validity, agreement, judge agreement.
 
 Store the archive on Google Drive and attach it to a GitHub release of `ac-navalta/lexroute-ph`.

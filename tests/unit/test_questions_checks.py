@@ -553,3 +553,173 @@ def test_rerun_decision_text_and_card():
     assert report.rerun_of([s]) is None and "M0 rerun" not in report.writer_report(
         [s], "v0b", ["glm-5.2"]
     )
+
+
+# Prompt set v3: the check prompt shows the required points without their source IDs --------
+
+
+def test_set_v3_checks_with_check_v2_and_shows_no_source_tag(tmp_path, repo_configs, monkeypatch):
+    """Under check_v1 each required point carried its source ID. In the necessity check, which
+    shows one source at a time, that told the checker which points belong to the source it was
+    not shown. Set v3 is set v2 with `check_v2`: the same words, the points bare."""
+    write_plan_corpus(Path("data"), "vt")
+    use(monkeypatch, lambda k: Varied(model=k))
+    assert cli.main([*PLAN, "--prompts", "v3"]) == 0 and cli.main(A) == 0 and cli.main(B) == 0
+    assert cli.main([*CHECK, "--checker", "all"]) == 0
+    seeds = load_seeds("v0")
+    assert all(s.provenance.prompts == "v3" and s.stage_a.ask for s in seeds)  # v2's brief
+    made = calls()
+    assert made and {c.prompt_version for c in made} == {"check_v2"}
+    for c in made:
+        points = c.prompt.split("REQUIRED POINTS:\n", 1)[1].split("\n\nFor each", 1)[0]
+        assert "[" not in points  # no `[CC-...]` or `[GR-...]` after any point
+        assert c.prompt.split("REQUIRED POINTS:", 1)[0].count("[") >= 1  # the sources keep theirs
+    # The verdicts are the same as with tags: every seed passes with the rule-following stub.
+    assert {s.checks.status for s in seeds} == {"PASS"}
+    assert all(s.checks.necessity == "pass" for s in seeds if s.spec.level in ("L2", "L3"))
+
+
+def test_sets_v1_and_v2_keep_check_v1_and_its_tags(generated):
+    """A version made with an earlier prompt set is checked exactly as it was."""
+    assert cli.main(CHECK) == 0
+    made = calls()
+    assert {c.prompt_version for c in made} == {"check_v1"}
+    points = made[0].prompt.split("REQUIRED POINTS:\n", 1)[1].split("\n\nFor each", 1)[0]
+    assert "[CC-" in points
+    assert checks.CHECK_PROMPT == {"v1": "check_v1", "v2": "check_v1", "v3": "check_v2"}
+
+
+# The report: intervals, rater agreement, losses by level (2026-11-15) ---------------------
+
+
+def test_the_writer_card_gives_each_share_with_its_count_and_interval():
+    ok = [r("CN", "pass", "pass", True), r("LC", "pass", "pass", True)]
+    seeds = [bar_seed(f"S{n:04d}", "w1", ["PASS"], "PASS", [True], ok) for n in range(1, 16)]
+    seeds += [
+        bar_seed(f"S{n:04d}", "w1", ["REGENERATE", "PASS"], "PASS", [False, True], ok)
+        for n in range(16, 21)
+    ]
+    for s in seeds:
+        s.review.reviewer = "CN+LC"
+    b = report.writer_bars(seeds, "w1")
+    assert b.counts["First-try pass"] == (15, 20) and b.counts["Pairs equivalent"] == (20, 20)
+    lines = report.interval_lines([b])
+    # 15 of 20: the Wilson interval is 53% to 89% (hand-computed in test_eval_stats).
+    assert "| w1 | First-try pass | 15 of 20 (75%) | 53% to 89% |" in lines
+    assert "| w1 | Rejected as unnatural, Filipino | 0 of 20 (0%) | 0% to 16% |" in lines
+    card = report.writer_report(seeds, "v9", ["w1"])
+    assert "## How sure these numbers are" in card and "## How far the first two raters" in card
+
+
+def test_rater_agreement_hand_computed():
+    """Pair CN+LC rates 4 seeds. Equivalence: (yes, yes), (yes, no), (no, no), (yes, yes):
+    3 of 4 agree = 75%. CN says yes 3/4, LC 2/4: chance = 0.75 x 0.5 + 0.25 x 0.5 = 0.5, so
+    kappa = (0.75 - 0.5) / 0.5 = 0.50. Nobody rejects an English question: agreement 100%,
+    kappa undefined (one label only)."""
+    eq = [(True, True), (True, False), (False, False), (True, True)]
+    seeds = []
+    for n, (a, b) in enumerate(eq, 1):
+        s = bar_seed(f"S{n:04d}", "w1", ["PASS"], "PASS", [True],
+                     [r("CN", "pass", "pass", a), r("LC", "pass", "pass", b)])  # fmt: skip
+        s.review.reviewer = "CN+LC"
+        seeds.append(s)
+    # A third, settling vote is not part of the first two raters' agreement.
+    seeds[1].review.ratings.append(r("EE", "pass", "pass", True))
+    seeds[1].review.reviewer = "CN+LC+EE"
+    lines = report.agreement_lines(seeds)
+    assert lines[-2] == "| CN+LC | 4 | 100% (kappa –) | 100% (kappa –) | 75% (kappa 0.50) |"
+    assert lines[-1].startswith("| all pairs | 4 |")
+    assert report.agreement_lines([bar_seed("S0009", "w1", ["PASS"], "PASS", [True], [])]) == [
+        "Not measured yet: no seed has ratings from two raters."
+    ]
+
+
+def test_losses_are_reported_by_planned_level_and_band():
+    def lv(sid, level, status, relabelled_from=None):
+        s = bar_seed(sid, "w1", ["PASS"], status, [True], [])
+        s.spec.level = level
+        if relabelled_from:
+            checks.note(
+                s, "P2.4", f"relabelled {relabelled_from} -> L1 on CC-9001 (necessity failed)"
+            )
+        return s
+
+    seeds = [
+        lv("S0001", "L1", "PASS"),
+        lv("S0002", "L3", "DROP"),
+        lv("S0003", "L3", "PASS"),
+        lv("S0004", "L1", "PASS", relabelled_from="L2"),
+        lv("S0005", "L3", "DROP"),
+    ]
+    assert report.planned_level(seeds[3]) == "L2"
+    lines = report.level_lines(seeds)
+    assert "| L1 | 1 | 1 | 0 | 0 | 0 | 0% |" in lines
+    assert "| L2 | 1 | 1 | 1 | 0 | 0 | 0% |" in lines  # planned L2, now an L1 seed that passed
+    assert "| L3 | 3 | 1 | 0 | 2 | 0 | 67% |" in lines
+    assert "| band low | 5 | 3 | 1 | 2 | 0 | 40% |" in lines
+
+
+def test_the_check_report_has_the_losses_table(generated):
+    assert cli.main(CHECK) == 0
+    text = Path("docs/cards/check_report_v0.md").read_text(encoding="utf-8")
+    assert "## What became of each level and band" in text and "| L3 | 16 | 16 |" in text
+
+
+# The code-switch hand check (RG-04) ---------------------------------------------------------
+
+
+def test_words_export_and_score(generated, capsys):
+    from lexroute.questions import words
+
+    assert cli.main(CHECK) == 0
+    capsys.readouterr()
+    assert cli.main(["questions", "words", "--version", "v0", "--n", "5", "--dry-run"]) == 0
+    assert not Path("data/cs_words_v0.csv").exists()
+    assert cli.main(["questions", "words", "--version", "v0", "--n", "5"]) == 0
+    out = capsys.readouterr().out
+    assert "of 5 Filipino questions (seed 2026)" in out
+    rows = words.read(Path("data/cs_words_v0.csv"))
+    assert len({r["seed_id"] for r in rows}) == 5 and all(r["hand"] == "" for r in rows)
+    assert {r["counter"] for r in rows} <= {"EN", "TL", "UNK", "skip"}
+    assert cli.main(["questions", "words", "--version", "v0", "--n", "5"]) == 1  # never twice
+    # The same seed draws the same five questions.
+    again = words.sample(load_seeds("v0"), 5, 2026)
+    assert [s.seed_id for s in again] == sorted({r["seed_id"] for r in rows})
+    # A person who agrees with the counter on every counted word but one.
+    counted = [r for r in rows if r["counter"] in ("EN", "TL")]
+    for row in counted:
+        row["hand"] = row["counter"].lower()  # any letter case
+    counted[0]["hand"] = "TL" if counted[0]["counter"] == "EN" else "EN"
+    words.write(Path("data/hand.csv"), rows)
+    capsys.readouterr()
+    assert cli.main(["questions", "words", "--version", "v0", "--score", "data/hand.csv"]) == 0
+    out = capsys.readouterr().out
+    assert f"counter agrees with the hand tag on {len(counted) - 1} of {len(counted)} words" in out
+    assert "word differs: " + counted[0]["seed_id"] in out
+    # Nothing tagged yet, or a file with other columns, is an error.
+    assert cli.main(["questions", "words", "--version", "v0", "--score",
+                     "data/cs_words_v0.csv"]) == 1  # fmt: skip
+    Path("data/bad.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    assert cli.main(["questions", "words", "--version", "v0", "--score", "data/bad.csv"]) == 1
+
+
+def test_words_score_hand_computed():
+    """Two questions. Q1: counter EN, TL, TL, TL; hand EN, EN, TL, TL: 3 of 4 words agree; the
+    hand ratio is 2/4 = 0.50 (high), the counter's 1/4 = 0.25 (mid): the band differs.
+    Q2: counter and hand TL, TL: agree; both ratios 0 (low). Words: 5 of 6 agree."""
+    from lexroute.questions import words
+
+    def row(sid, i, counter, hand):
+        return {"seed_id": sid, "position": str(i), "word": f"w{i}", "counter": counter,
+                "rule": "FAKE", "hand": hand}  # fmt: skip
+
+    rows = [row("S0001", 1, "EN", "EN"), row("S0001", 2, "TL", "EN"), row("S0001", 3, "TL", "TL"),
+            row("S0001", 4, "TL", "TL"), row("S0001", 5, "skip", ""),
+            row("S0002", 1, "TL", "TL"), row("S0002", 2, "TL", "TL")]  # fmt: skip
+    lines = words.score(rows)
+    assert lines[0] == "words tagged by hand: 6 in 2 questions"
+    assert lines[1].startswith("counter agrees with the hand tag on 5 of 6 words (83.3%;")
+    assert lines[2] == "same band from the hand tags as from the counter: 1 of 2 questions"
+    assert "  band differs: S0001 (hand high, counter mid)" in lines
+    with pytest.raises(ValueError, match="at least 1"):
+        words.sample([], 0, 2026)

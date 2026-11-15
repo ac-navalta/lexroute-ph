@@ -195,7 +195,7 @@ def test_shortfall_is_reported_not_fatal():
         ({"books": ("IV", "III")}, "set for IV,III,II"),
         ({"writers": ()}, "one writer, or two different writers"),
         ({"writers": ("glm-5.2", "glm-5.2")}, "one writer, or two different writers"),
-        ({"prompts": "v3"}, "the prompt sets are v1, v2"),
+        ({"prompts": "v9"}, "the prompt sets are v1, v2, v3"),
         ({"n": 20}, "needs --after"),
     ],
 )
@@ -415,3 +415,12 @@ def test_command_refuses_a_bad_after(tmp_path, repo_configs, capsys):
     assert "data/questions_v0b.jsonl not found" in capsys.readouterr().err.replace("\\", "/")
     assert cli.main([*base, "--after", "v0"]) == 1
     assert "must be an earlier one" in capsys.readouterr().err
+
+
+def test_gold_is_every_statute_source_whatever_its_law(plan):
+    """Until 2026-11-15 gold kept only IDs starting `CC-`, so a special law's section
+    (RA9653-9, ROC70-2 at full scale) would have left gold without a word."""
+    for s in plan.seeds:
+        assert s.gold.statutes == [u for u in s.spec.source_units if not u.startswith("GR-")]
+    l3 = [s for s in plan.seeds if s.spec.level == "L3"]
+    assert l3 and all(len(s.gold.statutes) == 1 and len(s.spec.source_units) == 2 for s in l3)

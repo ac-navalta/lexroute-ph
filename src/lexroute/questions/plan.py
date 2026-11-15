@@ -82,7 +82,8 @@ QUESTION_TYPES = ("definition", "permission", "procedure", "consequence")
 MIN_WORDS = 20
 L3_PASSAGES = 3
 QUOTE_RUN = 12  # Build specs, Every tunable number: L3 quote filter (prompt set v2)
-PROMPT_SETS = ("v1", "v2")
+PROMPT_SETS = ("v1", "v2", "v3")
+BRIEF_SETS = ("v2", "v3")  # as in questions/__init__.py (this module imports nothing from it)
 _WORD = re.compile(r"[^\W_]+")
 _SEED_NUM = re.compile(r"^S(\d+)$")
 
@@ -374,7 +375,7 @@ def make_plan(
         raise PlanError(f"--n {N_RERUN} is the rerun grid: it needs --after <version>")
     rng = random.Random(seed)
     articles = articles_of(statutes)
-    pools = build_pools(articles, graph, passages, BOOKS, quote_filter=prompts == "v2")
+    pools = build_pools(articles, graph, passages, BOOKS, quote_filter=prompts in BRIEF_SETS)
     segmentation = {m.cite_id: m.segmentation for m in metas}
 
     used: set[str] = set()
@@ -401,7 +402,7 @@ def make_plan(
                 d = Draft(level, book, units)
                 if level == "L3":
                     d.segmentation = segmentation.get(units[1])
-                    text = articles[units[0]].text if prompts == "v2" else None
+                    text = articles[units[0]].text if prompts in BRIEF_SETS else None
                     d.stage_a_units = (
                         units[0],
                         *l3_passages(units[0], units[1], passages, text),
@@ -478,7 +479,10 @@ def make_plan(
     rng.shuffle(every)
     seeds = []
     for k, d in enumerate(every, first_id):
-        statutes_gold = [u for u in d.units if u.startswith("CC-")]
+        # Every statute among the source units, whatever its law (RA9653-9, ROC70-2 at full
+        # scale); a decision is not statute gold. This read `startswith("CC-")` until
+        # 2026-11-15, which would have dropped a special law's sections without a word.
+        statutes_gold = [u for u in d.units if not u.startswith("GR-")]
         seeds.append(
             Seed(
                 seed_id=f"S{k:04d}",

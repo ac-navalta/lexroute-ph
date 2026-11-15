@@ -109,9 +109,9 @@ def test_call_json_keeps_a_bare_reply_and_logs_the_raw_text():
 
 
 def test_a_failed_reply_shows_how_it_starts():
-    """Prose before the JSON is not cleaned: it still fails after 3 tries, and the error ends
-    with the first 80 characters of the last reply, so the log shows what the model wrote."""
-    reply = "Here is the JSON you asked for: " + '{"query": "x"}' + " " * 100
+    """A reply with no JSON object in it still fails after 3 tries, and the error ends with
+    the first 80 characters of the last reply, so the log shows what the model wrote."""
+    reply = "Here is the search query you asked for: eject the lessee, notice" + " " * 100
     stub = StubBackend(responses={"rewrite": [reply] * 3})
     with pytest.raises(LLMError) as e:
         call_json(stub, "rewrite_v1", "x")
@@ -134,3 +134,58 @@ def test_get_backend():
         get_backend("vllm")
     with pytest.raises(ValueError, match="unknown llm backend"):
         get_backend("openai")
+
+
+# Reading a reply as JSON, and retries that can differ (2026-11-15) -----------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"query": "eject lessee"}',
+        '```json\n{"query": "eject lessee"}\n```',
+        '```json {"query": "eject lessee"} ```',  # a fence on one line
+        'Here is the query:\n{"query": "eject lessee"}',  # a sentence before the object
+        '```json\n{"query": "eject lessee"}\n```\nThis query targets ejectment.',
+        '{"query": "eject lessee"}\n\nNote: translated from Filipino.',  # a note after it
+        'I filled {query} as asked: {"query": "eject lessee"}',  # braces that are not JSON
+        '<think>FAKE {"query": "no"}</think>{"query": "eject lessee"}',
+    ],
+)
+def test_read_json_takes_the_first_json_object_in_a_reply(reply):
+    from lexroute.llm import read_json
+
+    assert read_json(reply) == {"query": "eject lessee"}
+
+
+@pytest.mark.parametrize("reply", ["", "eject the lessee", "{query: eject}", '{"query": '])
+def test_read_json_rejects_a_reply_with_no_json_object(reply):
+    from lexroute.llm import read_json
+
+    with pytest.raises(json.JSONDecodeError):
+        read_json(reply)
+
+
+def test_a_helper_reply_wrapped_in_prose_needs_no_retry():
+    reply = 'Sure. Here is the JSON:\n{"query": "FAKE eject the lessee"}\nHope this helps.'
+    data, calls = call_json(StubBackend(responses={"rewrite": [reply]}), "rewrite_v1", "x")
+    assert data == {"query": "FAKE eject the lessee"} and len(calls) == 1
+
+
+def test_call_json_marks_each_try_and_resets_the_mark():
+    """Each retry is marked on the backend (0, 1, 2), so a greedy backend can sample instead
+    of repeating the reply that failed; afterwards the mark is 0 again, also after an error."""
+    seen = []
+
+    class Recording(StubBackend):
+        def _generate(self, prompt_name, prompt):
+            seen.append(self.attempt)
+            return super()._generate(prompt_name, prompt)
+
+    stub = Recording(responses={"rewrite": ["no json", "still none", '{"query": "ok"}']})
+    assert call_json(stub, "rewrite_v1", "x")[0] == {"query": "ok"}
+    assert seen == [0, 1, 2] and stub.attempt == 0
+    seen.clear()
+    with pytest.raises(LLMError):
+        call_json(Recording(responses={"rewrite": "no json"}), "rewrite_v1", "x")
+    assert seen == [0, 1, 2]

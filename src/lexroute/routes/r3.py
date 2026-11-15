@@ -7,7 +7,8 @@ routes; P3.4).
 3. One hop of links from each sub-query's fused top `r3.link_window` units: an article adds up
    to `decisions_per_article` citing decisions (each by its passage most similar to the
    sub-query); a decision passage adds the articles it cites (every part).
-4. The linked units enter fusion as one more list, `links`, ordered by their parent's rank.
+4. The linked units enter fusion as one more list, `links`, ordered by their parent's rank and
+   cut to `retrieval.per_list_k` like every other list.
 
 Like R2, the generated sub-queries are search text only; the context is built from corpus
 units by `assemble.py`.
@@ -140,7 +141,11 @@ def run(
     for _, _, _, child, parent_score in linked:
         first.setdefault(child, parent_score)
     if first:
-        lists.append(RankedList("links", tuple(first), tuple(first.values())))
+        # Cut to per_list_k like every other list, so the logged list is exactly what fusion
+        # used and a rescore from the log rebuilds the same ranking (Build specs: Route
+        # mechanics, the `links` list).
+        kept = list(first.items())[: searcher.k]
+        lists.append(RankedList("links", tuple(u for u, _ in kept), tuple(s for _, s in kept)))
     return RouteResult(
         route=ROUTE,
         lists=tuple(lists),

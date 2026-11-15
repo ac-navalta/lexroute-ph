@@ -26,6 +26,7 @@ The study compares nine conditions (C0-C8) on a synthetic, human-checked bilingu
 | `docs/Design.md` | Why the system is built this way |
 | `docs/Evidence.md` | Decision log and references |
 | `docs/PROGRESS.md` | Which acceptance-checklist items are done (you maintain this) |
+| `docs/Risk-register.md` | Every open risk: owner, mitigation, next review, status (read it at every gate; add a dated line when a risk changes) |
 | `docs/Repo-tour.md` | Every file in plain words; how GitHub, Drive and Colab fit (you keep it current) |
 | `docs/Getting-started.md` | One-time setup for a team member without Claude Code |
 | `docs/runsheets/` | `RS-NN` sheets: exact steps for each real run, for any team member |

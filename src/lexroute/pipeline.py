@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lexroute import io, registry
+from lexroute import io, manifest, registry
 from lexroute.assemble import Assembly, assemble
 from lexroute.config import Config, load_config, require_runnable
 from lexroute.features import Features, features, query_features
@@ -25,8 +25,9 @@ from lexroute.index.bm25 import Bm25Index
 from lexroute.index.dense import DenseIndex, Encoder
 from lexroute.llm.families import ModelEntry
 from lexroute.progress import Progress
+from lexroute.questions import load_prompt
 from lexroute.router import Choice, choose
-from lexroute.routes import RouteResult, Searcher, r1, r2, r3
+from lexroute.routes import RouteResult, Searcher, prompt_name, r1, r2, r3
 from lexroute.schemas import (
     CitationGraph,
     DecisionPassage,
@@ -34,7 +35,6 @@ from lexroute.schemas import (
     LlmCall,
     RegistryRow,
     RunLogLine,
-    Seed,
     StatuteUnit,
 )
 
@@ -112,6 +112,9 @@ class QuestionResult:
     answer: Answer
     router_ms: int
     total_ms: int
+    # A learned router's probe search (R1's two lists). When the router then picks R1, the
+    # probe *is* the route and costs nothing more; otherwise its searches are added.
+    probe_ops: int = 0
 
     @property
     def llm_calls(self) -> list[LlmCall]:
@@ -120,7 +123,7 @@ class QuestionResult:
 
     @property
     def retrieval_ops(self) -> int:
-        return self.route.retrieval_ops if self.route else 0
+        return (self.route.retrieval_ops if self.route else 0) + self.probe_ops
 
     def log_line(self, *, run_id: str, condition: str, split: str, hardware: str) -> RunLogLine:
         return RunLogLine(
@@ -128,6 +131,7 @@ class QuestionResult:
             condition=condition,
             split=split,
             question_id=self.question_id,
+            question=self.text,
             seed_id=self.question_id.rsplit("-", 1)[0],
             lang=self.lang,
             route=self.choice.logged,
@@ -166,15 +170,15 @@ class Pipeline:
     def routes_on_features(self) -> bool:
         return self.cfg.router.type in ("rules", "learned")
 
-    def _features(self, text: str) -> Features | None:
+    def _features(self, text: str, probe: RouteResult | None = None) -> Features | None:
         if self.cfg.retrieval.mode == "off":
             return None
-        q = query_features(text)
-        if self.cfg.router.type != "learned":
-            return Features(q)
-        r = r1.run(text, self.searcher)  # the probe (P5: learned routers)  # pragma: no cover
-        return features(text, bm25=r.list_ids("bm25"), dense=r.list_ids("dense"),
-                        units=self.data.records)  # pragma: no cover  # fmt: skip
+        if probe is None:
+            return Features(query_features(text))
+        return features(
+            text, bm25=probe.list_ids("bm25"), dense=probe.list_ids("dense"),
+            units=self.data.records, per_list_k=self.cfg.retrieval.per_list_k,
+        )  # fmt: skip
 
     def _route(self, choice: Choice, text: str) -> RouteResult | None:
         cfg, llm, aux = self.cfg, self.generator.backend, self.generator.aux_thinking
@@ -195,10 +199,17 @@ class Pipeline:
     def answer(self, text: str, lang: Lang, question_id: str) -> QuestionResult:
         start = time.perf_counter()
         self.generator.start_question(question_id)
-        feats = self._features(text) if self.routes_on_features else None
+        # A learned router (C6, C7) reads the probe: R1's two lists on the question as written
+        # (CONVENTIONS: Probe features). It is searched once, inside the timed path.
+        probe = r1.run(text, self.searcher) if self.cfg.router.type == "learned" else None
+        feats = self._features(text, probe) if self.routes_on_features else None
         choice = choose(self.cfg, feats.query if feats else None)
         router_ms = int((time.perf_counter() - start) * 1000) if self.routes_on_features else 0
-        route = self._route(choice, text)
+        if probe is not None and choice.code == "R1":
+            route, probe_ops = probe, 0  # the probe's lists are R1's lists: not searched twice
+        else:
+            route = self._route(choice, text)
+            probe_ops = probe.retrieval_ops if probe is not None else 0
         assembly = None
         if route is not None:
             b = self.cfg.budget
@@ -219,8 +230,9 @@ class Pipeline:
         if feats is None:  # logged for every searching condition, outside the timed path
             feats = self._features(text)
         return QuestionResult(
-            question_id, lang, text, feats, choice, route, assembly, ans, router_ms, total_ms
-        )
+            question_id, lang, text, feats, choice, route, assembly, ans, router_ms, total_ms,
+            probe_ops,
+        )  # fmt: skip
 
 
 # The questions a run takes ----------------------------------------------------------------------
@@ -242,7 +254,7 @@ def run_questions(cfg: Config, split: str, data_dir: Path = DATA) -> list[Questi
     if not path.exists():
         raise RunError(f"{path} not found")
     out = []
-    for seed in sorted(io.read_jsonl(path, Seed), key=lambda s: s.seed_id):
+    for seed in sorted(io.read_unsealed_seeds(path), key=lambda s: s.seed_id):
         if seed.split != split or seed.checks.status != "PASS":
             continue
         for lang in ("EN", "FIL"):
@@ -336,6 +348,7 @@ def execute(
         registry.init(reg)
         say(f"created {reg}")
     ok = True
+    hashes: dict[str, str] = {}  # each data file is hashed once per command
     for (ov, _), lc in zip(pairs, loaded, strict=True):
         c = lc.config
         data = (
@@ -343,12 +356,51 @@ def execute(
             if c.retrieval.mode == "off"  # C0 searches nothing, so it has no index version
             else data_of[(c.corpus_version, c.index.bm25, c.index.dense, c.index.embedder)]
         )
-        gen = Generator(shared.backend, c)
+        gen = Generator(shared.backend, c, shared.entry)
         pipe = Pipeline(c, gen, data)
         qs = questions_of[c.questions_version][: limit or None]
-        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, ov)
-        ok &= _loop(pipe, run_id, c, split, qs, runs_dir, reg, _hardware(gen), say)
+        facts = _manifest_facts(lc, c, gen, ov, data_dir, hashes)
+        run_id = _register(lc, c, gen, reg, split, step, resume, len(qs), data, ov,
+                           runs_dir, facts, say)  # fmt: skip
+        try:
+            ok &= _loop(pipe, run_id, c, split, qs, runs_dir, reg, _hardware(gen), say)
+        except BaseException:
+            # Stopped by hand or by an error outside one question: the row must not stay
+            # `running` for good. Finished questions are in the log; --resume continues.
+            registry.update_status(reg, run_id, "failed")
+            raise
     return 0 if ok else 1
+
+
+def _manifest_facts(lc, c, gen, overlay, data_dir, hashes) -> dict[str, Any]:
+    """The facts a run's manifest records and a resumed run must share (manifest.py)."""
+    prompts = {}
+    for purpose, path in c.prompts.model_dump().items():
+        name = prompt_name(path)
+        prompts[purpose] = {"name": name, "sha256": io.sha256_bytes(load_prompt(name).encode())}
+    files = {"questions": data_dir / f"questions_{c.questions_version}.jsonl"}
+    if c.retrieval.mode != "off":
+        v = c.corpus_version
+        files |= {
+            "statutes": data_dir / f"statutes_{v}.jsonl",
+            "decisions": data_dir / f"decisions_{v}.jsonl",
+            "graph": data_dir / f"graph_{v}.json",
+            "bm25_meta": Path(c.index.bm25) / "meta.json",
+            "dense_meta": Path(c.index.dense) / "meta.json",
+        }
+    backend = gen.backend
+    return {
+        "config": {"path": Path(lc.path).as_posix(), "sha256": lc.sha256, "overlay": overlay},
+        "prompts": prompts,
+        "model": {
+            "key": gen.model,
+            "backend": kind(gen),
+            "revision": _generator_version(c, gen),
+            "entry": gen.entry.model_dump() if gen.entry is not None else None,
+            "max_model_len": getattr(backend, "max_model_len", None),
+        },
+        "data": {k: manifest.file_record(p, hashes) for k, p in files.items()},
+    }
 
 
 def _overlays(overlay: str | Sequence[str] | None) -> list[str | None]:
@@ -360,17 +412,36 @@ def _overlays(overlay: str | Sequence[str] | None) -> list[str | None]:
     return list(overlay) or [None]
 
 
-def _register(lc, c, gen, reg, split, step, resume, n, data, overlay) -> str:
+def _register(lc, c, gen, reg, split, step, resume, n, data, overlay, runs_dir, facts, say) -> str:
     if resume:
         row = registry.get(reg, resume)
         if row.config_sha256 != lc.sha256:
             raise RunError(f"{resume} was run with another config (hash {row.config_sha256[:12]}…, "
                            f"now {lc.sha256[:12]}…); start a new run instead")  # fmt: skip
+        old = manifest.read(runs_dir, resume)
+        if old is None:
+            say(f"{resume}: no manifest (a run from before 2026-11-15), so its code, prompts "
+                "and data files are not compared with today's")  # fmt: skip
+        else:
+            now = manifest.build(run_id=resume, **facts)
+            if diff := manifest.differences(old, now):
+                raise RunError(
+                    f"{resume} cannot be resumed: since it started, these changed: "
+                    f"{'; '.join(diff)}. One log must hold one version of everything; start a "
+                    "new run instead"
+                )
         registry.update_status(reg, resume, "running")
         return resume
     import datetime as dt
 
     run_id = registry.new_run_id(reg, c.condition, split, dt.date.today(), registry.git_commit())
+    if (log := runs_dir / f"{run_id}.jsonl").exists():
+        raise RunError(
+            f"{log} exists, but the registry has no run {run_id}: another session may be "
+            "writing it (Drive shows another session's files late), or the registry was "
+            "replaced by an older copy. Run one session at a time on a Drive folder "
+            "(CONVENTIONS: Runs and the registry); nothing was registered"
+        )
     notes = (
         "; ".join(
             x
@@ -391,6 +462,7 @@ def _register(lc, c, gen, reg, split, step, resume, n, data, overlay) -> str:
         hardware=_hardware(gen), started=registry.now_iso(), status="running",
         n_questions=n, notes=notes,
     ))  # fmt: skip
+    manifest.write(runs_dir, manifest.build(run_id=run_id, **facts))
     return run_id
 
 
@@ -412,7 +484,8 @@ def _loop(pipe, run_id, c, split, qs, runs_dir, reg, hardware, say) -> bool:
                                     hardware=hardware)  # fmt: skip
             except Exception as e:  # recorded on its line and retried on resume
                 line = RunLogLine(run_id=run_id, condition=c.condition, split=split,
-                                  question_id=q.question_id, seed_id=q.seed_id, lang=q.lang,
+                                  question_id=q.question_id, question=q.text,
+                                  seed_id=q.seed_id, lang=q.lang,
                                   route="none", hardware=hardware,
                                   error=f"{type(e).__name__}: {e}")  # fmt: skip
             log.append(line)
@@ -425,7 +498,8 @@ def _loop(pipe, run_id, c, split, qs, runs_dir, reg, hardware, say) -> bool:
                 bar.done(
                     f"{line.route}; {n} search{'' if n == 1 else 'es'}; {tokens} tokens; saved"
                 )
-    missing = len([q for q in qs if q.question_id not in log.done()])
+    done = log.done()  # read once: this used to re-read the whole log for every question
+    missing = len([q for q in qs if q.question_id not in done])
     status = "done" if missing == 0 else "failed"
     registry.update_status(reg, run_id, status, n_questions=len(qs))
     say(f"{run_id}: {status}; {len(qs) - missing} of {len(qs)} answered"
@@ -490,5 +564,6 @@ def dry_run(
             f"{len(qs)} questions of split {split} from questions {c.questions_version}; "
             f"config {lc.sha256[:12]}…")  # fmt: skip
         say(f"  reads: {', '.join(reads)}")
-        say(f"  writes: {runs_dir / '<run_id>.jsonl'} and a row in {runs_dir / 'registry.csv'}")
+        say(f"  writes: {runs_dir / '<run_id>.jsonl'}, {runs_dir / '<run_id>.manifest.json'} "
+            f"and a row in {runs_dir / 'registry.csv'}")  # fmt: skip
     return 0

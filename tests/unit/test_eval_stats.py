@@ -167,3 +167,44 @@ def test_bootstrap_gap_needs_complete_seeds():
     )
     with pytest.raises(ValueError, match="S0001 is missing"):
         bootstrap_gap(rows, n_resamples=10)
+
+
+# Agreement and intervals (2026-11-15) ------------------------------------------------------
+
+
+def test_cohen_kappa_hand_computed():
+    """50 items: both yes 20, A yes / B no 5, A no / B yes 10, both no 15.
+    Observed agreement 35/50 = 0.70. A says yes 25/50, B says yes 30/50, so chance agreement
+    is 0.5 x 0.6 + 0.5 x 0.4 = 0.50. Kappa = (0.70 - 0.50) / (1 - 0.50) = 0.40."""
+    from lexroute.eval.stats import cohen_kappa
+
+    a = ["y"] * 20 + ["y"] * 5 + ["n"] * 10 + ["n"] * 15
+    b = ["y"] * 20 + ["n"] * 5 + ["y"] * 10 + ["n"] * 15
+    assert cohen_kappa(a, b) == pytest.approx(0.40)
+    assert cohen_kappa(a, a) == pytest.approx(1.0)
+    # Three labels: 2 of 4 agree; chance = 0.5*0.25 + 0.25*0.5 + 0.25*0.25 = 0.3125.
+    k = cohen_kappa(["p", "p", "f", "r"], ["p", "f", "f", "r"])
+    assert k == pytest.approx((0.75 - 0.3125) / (1 - 0.3125))
+
+
+def test_cohen_kappa_undefined_cases():
+    from lexroute.eval.stats import cohen_kappa
+
+    assert cohen_kappa([], []) is None
+    assert cohen_kappa(["y", "y"], ["y", "y"]) is None  # one label only: chance agreement is 1
+    with pytest.raises(ValueError, match="same items"):
+        cohen_kappa(["y"], ["y", "n"])
+
+
+def test_wilson_interval_hand_computed():
+    """15 of 20 at z = 1.96: centre (0.75 + 3.8416/40) / (1 + 3.8416/20) = 0.7097;
+    half-width 1.96 x sqrt(0.75 x 0.25 / 20 + 3.8416 / 1600) / 1.19208 = 0.1784."""
+    from lexroute.eval.stats import wilson
+
+    low, high = wilson(15, 20)
+    assert (low, high) == pytest.approx((0.5313, 0.8881), abs=5e-4)
+    assert wilson(18, 19) == pytest.approx((0.7536, 0.9906), abs=5e-4)
+    assert wilson(0, 10)[0] == 0.0 and wilson(10, 10)[1] == pytest.approx(1.0)
+    assert wilson(0, 0) is None
+    with pytest.raises(ValueError):
+        wilson(3, 2)

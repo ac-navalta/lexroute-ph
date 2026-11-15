@@ -7,7 +7,9 @@ Two rules are enforced here so no caller can forget them:
 * **The test split is sealed.** Reading any file whose name starts with `test_`
   raises `SealedTestError` unless the caller passes `sealed_test_ok=True`.
   Only the P6 test run and P7 scoring may pass it; tuning, pilots and router
-  training never do (CLAUDE.md hard rule 4).
+  training never do (CLAUDE.md hard rule 4). The unsplit `questions_vN.jsonl` also
+  holds the test seeds, so readers outside question generation use
+  `read_unsealed_seeds`, which withholds them the same way.
 """
 
 from __future__ import annotations
@@ -124,6 +126,19 @@ def read_jsonl(
     path: PathLike, model: type[M] | None = None, *, sealed_test_ok: bool = False
 ) -> list[M] | list[dict]:
     return list(iter_jsonl(path, model, sealed_test_ok=sealed_test_ok))
+
+
+def read_unsealed_seeds(path: PathLike, *, sealed_test_ok: bool = False) -> list:
+    """The seeds of a questions file with the test split's rows withheld.
+
+    `questions_vN.jsonl` holds every seed, the test split's too (the split is a field), so
+    the file-name seal alone does not keep test questions out of a reader. Every reader
+    outside question generation (runs, scoring, pilots, router training) loads seeds through
+    this function; only the P6 test run and P7 scoring pass `sealed_test_ok=True`."""
+    from lexroute.schemas import Seed
+
+    seeds = read_jsonl(path, Seed, sealed_test_ok=sealed_test_ok)
+    return seeds if sealed_test_ok else [s for s in seeds if s.split != "test"]
 
 
 # JSON -----------------------------------------------------------------------

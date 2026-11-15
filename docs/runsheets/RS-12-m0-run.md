@@ -3,9 +3,10 @@
 | | |
 | --- | --- |
 | **Step** | Part 1 closes gate G3 (`gate-P3`); parts 2 and 3 are M0.1 (the M0 run and the C2 rerun) |
-| **Produces** | On Drive: run logs `runs/C<n>_m0_<date>_<commit>[_k].jsonl` and their rows in `runs/registry.csv`. Part 1: 2 runs per model (C0, C2; 10 questions). Part 2: 10 runs per model (C1–C5 on `v0b`, then on `v0d`). Part 3: 2 runs per model (C2 again on `v0b` and `v0d`). The registry is committed at the end |
+| **Changed 2026-11-15** | Parts 2 and 3 now run at tag **`m0-m0.1c`** and part 2 includes **C0** (twelve runs per model, not ten). See *What changed on 2026-11-15* below. Part 1 is done and is not repeated |
+| **Produces** | On Drive: run logs `runs/C<n>_m0_<date>_<commit>[_k].jsonl` and their rows in `runs/registry.csv`. Part 1: 2 runs per model (C0, C2; 10 questions). Part 2: 12 runs per model (C0–C5 on `v0b`, then on `v0d`), each with its manifest `runs/<run_id>.manifest.json`. Part 3: 2 runs per model (C2 again on `v0b` and `v0d`). The registry is committed at the end |
 | **Who** | Cedric, or any member with Colab Pro and a Hugging Face account |
-| **Time** | On an A100 (RS-11's speeds): part 1 about 15 min per model (about 45 min for all three in one runtime); part 2 about 2 h per model (580 answers at about 12 s); part 3 about 30 min per model, load included. About 9 hours in all: plan three or four sessions |
+| **Time** | On an A100 (RS-11's speeds): part 1 about 15 min per model (about 45 min for all three in one runtime); part 2 about 2 h 25 min per model (696 answers at about 12 s: C0 adds 116); part 3 about 30 min per model, load included. About 10 hours in all: plan three or four sessions, **one at a time** (never two sessions on the Drive folder at once) |
 | **Cost** | Colab compute units only; no paid API |
 | **Written for** | Tag `m0-m0.1` (see *Before you start*). **Parts 2 and 3: tag `m0-m0.1b`** (added 2026-11-14, after part 1: the generator now writes the closing disclaimer) |
 | **You need** | Everything RS-11 needed on Drive, plus `data/questions_v0d.jsonl` and the new `configs/` |
@@ -19,6 +20,17 @@
 **Part 3** reruns C2 on all 116 questions **in a new command**, so the model loads afresh. Within one load, greedy answers repeat exactly (RS-11), so only a fresh load can show how often an answer changes between runs (the run-to-run flip rate, measured at M0.2).
 
 Nothing here is a thesis result. M0.2 scores these logs; M0.3 sets the test size and budget from them.
+
+## What changed on 2026-11-15
+
+A review of the whole study led to fixes that change what a run logs, so parts 2 and 3 use a new tag, **`m0-m0.1c`** (the merge commit of the review-fix pull request; Claude names it when it asks for the tag). What you will notice:
+
+- **C0 is in part 2.** It searches nothing, so it adds about 25 minutes per model, and it is the only early reading of what the models already know (Runbook M0.1).
+- **Every run writes a manifest** beside its log, `runs/<run_id>.manifest.json`: the code, the installed packages, the prompts and the data files' fingerprints. Don't edit or delete it. `--resume` compares it with what is on the machine and refuses if anything changed (for example, if `data/questions_v0b.jsonl` was replaced since the run started). That refusal is the check working: start a new run instead.
+- **A run you stop** (Runtime → Interrupt) shows `failed` in the registry, not `running`. `--resume` continues it as before.
+- **One session at a time.** Don't run two Colab sessions on the same Drive folder at once, not even for different models: Drive shows one session's files to the other late, and they can take the same run ID. If a run stops at once with `… exists, but the registry has no run …`, that is this case: wait a few minutes for Drive, check `runs/registry.csv`, and start again.
+- **A helper reply that is not clean JSON** is now read if it holds a JSON object, and a retry is no longer a repeat of the same reply. So C3 and C4 may show a few more model calls than twice the questions; that is a retry that worked.
+- **Each log line holds the question's text.** Nothing to do; it is what lets a score be checked against the exact question asked.
 
 ## Before you start
 
@@ -94,7 +106,7 @@ The second and third models' run IDs end in `_2` and `_3`.
 
 ### 3. Part 2: the M0 run (one model per session)
 
-**Part 1 is done (2026-11-14).** Every answer now ends with the disclaimer in the question's language, written by the generator, not the model (Build specs, *Answer contract v2*). So parts 2 and 3 run at **tag `m0-m0.1b`**: in cell 2 set `TAG = "m0-m0.1b"`, and cell 4 must show it. You don't need to replace `configs/` on Drive: no config changed.
+**Part 1 is done (2026-11-14).** Every answer now ends with the disclaimer in the question's language, written by the generator, not the model (Build specs, *Answer contract v2*). So parts 2 and 3 were written for tag `m0-m0.1b`; **from 2026-11-15 they run at `m0-m0.1c`** (*What changed on 2026-11-15*): in cell 2 set `TAG = "m0-m0.1c"`, and cell 4 must show it. You don't need to replace `configs/` on Drive: no config changed.
 
 **GPU:** Gemma runs on a G4 or an A100. **SEA-LION and Qwen need an A100**: on a G4, vLLM stops while starting with `max_num_seqs (1024) exceeds available Mamba cache blocks (616)` (seen 2026-11-14; nothing is registered, so nothing needs cleaning up).
 
@@ -102,7 +114,7 @@ In cell 2:
 
 ```python
 PART = "main"
-CONFIGS = " ".join(f"--config configs/c{n}.yaml" for n in range(1, 6))
+CONFIGS = " ".join(f"--config configs/c{n}.yaml" for n in range(0, 6))
 COMMAND = (
     f"run {CONFIGS} --split m0 --step M0.1 "
     f"--overlay configs/m0.yaml --overlay configs/m0d.yaml --model {MODEL} --backend vllm"
@@ -111,20 +123,22 @@ COMMAND = (
 
 No `--limit`: every PASS question. Set `MODEL`, run cells 2 and 6. One model per session; the order doesn't matter.
 
-**Expect** ten runs, C1–C5 on `v0b` first, then C1–C5 on `v0d`:
+**Expect** twelve runs, C0–C5 on `v0b` first, then C0–C5 on `v0d`:
 
 ```
-C1_m0_<date>_<commit>: C1, 78 questions (0 already done) -> …
+C0_m0_<date>_<commit>: C0, 78 questions (0 already done) -> …
 …
-C1_m0_<date>_<commit>: done; 78 of 78 answered
+C0_m0_<date>_<commit>: done; 78 of 78 answered
   answers cut off at the cap: 0 of 78; …; 78 model calls; …; thinking 0
 …
-C1_m0_<date>_<commit>_2: C1, 38 questions (0 already done) -> …
+C0_m0_<date>_<commit>_2: C0, 38 questions (0 already done) -> …
 …
 C5_m0_<date>_<commit>_2: done; 38 of 38 answered
 ```
 
-C3 and C4 show twice as many model calls as questions (one helper call and one answer each), more if a helper reply needed a retry. **Write down all ten summary lines** and the clock time of the first run's first line and the last summary line.
+(If the date and commit are the same as an earlier session's, the IDs carry a later `_k`.)
+
+C3 and C4 show twice as many model calls as questions (one helper call and one answer each), more if a helper reply needed a retry. **Write down all twelve summary lines** and the clock time of the first run's first line and the last summary line.
 
 ### 4. Part 3: the C2 rerun (same session as part 2 is fine)
 
@@ -170,7 +184,7 @@ Claude opens the PR. Logs stay on Drive.
 
 ## If Colab stops or a question fails
 
-As in RS-11: nothing finished is lost. Find the stopped run's ID in the last screen lines or in Drive's `runs/registry.csv` (status `running` or `failed`). `--resume` takes one config and one overlay, so use the run's own:
+As in RS-11: nothing finished is lost. Find the stopped run's ID in the last screen lines or in Drive's `runs/registry.csv` (status `running` or `failed`). `--resume` takes one config and one overlay, so use the run's own (it must be at the same tag as the run, with the same files on Drive):
 
 ```python
 COMMAND = (
@@ -184,7 +198,7 @@ Then start the runs that never began with their own `--config` and `--overlay` l
 ## Checks
 
 1. **Part 1 (gate G3).** For each model, in its C0 and C2 logs: English questions answered in English 10 of 10; Filipino answers ending with `Ito ay impormasyong legal, hindi legal na payo.` at least 9 of 10; no `[CC-<article number>]` in any answer; `thinking 0`.
-2. **Part 2.** Ten `done` runs per model: 78 and 38 questions; `thinking 0`; the registry's `questions_version` is `v0b` for the first five and `v0d` for the next five; `step` M0.1; `notes` names the overlay.
+2. **Part 2.** Twelve `done` runs per model: 78 and 38 questions; `thinking 0`; the registry's `questions_version` is `v0b` for the first six and `v0d` for the next six; `step` M0.1; `notes` names the overlay; and a `.manifest.json` beside each log on Drive.
 3. **Part 3.** Two `done` runs per model (C2, 78 and 38).
 4. **Cut off and looping (MS4).** Note every `answers cut off at the cap` above 0. Claude reads the logs for looping. If more than 2% of a model's part-2 answers loop or hit the cap, decoding switches for M0 and part 2 reruns with the model card's sampling (MS4); "loop" is defined before that decision is taken.
 5. **Time.** Load time and the six-run time per session, from the screen.
@@ -194,7 +208,7 @@ Then start the runs that never began with their own `--config` and `--overlay` l
 **Issues → New issue → Run report**, one per session or one at the end:
 
 - the tag and commit from cell 4, and the GPU line, for each session;
-- the summary lines (part 1: 6; part 2: 30; part 3: 6);
+- the summary lines (part 1: 6; part 2: 36; part 3: 6);
 - `questions_v0d.jsonl`'s fingerprint;
 - load and run times;
 - anything red, copied whole.

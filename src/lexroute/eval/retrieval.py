@@ -66,6 +66,19 @@ def ndcg_at_k(ranked: Sequence[str], gold: Iterable[str], k: int = 10) -> float 
     return dcg / ideal
 
 
+LINKS = "links"  # R3's linked units (Build specs: Route mechanics, List names)
+
+
+def search_width(retrieved: Iterable[RetrievedItem]) -> int | None:
+    """The `per_list_k` a run fused at, read from its logged lists: the length of its longest
+    search list. Every search list is cut to `per_list_k` when it is made, and a dense list
+    always holds exactly that many units, so the longest one is the cut. Logs written before
+    2026-11-15 hold R3's `links` list uncut, although fusion cut it; rescoring cuts it here.
+    None when the line has no search list."""
+    lengths = [len(ids) for name, ids in lists_from_retrieved(retrieved).items() if name != LINKS]
+    return max(lengths) if lengths else None
+
+
 def fused_cite_ranking(
     retrieved: Iterable[RetrievedItem], per_list_k: int = 20, rrf_k: int = RRF_K
 ) -> list[str]:

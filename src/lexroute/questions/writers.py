@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from lexroute import io
-from lexroute.llm.base import MAX_JSON_RETRIES, LLMBackend, LLMError
+from lexroute.llm.base import MAX_JSON_RETRIES, LLMBackend, LLMError, read_json
 from lexroute.llm.families import ModelEntry, check_job, load_models
 from lexroute.progress import Progress
 from lexroute.questions import now
@@ -125,7 +125,7 @@ def json_call(
             )
             raise StopRun(f"{seed.seed_id} {step}: {e}") from None
         try:
-            data = json.loads(r.text)
+            data = read_json(r.text)
             problem = check(data)
         except json.JSONDecodeError as e:
             data, problem = None, f"invalid JSON: {e}"
