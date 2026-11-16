@@ -287,7 +287,17 @@ function how(c) {
     ["Router time", `${K.router_ms} ms`], ["Total time", `${K.total_s} s`],
   ].filter(Boolean);
   body.append(el("h4", {}, "Numbers"), el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
-  return el("details", { class: "how" }, el("summary", {}, "How it answered"), body);
+  const box = el("details", { class: "how" }, el("summary", {}, "How it answered"), body);
+  // Opened on the newest reply, the steps would sit below the screen: bring them into view.
+  box.addEventListener("toggle", () => {
+    if (!box.open) return;
+    const chat = $("chat"), view = chat.getBoundingClientRect(), r = box.getBoundingClientRect();
+    // Scroll just enough to show it, and never so far that its heading leaves the screen.
+    const by = Math.min(r.bottom - view.bottom + 16, r.top - view.top - 12);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (by > 0) chat.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
+  });
+  return box;
 }
 
 // The router's reason as a plain sentence for the chat line; the steps keep its exact words.
