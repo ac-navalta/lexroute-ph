@@ -104,6 +104,8 @@ def test_the_page_and_health(serve):
     page = body.decode()
     assert "<title>LexRoute-PH Demo</title>" in page and 'fetch("ask"' in page
     assert ".innerHTML" not in page and "insertAdjacentHTML" not in page  # text only
+    # A chat that keeps no memory says so (Build specs: demo, --web).
+    assert "Each question is answered on its own" in page and ">New chat<" in page
     assert body == demo.page()  # the packaged file, as served
     status, kind, body = get(f"{base}/health")
     assert json.loads(body) == {
