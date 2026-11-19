@@ -257,7 +257,7 @@ The registry row names a config hash and data *versions*. The manifest records w
 | `python`, `platform`, `packages` | The Python version, the platform line and every installed package with its version. The Colab notebooks install with pip, which does not read `uv.lock`, so this is the record of what a run really used |
 | `config` | `path`, `sha256` (the row's), `overlay` |
 | `prompts` | For `answer`, `rewrite`, `hyde`, `decompose`: the prompt's name and the SHA-256 of its text as loaded |
-| `model` | The key, the backend, the revision, the model's whole `configs/models.yaml` entry (its `sampling` values and IDs are not in the config hash) and the vLLM context length |
+| `model` | The key, the backend, the revision, the model's whole `configs/models.yaml` entry (its `sampling` values and IDs are not in the config hash), the vLLM context length and the vLLM engine limits (`max_num_seqs`, `max_num_batched_tokens`; added 2026-11-19) |
 | `data` | Path and SHA-256 of the questions file and, for a condition that searches, the statutes, decisions and graph files and both indexes' `meta.json` |
 
 `run --resume` builds the same facts again and refuses when `code`, `config`, `prompts`, `model` or `data` differ, naming what changed. Packages, platform and hardware may differ (a resumed Colab session is a new machine; each log line names its hardware). A run registered before 2026-11-15 has no manifest: it resumes with a printed note. The manifest is never rewritten.
@@ -477,6 +477,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | Router τ | none; one value per generator | tuned | P5.4 |
 | Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
 | vLLM context length | 8,192 tokens (prompt + answer): the longest P3.9 answer prompt was 2,400 tokens and the longest answer 540 (120 answers, 2026-11-13); 8,192 is the largest round value that fits Gemma 4 31B on an 80 GB A100 (16,384 did not: 13.76 GiB of context memory needed, 9.56 available). Was 16,384 until P3.9 | default | P3.9; checked again at P4.2 if the context budget rises |
+| vLLM engine limits | 256 sequences, 8,192 tokens per step (`max_num_seqs`, `max_num_batched_tokens`), the same on every GPU. vLLM's own defaults depend on the GPU: 256 / 8,192 on an A100, 1,024 / 16,384 on a G4, where SEA-LION and Qwen stop at load (`max_num_seqs (1024) exceeds available Mamba cache blocks (616)`, RS-12, 2026-11-14). These are the A100 values, so the A100 runs before 2026-11-19 already ran with them. One question at a time and prompts under 2,400 tokens, so neither limit is reached (added 2026-11-19) | fixed | 2026-11-19 |
 | Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |
 | Judge calibration set | 120 answers (40 dev questions × 3 generators); shared 30 for the students' κ | frozen | P4.4 |
 | Judge bar and order | students κ ≥ 0.60; judge κ ≥ 0.70 overall, ≥ 0.60 Filipino, Filipino ≥ English − 0.10; tried in order: Muse Glimmer 30B, gpt-oss-120b, the pair, DeepSeek V4 Pro | frozen | P4.4 |

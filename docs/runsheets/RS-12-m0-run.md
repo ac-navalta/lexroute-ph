@@ -3,7 +3,8 @@
 | | |
 | --- | --- |
 | **Step** | Part 1 closes gate G3 (`gate-P3`); parts 2 and 3 are M0.1 (the M0 run and the C2 rerun) |
-| **Changed 2026-11-15** | Parts 2 and 3 now run at tag **`m0-m0.1c`** and part 2 includes **C0** (twelve runs per model, not ten). See *What changed on 2026-11-15* below. Part 1 is done and is not repeated |
+| **Changed 2026-11-19** | Parts 2 and 3 now run at tag **`m0-m0.1d`**, and every model runs on a G4 or an A100. Run all three models on **the same GPU type**. See *What changed on 2026-11-19* below |
+| **Changed 2026-11-15** | Parts 2 and 3 now ran at tag **`m0-m0.1c`** and part 2 includes **C0** (twelve runs per model, not ten). See *What changed on 2026-11-15* below. Part 1 is done and is not repeated |
 | **Produces** | On Drive: run logs `runs/C<n>_m0_<date>_<commit>[_k].jsonl` and their rows in `runs/registry.csv`. Part 1: 2 runs per model (C0, C2; 10 questions). Part 2: 12 runs per model (C0–C5 on `v0b`, then on `v0d`), each with its manifest `runs/<run_id>.manifest.json`. Part 3: 2 runs per model (C2 again on `v0b` and `v0d`). The registry is committed at the end |
 | **Who** | Cedric, or any member with Colab Pro and a Hugging Face account |
 | **Time** | On an A100 (RS-11's speeds): part 1 about 15 min per model (about 45 min for all three in one runtime); part 2 about 2 h 25 min per model (696 answers at about 12 s: C0 adds 116); part 3 about 30 min per model, load included. About 10 hours in all: plan three or four sessions, **one at a time** (never two sessions on the Drive folder at once) |
@@ -20,6 +21,34 @@
 **Part 3** reruns C2 on all 116 questions **in a new command**, so the model loads afresh. Within one load, greedy answers repeat exactly (RS-11), so only a fresh load can show how often an answer changes between runs (the run-to-run flip rate, measured at M0.2).
 
 Nothing here is a thesis result. M0.2 scores these logs; M0.3 sets the test size and budget from them.
+
+## What changed on 2026-11-19
+
+Until now, vLLM chose two engine settings itself, from the GPU's memory: how many questions it gets ready to handle at once (`max_num_seqs`) and the most tokens per step (`max_num_batched_tokens`). On an A100 it chose 256 and 8,192; on a G4, 1,024 and 16,384. SEA-LION and Qwen can't start with 1,024 on a G4, and the models didn't all run with the same settings. From tag **`m0-m0.1d`**, the code always sets **256 and 8,192**, the A100 values, on every GPU (Build specs, *Every tunable number*). What you will notice:
+
+- **SEA-LION and Qwen start on a G4.** The `Mamba cache blocks` error is gone.
+- **Each manifest records the two settings** under `model`, next to `max_model_len`.
+- **Use one GPU type for all three models** in part 2 and part 3, and note it in the report. The settings are now the same, but a G4 and an A100 still differ in speed (so `total_ms` and GPU-seconds only compare within one type), and the last bits of their arithmetic can differ, so an answer can be worded a little differently. If Colab gives you the other type part-way through, stop and report rather than mix types.
+- **Earlier runs:** runs on an A100 already used 256 and 8,192; runs on a G4 before this tag (Gemma's part 1) did not. Parts 2 and 3 had not started by 2026-11-19, so nothing needs rerunning: run them at `m0-m0.1d`, all three models on one GPU type, so every row compared shares one tag, one GPU type and one set of settings. Part 1 is not repeated: it checked a prompt, and its numbers aren't compared.
+
+### Check first: SEA-LION on a G4 (about 15 min)
+
+Before part 2, on a **G4** runtime: in cell 2 set `TAG = "m0-m0.1d"`, `MODEL = "sea-lion-v4.5-27b"`, `PART = "g4check"` and
+
+```python
+COMMAND = (
+    "run --config configs/c2.yaml --split m0 --step M0.1 "
+    f"--overlay configs/m0.yaml --model {MODEL} --backend vllm --limit 2"
+)
+```
+
+Run cells 1–6. **Expect:** the model loads (no `Mamba cache blocks` line), then `C2_m0_<date>_<commit>: done; 2 of 2 answered`. Then, in a new cell, with the run ID from that line:
+
+```python
+!python -c "import json; m = json.load(open('runs/C2_m0_<date>_<commit>.manifest.json'))['model']; print(m['max_model_len'], m['max_num_seqs'], m['max_num_batched_tokens'])"
+```
+
+**Expect:** `8192 256 8192`. Put both lines in the report. This 2-question run is a check, not M0 data: M0.2 doesn't score it.
 
 ## What changed on 2026-11-15
 
@@ -106,9 +135,9 @@ The second and third models' run IDs end in `_2` and `_3`.
 
 ### 3. Part 2: the M0 run (one model per session)
 
-**Part 1 is done (2026-11-14).** Every answer now ends with the disclaimer in the question's language, written by the generator, not the model (Build specs, *Answer contract v2*). So parts 2 and 3 were written for tag `m0-m0.1b`; **from 2026-11-15 they run at `m0-m0.1c`** (*What changed on 2026-11-15*): in cell 2 set `TAG = "m0-m0.1c"`, and cell 4 must show it. You don't need to replace `configs/` on Drive: no config changed.
+**Part 1 is done (2026-11-14).** Every answer now ends with the disclaimer in the question's language, written by the generator, not the model (Build specs, *Answer contract v2*). So parts 2 and 3 were written for tag `m0-m0.1b`; from 2026-11-15 they ran at `m0-m0.1c`, and **from 2026-11-19 they run at `m0-m0.1d`** (*What changed on 2026-11-19*): in cell 2 set `TAG = "m0-m0.1d"`, and cell 4 must show it. You don't need to replace `configs/` on Drive: no config changed.
 
-**GPU:** Gemma runs on a G4 or an A100. **SEA-LION and Qwen need an A100**: on a G4, vLLM stops while starting with `max_num_seqs (1024) exceeds available Mamba cache blocks (616)` (seen 2026-11-14; nothing is registered, so nothing needs cleaning up).
+**GPU:** from `m0-m0.1d`, all three models run on a G4 or an A100. **Use the same GPU type for all three** (*What changed on 2026-11-19*). (Before that tag, SEA-LION and Qwen stopped on a G4 with `max_num_seqs (1024) exceeds available Mamba cache blocks (616)`, seen 2026-11-14.)
 
 In cell 2:
 
@@ -202,12 +231,14 @@ Then start the runs that never began with their own `--config` and `--overlay` l
 3. **Part 3.** Two `done` runs per model (C2, 78 and 38).
 4. **Cut off and looping (MS4).** Note every `answers cut off at the cap` above 0. Claude reads the logs for looping. If more than 2% of a model's part-2 answers loop or hit the cap, decoding switches for M0 and part 2 reruns with the model card's sampling (MS4); "loop" is defined before that decision is taken.
 5. **Time.** Load time and the six-run time per session, from the screen.
+6. **One GPU type.** Every part 2 and 3 run's registry `hardware` names the same GPU type.
 
 ## Report
 
 **Issues → New issue → Run report**, one per session or one at the end:
 
-- the tag and commit from cell 4, and the GPU line, for each session;
+- the tag and commit from cell 4, and the GPU line, for each session (all part 2 and 3 sessions on one GPU type);
+- the G4 check's two lines (*Check first: SEA-LION on a G4*);
 - the summary lines (part 1: 6; part 2: 36; part 3: 6);
 - `questions_v0d.jsonl`'s fingerprint;
 - load and run times;

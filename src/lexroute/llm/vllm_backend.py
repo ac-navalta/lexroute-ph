@@ -2,7 +2,8 @@
 configs/models.yaml; P3.6).
 
 * The model loads once, when the backend is built (once per `run` command), from its
-  `hf_id` at the config's `revision` (main until pinned at P4.6).
+  `hf_id` at the config's `revision` (main until pinned at P4.6), with the same engine
+  limits on every GPU (`engine_args`).
 * One prompt per call, never batched, so each call's latency is its own.
 * `greedy` decoding is temperature 0; `model_card` uses the entry's `sampling` values with the
   per-call `seed`. A retry of a JSON prompt (`attempt` above 0) samples in either mode, so it
@@ -28,6 +29,13 @@ from lexroute.llm.families import ModelEntry
 
 MAX_MODEL_LEN = 8_192  # Build specs: Every tunable number, vLLM context length (16,384 until P3.9)
 GPU_MEMORY_UTILIZATION = 0.90
+# Set here, not left to vLLM, which picks them from the GPU's memory: 256 / 8,192 on an A100,
+# 1,024 / 16,384 on a G4, where SEA-LION and Qwen (hybrid models) then stop at load with
+# `max_num_seqs (1024) exceeds available Mamba cache blocks (616)`. These are the A100 values,
+# so every model starts with the same settings on either GPU (Build specs: Every tunable
+# number, vLLM engine limits; decided 2026-11-19).
+MAX_NUM_SEQS = 256
+MAX_NUM_BATCHED_TOKENS = 8_192
 # A retry of a JSON prompt samples at temperature 1: the model's own probabilities, with no
 # sharpening or flattening chosen by us (Build specs: Route mechanics, retries).
 RETRY_TEMPERATURE = 1.0
@@ -51,6 +59,8 @@ class VllmBackend(LLMBackend):
     decoding: str = "greedy"  # greedy | model_card
     engine_seed: int = 2026
     max_model_len: int = MAX_MODEL_LEN
+    max_num_seqs: int = MAX_NUM_SEQS
+    max_num_batched_tokens: int = MAX_NUM_BATCHED_TOKENS
     engine: Any = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
@@ -66,13 +76,19 @@ class VllmBackend(LLMBackend):
         self.model = self.entry.key
         self._vllm = _vllm()
         if self.engine is None:  # pragma: no cover - loads a real model (gpu test)
-            self.engine = self._vllm.LLM(
-                model=self.entry.hf_id,
-                revision=self.revision,
-                seed=self.engine_seed,
-                max_model_len=self.max_model_len,
-                gpu_memory_utilization=GPU_MEMORY_UTILIZATION,
-            )
+            self.engine = self._vllm.LLM(**self.engine_args())
+
+    def engine_args(self) -> dict[str, Any]:
+        """Everything the engine is built with; nothing GPU-dependent is left to vLLM."""
+        return {
+            "model": self.entry.hf_id,  # type: ignore[union-attr]
+            "revision": self.revision,
+            "seed": self.engine_seed,
+            "max_model_len": self.max_model_len,
+            "max_num_seqs": self.max_num_seqs,
+            "max_num_batched_tokens": self.max_num_batched_tokens,
+            "gpu_memory_utilization": GPU_MEMORY_UTILIZATION,
+        }
 
     def sampling_params(self) -> Any:
         card = dict(self.entry.sampling or {})  # type: ignore[union-attr]
