@@ -29,7 +29,7 @@ Until now, vLLM chose two engine settings itself, from the GPU's memory: how man
 - **SEA-LION and Qwen start on a G4.** The `Mamba cache blocks` error is gone.
 - **Each manifest records the two settings** under `model`, next to `max_model_len`.
 - **Use one GPU type for all three models** in part 2 and part 3, and note it in the report. The settings are now the same, but a G4 and an A100 still differ in speed (so `total_ms` and GPU-seconds only compare within one type), and the last bits of their arithmetic can differ, so an answer can be worded a little differently. If Colab gives you the other type part-way through, stop and report rather than mix types.
-- **Earlier runs:** runs on an A100 already used 256 and 8,192. Runs on a G4 before this tag (Gemma's part 1, and any part 2 or 3 run on a G4) did not. If you already ran any of part 2 or part 3 at `m0-m0.1c`, run **all** of parts 2 and 3 again at `m0-m0.1d`, for all three models on one GPU type, so every row compared shares one tag, one GPU type and one set of settings. The old rows stay in the registry as the record: don't resume them. Part 1 is not repeated: it checked a prompt, and its numbers aren't compared.
+- **Earlier runs:** runs on an A100 already used 256 and 8,192; runs on a G4 before this tag (Gemma's part 1) did not. Parts 2 and 3 had not started by 2026-11-19, so nothing needs rerunning: run them at `m0-m0.1d`, all three models on one GPU type, so every row compared shares one tag, one GPU type and one set of settings. Part 1 is not repeated: it checked a prompt, and its numbers aren't compared.
 
 ### Check first: SEA-LION on a G4 (about 15 min)
 
