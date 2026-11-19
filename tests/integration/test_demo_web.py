@@ -106,6 +106,8 @@ def test_the_page_and_health(serve):
     assert ".innerHTML" not in page and "insertAdjacentHTML" not in page  # text only
     # A chat that keeps no memory says so (Build specs: demo, --web).
     assert "Each question is answered on its own" in page and ">New chat<" in page
+    # The redesigned page (2026-11-19): the route trace shown, the numbers folded.
+    assert "What the search found" in page and "All numbers" in page
     assert body == demo.page()  # the packaged file, as served
     status, kind, body = get(f"{base}/health")
     assert json.loads(body) == {

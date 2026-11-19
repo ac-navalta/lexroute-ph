@@ -4,183 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#14171C" media="(prefers-color-scheme: dark)">
 <title>LexRoute-PH Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
 <style>
 :root {
   color-scheme: light;
-  --bg: #FFFFFF; --bubble: #EEF1F6; --ink: #14213D; --muted: #5B6478; --rule: #E3E7EE;
-  --accent: #1E3A8A; --on-accent: #FFFFFF; --field: #FFFFFF;
-  --r1: #1E3A8A; --r2: #B45309; --r3: #0F766E; --none: #5B6478;
-  --ok: #166534; --bad: #B42318; --bad-wash: #FDECEA;
-  --font: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #FFFFFF; --side: #F6F7F9; --soft: #F1F3F6; --raise: #FFFFFF;
+  --ink: #181B21; --ink-2: #3A404B; --muted: #626A77; --rule: #E3E6EB; --rule-2: #D2D6DD;
+  --primary: #181B21; --on-primary: #FFFFFF; --focus: #2747B0;
+  --r1: #2747B0; --r2: #955800; --r3: #0B6E66; --none: #5F6673; --on-route: #FFFFFF;
+  --bad: #B42318; --bad-wash: #FDEDEB; --ok: #16794A;
+  --shadow: 0 1px 2px rgba(24, 27, 33, .06), 0 4px 16px rgba(24, 27, 33, .05);
+  --font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #111827; --bubble: #1F2A3D; --ink: #E7EBF2; --muted: #9AA6B8; --rule: #2A3446;
-    --accent: #8FB2F5; --on-accent: #111827; --field: #18212F;
-    --r1: #8FB2F5; --r2: #F0B062; --r3: #5CC8B8; --none: #9AA6B8;
-    --ok: #7FD39B; --bad: #F2877D; --bad-wash: #3A1B18;
+    --bg: #14171C; --side: #1A1E24; --soft: #20252D; --raise: #1A1E24;
+    --ink: #E9ECF1; --ink-2: #C9CED7; --muted: #9AA2AF; --rule: #2A3039; --rule-2: #39404B;
+    --primary: #E9ECF1; --on-primary: #14171C; --focus: #9DB4F5;
+    --r1: #9DB4F5; --r2: #EBB462; --r3: #5FC8B9; --none: #A6ADB9; --on-route: #14171C;
+    --bad: #F29B90; --bad-wash: #3A1E1B; --ok: #7BD3A2;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111827; --bubble: #1F2A3D; --ink: #E7EBF2; --muted: #9AA6B8; --rule: #2A3446;
-  --accent: #8FB2F5; --on-accent: #111827; --field: #18212F;
-  --r1: #8FB2F5; --r2: #F0B062; --r3: #5CC8B8; --none: #9AA6B8;
-  --ok: #7FD39B; --bad: #F2877D; --bad-wash: #3A1B18;
+  --bg: #14171C; --side: #1A1E24; --soft: #20252D; --raise: #1A1E24;
+  --ink: #E9ECF1; --ink-2: #C9CED7; --muted: #9AA2AF; --rule: #2A3039; --rule-2: #39404B;
+  --primary: #E9ECF1; --on-primary: #14171C; --focus: #9DB4F5;
+  --r1: #9DB4F5; --r2: #EBB462; --r3: #5FC8B9; --none: #A6ADB9; --on-route: #14171C;
+  --bad: #F29B90; --bad-wash: #3A1E1B; --ok: #7BD3A2;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 16px rgba(0, 0, 0, .25);
 }
+
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font);
-  display: flex; flex-direction: column; touch-action: manipulation;
+  display: grid; grid-template-rows: auto 1fr; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; text-rendering: optimizeLegibility;
 }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-button { font: inherit; cursor: pointer; color: inherit; }
-.col { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+::selection { background: color-mix(in srgb, var(--focus) 28%, transparent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; }
+svg { flex: none; }
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 10; padding: 10px 14px; border-radius: 8px;
+  background: var(--primary); color: var(--on-primary); text-decoration: none; font-weight: 500;
+}
+.skip:focus-visible { top: 10px; }
 
 /* Top bar */
-.bar { border-bottom: 1px solid var(--rule); }
-.bar .col { display: flex; align-items: center; gap: 12px; min-height: 56px; max-width: none; padding: 0 20px; }
-.brand { margin: 0; font-size: 17px; font-weight: 700; }
-.status { margin: 0; color: var(--muted); font-size: 13.5px; flex: 1; min-width: 0; }
-.status b { color: var(--ink); font-weight: 600; }
-.new {
-  margin-left: auto; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px;
-  background: transparent; border: 1px solid var(--rule);
+.bar {
+  display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 0 20px 0 24px;
+  border-bottom: 1px solid var(--rule); background: var(--bg);
 }
-.new:hover { background: var(--bubble); }
+.brand { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.status { margin: 0; flex: 1; min-width: 0; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status b { color: var(--ink); font-weight: 500; }
+.status.down { color: var(--bad); }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--rule-2); border-radius: 10px; background: var(--raise); font-size: 14px; font-weight: 500;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.btn:hover { background: var(--soft); }
+.btn:active { background: var(--rule); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn svg { width: 16px; height: 16px; }
 
-/* Conversation */
-.chat { flex: 1; overflow-y: auto; }
-.thread { padding: 28px 0 24px; display: flex; flex-direction: column; gap: 28px; }
-.empty { text-align: center; padding-top: 12vh; }
-.empty h2 { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
-.empty p { margin: 0 0 22px; color: var(--muted); }
-.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.chip {
-  min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14.5px;
-  background: var(--bg); border: 1px solid var(--rule);
+/* Shell */
+.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 0; }
+.side { background: var(--side); border-right: 1px solid var(--rule); overflow-y: auto; padding: 20px 12px; overscroll-behavior: contain; }
+.side h2 { margin: 0 0 8px; padding: 0 10px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.side ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.side a {
+  display: block; padding: 9px 10px; border-radius: 8px; text-decoration: none; color: var(--muted);
+  font-size: 14px; line-height: 1.4; transition: background-color .15s ease, color .15s ease;
 }
-.chip:hover { background: var(--bubble); }
+.side a:hover { background: var(--soft); color: var(--ink); }
+.side a[aria-current="true"] { background: var(--raise); color: var(--ink); box-shadow: var(--shadow); }
+.side .qtext { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.side .codes { display: flex; gap: 4px; margin-top: 6px; }
+.side .hint { padding: 0 10px; margin: 0; font-size: 14px; color: var(--muted); }
 
-.you { align-self: flex-end; max-width: 85%; }
-.you .bubble {
-  background: var(--bubble); border-radius: 18px 18px 4px 18px; padding: 10px 16px;
-  overflow-wrap: anywhere; white-space: pre-wrap;
-}
-.bot { display: flex; flex-direction: column; gap: 18px; }
-.reply { min-width: 0; }
-.cond { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
-.routed { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; font-size: 14.5px; }
+.work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 40px; }
+
+/* Route codes */
 .code {
-  align-self: center; padding: 1px 8px; border-radius: 6px; font-size: 13px; font-weight: 700;
-  color: var(--bg); background: var(--rc);
+  display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 6px; border-radius: 6px;
+  font-size: 12.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  background: var(--rc); color: var(--on-route);
 }
+.code.off { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--rule-2); }
 .rR1 { --rc: var(--r1); } .rR2 { --rc: var(--r2); } .rR3 { --rc: var(--r3); } .rnone { --rc: var(--none); }
-.routed .name { font-weight: 600; }
-.routed .why { color: var(--muted); }
-.answer { overflow-wrap: anywhere; }
-.answer p { margin: 0 0 10px; }
-.answer ul { margin: 0 0 10px; padding-left: 22px; }
-.answer .disclaimer { color: var(--muted); font-style: italic; font-size: 14.5px; }
+
+/* Empty page */
+.intro { padding: 9vh 0 40px; max-width: 760px; }
+.intro h2 { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.intro > p { margin: 0 0 28px; color: var(--muted); font-size: 17px; max-width: 60ch; }
+.routes-key { list-style: none; margin: 0 0 36px; padding: 0; display: grid; gap: 12px; }
+.routes-key li { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: baseline; }
+.routes-key b { font-weight: 600; }
+.routes-key span.rule { color: var(--muted); }
+.intro h3 { margin: 0 0 12px; font-size: 14px; font-weight: 500; color: var(--muted); }
+.examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.example {
+  text-align: left; padding: 12px 14px; min-height: 44px; border: 1px solid var(--rule); border-radius: 12px; background: var(--raise);
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.example:hover { border-color: var(--rule-2); background: var(--soft); }
+.example b { display: block; font-size: 14px; font-weight: 500; }
+.example span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+/* One question */
+.case { padding: 40px 0 48px; border-bottom: 1px solid var(--rule); scroll-margin-top: 8px; }
+.case:last-child { border-bottom: 0; min-height: calc(100dvh - 220px); }
+.case.new { animation: arrive .22s cubic-bezier(.16, 1, .3, 1); }
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+.q { margin: 0 0 6px; font-size: 26px; line-height: 1.28; font-weight: 600; letter-spacing: -.015em; max-width: 42ch; text-wrap: balance; overflow-wrap: anywhere; }
+.read { margin: 0 0 28px; color: var(--muted); font-size: 14.5px; }
+.replies { display: grid; gap: 40px 32px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.reply { container-type: inline-size; min-width: 0; }
+.compare .reply { padding-top: 16px; border-top: 2px solid var(--ink); }
+.cond { margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.cond span { color: var(--muted); font-weight: 400; }
+
+.route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.route .codes { display: flex; gap: 4px; }
+.route .name { font-size: 17px; font-weight: 600; }
+.why { margin: 4px 0 18px; color: var(--ink-2); }
+
+.steps {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 0 0 24px; padding: 0;
+  border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--raise);
+}
+.steps div { margin: 0; padding: 12px 14px; box-shadow: -1px 0 0 var(--rule), 0 -1px 0 var(--rule); min-width: 0; }
+.steps dt { font-size: 12.5px; color: var(--muted); }
+.steps dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.steps dd small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.steps .warn dd { color: var(--r2); }
+.steps .says { display: block; }
+@container (max-width: 520px) { .steps { grid-template-columns: minmax(0, 1fr); } }
+
+.body { display: grid; gap: 28px; }
+@container (min-width: 760px) { .body { grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; } }
+.answer { font-size: 17px; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
+.answer p { margin: 0 0 12px; }
+.answer ul { margin: 0 0 12px; padding-left: 22px; }
+.answer li { margin-bottom: 4px; }
+.answer .disclaimer { color: var(--muted); font-size: 15px; }
 .cite {
-  font-weight: 600; font-size: .9em; white-space: nowrap; font-variant-numeric: tabular-nums;
-  color: var(--ok); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 6px; vertical-align: 1px;
+  background: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink);
+  font-size: 13px; font-weight: 600; line-height: 1.6; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums;
 }
-.cite.out { color: var(--bad); text-decoration-style: wavy; }
-.meta { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
-.meta .bad { color: var(--bad); font-weight: 600; }
+a.cite:hover { box-shadow: inset 0 0 0 1px var(--rule-2); background: var(--rule); }
+.cite.out { background: var(--bad-wash); color: var(--bad); box-shadow: none; text-decoration: underline wavy; text-underline-offset: 3px; }
+.tally { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.tally .bad { color: var(--bad); font-weight: 500; }
 
-details.how { margin-top: 6px; }
-details.how > summary {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer;
-  font-size: 13.5px; font-weight: 600; color: var(--accent); list-style: none;
+.sources h3, .more summary { font-size: 14px; font-weight: 500; color: var(--muted); }
+.sources h3 { margin: 0 0 10px; }
+.sources ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--raise); overflow: hidden; }
+.src {
+  display: grid; grid-template-columns: 22px 1fr; gap: 0 10px; padding: 11px 14px; border-top: 1px solid var(--rule);
+  font-size: 14px; line-height: 1.45; scroll-margin: 24px; transition: background-color .3s ease;
 }
-details.how > summary::-webkit-details-marker { display: none; }
-details.how > summary::after { content: "+"; font-weight: 700; }
-details.how[open] > summary::after { content: "\2212"; }
-.how-body { border-left: 2px solid var(--rule); padding: 4px 0 4px 16px; margin: 4px 0 0 2px; font-size: 14.5px; }
-.how-body h4 { margin: 14px 0 6px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.how-body h4:first-child { margin-top: 4px; }
-.steps { margin: 0; padding-left: 20px; }
-.steps li { margin-bottom: 6px; }
-.steps .why { display: block; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-td { padding: 6px 8px 6px 0; border-top: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
-tr:first-child td { border-top: 0; }
-td.id { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
-.kind, .by { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
-dt { color: var(--muted); }
-dd { margin: 0; font-variant-numeric: tabular-nums; }
+.src:first-child { border-top: 0; }
+.src.flash { background: color-mix(in srgb, var(--focus) 12%, var(--raise)); }
+.src .rank { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--soft); font-size: 12px; font-weight: 500; color: var(--muted); }
+.src .head { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.src .id { font-weight: 600; font-variant-numeric: tabular-nums; }
+.src .kind { color: var(--muted); font-size: 13px; }
+.src .used { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--ok); font-size: 12.5px; font-weight: 500; }
+.src .used svg { width: 13px; height: 13px; }
+.src .snip { grid-column: 2; margin: 2px 0 0; color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.src .by { grid-column: 2; margin: 4px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 
-.compare { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14.5px; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: blink 1.2s ease-in-out infinite; }
-@keyframes blink { 50% { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
-.error { background: var(--bad-wash); color: var(--bad); border-radius: 12px; padding: 10px 14px; overflow-wrap: anywhere; }
+.more { margin-top: 20px; }
+.more summary {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; list-style: none; border-radius: 6px;
+}
+.more summary:hover { color: var(--ink); }
+.more summary::-webkit-details-marker { display: none; }
+.more summary svg { width: 14px; height: 14px; transition: transform .15s ease; }
+.more[open] summary svg { transform: rotate(90deg); }
+.more dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 8px 0 0; font-size: 14px; max-width: 640px; }
+.more dt { color: var(--muted); }
+.more dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
-/* Composer */
-.composer { padding: 10px 0 14px; background: var(--bg); }
+/* Waiting and errors */
+.waiting { display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
+.waiting p { margin: 0 0 4px; color: var(--muted); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.line { height: 12px; border-radius: 6px; background: var(--soft); animation: pulse 1.6s ease-in-out infinite; }
+.line:nth-child(3) { width: 92%; } .line:nth-child(4) { width: 78%; } .line:nth-child(5) { width: 54%; }
+@keyframes pulse { 50% { opacity: .45; } }
+.error {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px;
+  background: var(--bad-wash); color: var(--bad); overflow-wrap: anywhere; max-width: 760px;
+}
+.error svg { width: 18px; height: 18px; margin-top: 3px; }
+
+/* Question box */
+.composer { padding: 12px 0 14px; border-top: 1px solid var(--rule); background: var(--bg); }
 .box {
-  display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px;
-  background: var(--field); border: 1px solid var(--rule); border-radius: 22px;
+  display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; max-width: 860px;
+  background: var(--raise); border: 1px solid var(--rule-2); border-radius: 16px; box-shadow: var(--shadow);
+  transition: border-color .15s ease;
 }
-.box:focus-within { border-color: var(--accent); }
+.box:focus-within { border-color: var(--focus); }
 .box textarea {
   flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink);
-  font: 16px/1.5 var(--font); padding: 6px 0; max-height: 180px;
+  font: 16px/1.5 var(--font); padding: 7px 0; max-height: 180px;
 }
+.box textarea::placeholder { color: var(--muted); }
 .send {
-  flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%;
-  background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px;
+  background: var(--primary); color: var(--on-primary); transition: opacity .15s ease;
 }
-.send:disabled { opacity: .4; cursor: default; }
+.send:disabled { opacity: .3; cursor: default; }
 .send svg { width: 18px; height: 18px; }
-.note { margin: 8px 0 0; text-align: center; font-size: 12.5px; color: var(--muted); }
+.note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); max-width: 860px; }
 
+@media (max-width: 1000px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { display: none; }
+}
 @media (max-width: 640px) {
-  .col, .bar .col { padding: 0 14px; }
+  .bar { padding: 0 12px 0 16px; gap: 10px; }
   .status { display: none; }
-  .you { max-width: 92%; }
-  .empty { padding-top: 6vh; }
+  .bar .btn { margin-left: auto; }
+  .wrap { padding: 0 16px; }
+  .intro { padding-top: 32px; }
+  .intro h2 { font-size: 24px; }
+  .examples { grid-template-columns: minmax(0, 1fr); }
+  .case { padding: 28px 0 36px; }
+  .q { font-size: 21px; }
+  .replies { grid-template-columns: minmax(0, 1fr); }
+  .composer { padding: 10px 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
+<a class="skip" href="#q">Skip to the question box</a>
 <header class="bar">
-  <div class="col">
-    <h1 class="brand" translate="no">LexRoute-PH</h1>
-    <p class="status" id="status" aria-live="polite">Connecting…</p>
-    <button class="new" id="new" type="button">New chat</button>
-  </div>
+  <h1 class="brand" translate="no">LexRoute-PH</h1>
+  <p class="status" id="status" aria-live="polite">Connecting…</p>
+  <button class="btn" id="new" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
 </header>
 
-<main class="chat" id="chat">
-  <div class="col thread" id="thread" aria-live="polite"></div>
-</main>
+<div class="shell">
+  <nav class="side" aria-labelledby="side-h">
+    <h2 id="side-h">This session</h2>
+    <ol id="list"></ol>
+    <p class="hint" id="hint">Questions you ask are listed here.</p>
+  </nav>
 
-<footer class="composer">
-  <div class="col">
-    <form class="box" id="ask">
-      <textarea id="q" name="question" rows="1" autocomplete="off" aria-label="Your question"
-        placeholder="Ask about Philippine civil law…"></textarea>
-      <button class="send" id="go" type="submit" aria-label="Send" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 19V5M5 12l7-7 7 7"/></svg>
-      </button>
-    </form>
-    <p class="note">Each question is answered on its own, from the Civil Code and Supreme Court decisions. Legal information, not legal advice.</p>
+  <div class="work">
+    <main class="thread" id="thread">
+      <div class="wrap" id="cases" aria-live="polite"></div>
+    </main>
+    <div class="composer">
+      <div class="wrap">
+        <form class="box" id="ask">
+          <textarea id="q" name="question" rows="1" autocomplete="off" aria-label="Your question"
+            placeholder="Ask about Philippine civil law…"></textarea>
+          <button class="send" id="go" type="submit" aria-label="Ask" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </form>
+        <p class="note">Each question is answered on its own, from the Civil Code and Supreme Court decisions. Legal information, not legal advice.</p>
+      </div>
+    </div>
   </div>
-</footer>
+</div>
 <script>
 "use strict";
 // The six rehearsal questions (RS-14): one per route, and one the sources don't cover.
@@ -192,11 +302,19 @@ const EXAMPLES = [
   ["Inheritance, in Tagalog", "Namatay ang tatay ko nang walang testamento. Sino ang magmamana ng bahay niya, at pwede bang ibenta ito ng mga kapatid ko kung hindi ako pumayag?"],
   ["Outside the law covered", "How do I renew my driver's license?"],
 ];
+// The router's three routes and its rules (Build specs, Rule router).
+const ROUTES = [
+  ["R1", "Single-step hybrid search", "English or mixed questions: word and meaning search, fused."],
+  ["R2", "Cross-lingual bridge", "Mostly Tagalog (code-switch ratio 0.30 or less): rewritten into English legal terms first."],
+  ["R3", "Multi-step search", "Complex (2 or more connectives, or 30 or more words): up to 3 English sub-questions."],
+];
 const DISCLAIMERS = [
   "This is legal information, not legal advice.",
   "Ito ay impormasyong legal, hindi legal na payo.",
 ];
 const $ = (id) => document.getElementById(id);
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS = "http://www.w3.org/2000/svg";
 
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
@@ -209,11 +327,21 @@ function el(tag, attrs, ...kids) {
   }
   return e;
 }
+function icon(d) {
+  const s = document.createElementNS(NS, "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor");
+  s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+  s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); s.append(p);
+  return s;
+}
+const CHECK = "M5 12.5l4.5 4.5L19 7.5", CHEVRON = "M9 6l6 6-6 6", ALERT = "M12 8v5M12 16.5v.5M10.3 3.9L2.4 17.6A2 2 0 004.1 20.6h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z";
 const count = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
 const list = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+const code = (route, off) => el("span", { class: `code r${route}${off ? " off" : ""}` }, route === "none" ? "none" : route);
 
 // The answer is built as DOM nodes, never as HTML, so nothing the model writes runs as code.
-function inline(text, given) {
+function inline(text, given, anchor) {
   const out = [];
   const re = /\*\*([^*]+)\*\*|\[((?:CC|GR)-[^\]\s]+)\]/g;
   let last = 0, m;
@@ -221,16 +349,18 @@ function inline(text, given) {
     if (m.index > last) out.push(text.slice(last, m.index));
     if (m[1] !== undefined) out.push(el("strong", {}, m[1]));
     else {
-      const ok = given.has(m[2]);
-      out.push(el("span", { class: "cite" + (ok ? "" : " out"),
-        title: ok ? "This source was given to the model" : "Not among the sources given to the model" }, m[2]));
+      const id = m[2], ok = given.has(id), target = anchor(id);
+      const title = ok ? "Given to the model" : "Not among the sources given to the model";
+      out.push(target
+        ? el("a", { class: "cite" + (ok ? "" : " out"), href: "#" + target, title, "data-to": target, translate: "no" }, id)
+        : el("span", { class: "cite" + (ok ? "" : " out"), title, translate: "no" }, id));
     }
     last = re.lastIndex;
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
-function answerBody(text, given) {
+function answerBody(text, given, anchor) {
   const box = el("div", { class: "answer" });
   for (const block of text.split(/\n\s*\n/)) {
     const lines = block.split("\n").filter((l) => l.trim());
@@ -239,164 +369,215 @@ function answerBody(text, given) {
       box.append(el("p", { class: "disclaimer" }, lines[0].trim()));
     } else if (lines.every((l) => /^\s*([-*•]|\d+[.)])\s+/.test(l))) {
       box.append(el("ul", {}, lines.map((l) =>
-        el("li", {}, inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""), given)))));
+        el("li", {}, inline(l.replace(/^\s*([-*•]|\d+[.)])\s+/, ""), given, anchor)))));
     } else {
-      box.append(el("p", {}, inline(lines.join(" "), given)));
+      box.append(el("p", {}, inline(lines.join(" "), given, anchor)));
     }
   }
   return box;
 }
 
-function steps(c) {
-  const L = c.language, R = c.router, X = c.context;
-  const shape = [count(L.words, "word"), count(L.connectives.length, "connective")
-    + (L.connectives.length ? ` (${L.connectives.join(", ")})` : "")];
-  const item = (what, why) => el("li", {}, what, why ? el("span", { class: "why" }, why) : null);
-  const out = [item(`Read as ${L.lang}`, `code-switch ratio ${L.cs_ratio.toFixed(2)}, ${list(shape)}`),
-    item(`${R.route}: ${R.name}`, `Why: ${R.reason}`)];
-  if (c.searched.length) {
-    out.push(item("Searched with text the model wrote",
-      c.searched.map((s) => `${s.name}: “${s.text}”`).join("; ") +
-      " (a search aid only; the answer never sees it)"));
-  } else if (R.route !== "none") {
-    out.push(item("Searched with the question as written"));
-  }
-  if (X) {
-    out.push(item(X.abstained ? "Not enough evidence, so it gave the fixed reply"
-      : `Gave the model ${count(X.statutes, "article")} and ${count(X.passages, "decision passage")}`,
-      `evidence score ${X.evidence.toFixed(2)}`));
-  }
-  return el("ol", { class: "steps" }, out);
+// The router's reason as a plain sentence; All numbers keeps its exact words.
+function plainWhy(r) {
+  let m;
+  if (r === "English") return "Because the question is in English.";
+  if ((m = r.match(/^mostly Tagalog: (ratio .+)$/))) return `Because the question is mostly Tagalog (${m[1]}).`;
+  if ((m = r.match(/^heavy code-switching: (ratio .+)$/))) return `Because the question is heavy Taglish (${m[1]}).`;
+  if ((m = r.match(/^complex: (.+)$/))) return `Because the question is complex (${m[1]}).`;
+  if (r.startsWith("no router")) return "This condition has no router.";
+  return `Because: ${r}.`;
 }
 
-function how(c) {
-  const L = c.language, K = c.cost, X = c.context;
-  const body = el("div", { class: "how-body" }, el("h4", {}, "Steps"), steps(c));
-  if (c.found.length) {
-    body.append(el("h4", {}, `Sources the search found (top ${c.found.length})`),
-      el("table", {}, el("tbody", {}, c.found.map((f) => el("tr", {},
-        el("td", { class: "id" }, f.cite_id, el("span", { class: "kind" }, f.kind)),
-        el("td", {}, f.snippet, el("span", { class: "by" },
-          "found by " + f.found_by.map((b) => `${b.list} (#${b.rank})`).join(", "))))))));
+function routeLine(R) {
+  const codes = R.route === "none" ? [code("none")]
+    : ["R1", "R2", "R3"].map((r) => code(r, r !== R.route));
+  return el("div", { class: "route" },
+    el("span", { class: "codes", role: "img",
+      "aria-label": R.route === "none" ? "No route" : `Route ${R.route} of R1, R2 and R3` }, codes),
+    el("span", { class: "name" }, R.name));
+}
+
+function steps(c) {
+  const R = c.router, X = c.context, A = c.answer, K = c.cost;
+  const cell = (label, value, sub, cls) =>
+    el("div", cls ? { class: cls } : {}, el("dt", {}, label), el("dd", {}, value, sub ? el("small", {}, sub) : null));
+  const lists = c.lists.length ? `${count(c.lists.length, "list")}: ${c.lists.join(", ")}` : null;
+  const out = [];
+  if (c.searched.length) {
+    out.push(cell("Searched with", c.searched.map((s) => el("span", { class: "says" }, `“${s.text}”`)),
+      `Text the model wrote, a search aid only. ${lists}`));
+  } else if (R.route !== "none") {
+    out.push(cell("Searched with", "The question as written", lists));
+  } else {
+    out.push(cell("Searched with", "No search", "Answered from the model alone"));
   }
+  if (X) {
+    out.push(X.abstained
+      ? cell("Gave the model", "Not enough evidence", `Fixed reply, evidence score ${X.evidence.toFixed(2)}`, "warn")
+      : cell("Gave the model", `${count(X.statutes, "article")}, ${count(X.passages, "decision passage")}`,
+        `Evidence score ${X.evidence.toFixed(2)}`));
+  }
+  out.push(A.seconds != null
+    ? cell("Answered", `in ${A.seconds} s`, `${count(K.llm_calls, "model call")} in all`)
+    : cell("Answered", "with the fixed reply", "No model call for the answer"));
+  return el("dl", { class: "steps" }, out);
+}
+
+function sources(c, cited, prefix) {
+  if (!c.found.length) return null;
+  return el("section", { class: "sources" },
+    el("h3", {}, `What the search found (top ${c.found.length})`),
+    el("ol", {}, c.found.map((f) => el("li", { class: "src", id: `${prefix}-${f.rank}` },
+      el("span", { class: "rank", "aria-hidden": "true" }, f.rank),
+      el("div", { class: "head" },
+        el("span", { class: "id", translate: "no" }, f.cite_id), el("span", { class: "kind" }, f.kind),
+        cited.has(f.cite_id) ? el("span", { class: "used" }, icon(CHECK), "cited") : null),
+      el("p", { class: "snip" }, f.snippet),
+      el("p", { class: "by" }, "Found by " + f.found_by.map((b) => `${b.list} (#${b.rank})`).join(", "))))));
+}
+
+function numbers(c) {
+  const L = c.language, K = c.cost, X = c.context;
   const rows = [
     ["Question type", L.qtype + (L.qtype_cue ? ` (cue: “${L.qtype_cue}”)` : "")],
+    ["Router’s reason", c.router.reason],
     ["Lists searched", c.lists.length ? c.lists.join(", ") : "none"],
     X ? ["Evidence score", X.evidence.toFixed(2)] : null,
     ["Model calls", K.llm_calls], ["Searches", K.searches],
     ["Router time", `${K.router_ms} ms`], ["Total time", `${K.total_s} s`],
   ].filter(Boolean);
-  body.append(el("h4", {}, "Numbers"), el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
-  const box = el("details", { class: "how" }, el("summary", {}, "How it answered"), body);
-  // Opened on the newest reply, the steps would sit below the screen: bring them into view.
-  box.addEventListener("toggle", () => {
-    if (!box.open) return;
-    const chat = $("chat"), view = chat.getBoundingClientRect(), r = box.getBoundingClientRect();
-    // Scroll just enough to show it, and never so far that its heading leaves the screen.
-    const by = Math.min(r.bottom - view.bottom + 16, r.top - view.top - 12);
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (by > 0) chat.scrollBy({ top: by, behavior: still ? "auto" : "smooth" });
-  });
-  return box;
+  return el("details", { class: "more" }, el("summary", {}, icon(CHEVRON), "All numbers"),
+    el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
 }
 
-// The router's reason as a plain sentence for the chat line; the steps keep its exact words.
-function plainWhy(r) {
-  let m;
-  if (r === "English") return "because the question is in English";
-  if ((m = r.match(/^mostly Tagalog: (ratio .+)$/))) return `because the question is mostly Tagalog (${m[1]})`;
-  if ((m = r.match(/^heavy code-switching: (ratio .+)$/))) return `because the question is heavy Taglish (${m[1]})`;
-  if ((m = r.match(/^complex: (.+)$/))) return `because the question is complex (${m[1]})`;
-  if (r.startsWith("no router")) return "this condition has no router";
-  return `because: ${r}`;
-}
-
-function reply(c, compare) {
-  const box = el("div", { class: "reply" });
-  if (compare) box.append(el("p", { class: "cond" }, `${c.condition}, ${c.model}`));
+function reply(c, compare, prefix) {
+  const box = el("article", { class: "reply" });
+  if (compare) box.append(el("h3", { class: "cond" }, c.condition, " ", el("span", { translate: "no" }, c.model)));
   if (c.error) {
-    box.append(el("div", { class: "error" },
-      `This condition could not answer: ${c.error}. Ask again, or try another question.`));
+    box.append(el("div", { class: "error", role: "alert" }, icon(ALERT),
+      el("span", {}, `This condition could not answer: ${c.error}. Ask again, or try another question.`)));
     return box;
   }
   const R = c.router, A = c.answer;
-  box.append(el("div", { class: "routed r" + R.route },
-    el("span", { class: "code" }, R.route), el("span", { class: "name" }, R.name),
-    el("span", { class: "why" }, plainWhy(R.reason))));
   const given = new Set(A.citations.filter((x) => x.in_context).map((x) => x.id));
+  const cited = new Set(A.citations.map((x) => x.id));
   const outside = A.citations.filter((x) => !x.in_context).map((x) => x.id);
-  box.append(answerBody(A.text, given));
-  const took = A.seconds != null ? `Answered in ${A.seconds} s.` : "Fixed reply, no model call.";
-  box.append(el("p", { class: "meta" },
-    !A.citations.length ? "No sources cited. " : outside.length
-      ? el("span", { class: "bad" }, `Cited without being given: ${outside.join(", ")}. `)
-      : `${count(A.citations.length, "source")} cited, all given to the model. `, took));
-  box.append(how(c));
+  const anchor = (id) => { const f = c.found.find((x) => x.cite_id === id); return f ? `${prefix}-${f.rank}` : null; };
+  box.append(routeLine(R), el("p", { class: "why" }, plainWhy(R.reason)), steps(c));
+  const tally = !A.citations.length ? "No sources cited."
+    : outside.length ? el("span", { class: "bad" }, `Cited without being given: ${outside.join(", ")}.`)
+    : A.citations.length === 1 ? "1 source cited, given to the model."
+    : `${A.citations.length} sources cited, all given to the model.`;
+  box.append(el("div", { class: "body" },
+    el("div", {}, answerBody(A.text, given, anchor), el("p", { class: "tally" }, tally)),
+    sources(c, cited, prefix)));
+  box.append(numbers(c));
   return box;
 }
 
-function emptyState() {
-  const chips = el("div", { class: "chips" });
-  for (const [label, text] of EXAMPLES) {
-    const b = el("button", { class: "chip", type: "button", title: text }, label);
-    b.addEventListener("click", () => ask(text));
-    chips.append(b);
-  }
-  return el("section", { class: "empty", id: "empty" },
-    el("h2", {}, "Ask about Philippine civil law"),
-    el("p", {}, "In English, Filipino or Taglish. Or try one of these:"), chips);
+function readLine(L) {
+  const shape = [count(L.words, "word"), count(L.connectives.length, "connective")
+    + (L.connectives.length ? ` (${L.connectives.join(", ")})` : "")];
+  return `Read as ${L.lang}. Code-switch ratio ${L.cs_ratio.toFixed(2)}, ${list(shape)}.`;
 }
 
-function scrollDown() { $("chat").scrollTop = $("chat").scrollHeight; }
+function intro() {
+  return el("section", { class: "intro", id: "intro" },
+    el("h2", {}, "Ask about Philippine civil law"),
+    el("p", {}, "In English, Filipino or Taglish. A router reads each question and picks one of three ways to search the Civil Code and Supreme Court decisions; each answer shows which, and why."),
+    el("ul", { class: "routes-key" }, ROUTES.map(([r, name, rule]) =>
+      el("li", {}, code(r), el("span", {}, el("b", {}, name), " ", el("span", { class: "rule" }, rule))))),
+    el("h3", {}, "Try one of these"),
+    el("div", { class: "examples" }, EXAMPLES.map(([label, text]) => {
+      const b = el("button", { class: "example", type: "button" }, el("b", {}, label), el("span", {}, text));
+      b.addEventListener("click", () => ask(text));
+      return b;
+    })));
+}
 
-let busy = false;
+// The list on the left: one link per question, marking the one in view.
+const seen = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    for (const a of $("list").querySelectorAll("a")) a.setAttribute("aria-current", String(a.hash === "#" + e.target.id));
+  }
+}, { root: $("thread"), rootMargin: "0px 0px -60% 0px" });
+
+function listItem(n, text) {
+  const codes = el("span", { class: "codes" });
+  const a = el("a", { href: `#case-${n}` }, el("span", { class: "qtext" }, text), codes);
+  $("list").append(el("li", {}, a)); $("hint").hidden = true;
+  return codes;
+}
+
+let busy = false, n = 0;
 async function ask(text) {
   text = text.trim();
   if (!text || busy) return;
-  busy = true; $("q").value = ""; grow(); $("go").disabled = true;
-  const empty = $("empty"); if (empty) empty.remove();
-  $("thread").append(el("div", { class: "you" }, el("div", { class: "bubble" }, text)));
+  busy = true; n += 1; $("q").value = ""; grow(); sync();
+  const id = `case-${n}`;
+  const intro = $("intro"); if (intro) intro.remove();
+  const label = el("p", {}, "Answering… 0 s");
+  const slot = el("div", { class: "waiting" }, label,
+    el("div", { class: "line" }), el("div", { class: "line" }), el("div", { class: "line" }), el("div", { class: "line" }));
+  const head = el("h2", { class: "q", id: `${id}-q` }, text);
+  const read = el("p", { class: "read", hidden: "" });
+  const section = el("section", { class: "case new", id, "aria-labelledby": `${id}-q`, "aria-busy": "true" }, head, read, slot);
+  $("cases").append(section); seen.observe(section);
+  const codes = listItem(n, text);
+  section.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
   const started = Date.now();
-  const label = el("span", {}, "Thinking… 0 s");
-  const bot = el("div", { class: "bot" }, el("div", { class: "thinking" },
-    el("span", { class: "dot", "aria-hidden": "true" }), label));
-  $("thread").append(bot); scrollDown();
-  const tick = setInterval(() => {
-    label.textContent = `Thinking… ${Math.round((Date.now() - started) / 1000)} s`;
-  }, 1000);
+  const tick = setInterval(() => { label.textContent = `Answering… ${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
   try {
     const res = await fetch("ask", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: text }) });
     const data = await res.json().catch(() => ({ error: `the server replied ${res.status}` }));
     if (!res.ok) throw new Error(data.error || res.statusText);
     const compare = data.conditions.length > 1;
-    const replies = data.conditions.map((c) => reply(c, compare));
-    bot.replaceChildren(compare ? el("div", { class: "compare" }, replies) : replies[0]);
+    const first = data.conditions.find((c) => c.language);
+    if (first) { read.textContent = readLine(first.language); read.hidden = false; }
+    slot.replaceWith(el("div", { class: "replies" + (compare ? " compare" : "") },
+      data.conditions.map((c, i) => reply(c, compare, `${id}-${i}`))));
+    for (const c of data.conditions) codes.append(code(c.error ? "none" : c.router.route, false));
   } catch (e) {
-    bot.replaceChildren(el("div", { class: "error" },
-      `Could not answer: ${e.message}. Check that the demo cell in Colab is still running, then ask again.`));
+    slot.replaceWith(el("div", { class: "error", role: "alert" }, icon(ALERT),
+      el("span", {}, `Could not answer: ${e.message}. Check that the demo cell in Colab is still running, then ask again.`)));
   } finally {
-    clearInterval(tick); busy = false; $("go").disabled = !$("q").value.trim(); scrollDown(); $("q").focus();
+    clearInterval(tick); section.removeAttribute("aria-busy"); busy = false; sync(); $("q").focus();
   }
 }
+
+// A citation that is among the sources found jumps to it and marks it for a moment.
+$("cases").addEventListener("click", (e) => {
+  const a = e.target.closest("a.cite"); if (!a) return;
+  e.preventDefault();
+  const t = $(a.dataset.to); if (!t) return;
+  t.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
+  t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
+  setTimeout(() => t.classList.remove("flash"), 1600);
+});
 
 function grow() {
   const q = $("q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 180) + "px";
 }
-$("q").addEventListener("input", () => { grow(); $("go").disabled = busy || !$("q").value.trim(); });
+function sync() { $("go").disabled = busy || !$("q").value.trim(); $("new").disabled = busy; }
+$("q").addEventListener("input", () => { grow(); sync(); });
 $("q").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($("q").value); }
 });
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); });
 $("new").addEventListener("click", () => {
   if (busy) return;
-  $("thread").replaceChildren(emptyState()); $("q").value = ""; grow(); $("q").focus();
+  for (const s of $("cases").querySelectorAll(".case")) seen.unobserve(s);
+  $("cases").replaceChildren(intro()); $("list").replaceChildren(); $("hint").hidden = false;
+  $("q").value = ""; grow(); sync(); $("thread").scrollTop = 0; $("q").focus();
 });
-$("thread").append(emptyState());
+$("cases").append(intro());
 fetch("health").then((r) => r.json()).then((h) => {
-  $("status").replaceChildren("Running ", el("b", {}, h.conditions.join(" and ")), " with ",
+  $("status").replaceChildren("Running ", el("b", {}, list(h.conditions)), " with ",
     el("b", { translate: "no" }, h.model), " on corpus ", el("b", {}, h.corpus));
 }).catch(() => {
+  $("status").classList.add("down");
   $("status").textContent = "Not connected. Start the demo cell in Colab, then reload this page.";
 });
 </script>
