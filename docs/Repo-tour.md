@@ -241,14 +241,14 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `colab_index.ipynb` | ✅ | Built and checked the meaning index on Colab |
 | `colab_questions.ipynb` | ✅ | Runs the six question checks on Colab (bge-m3 on the GPU, the writer's key from Colab's Secrets): RS-06 |
 | `colab_demo.ipynb` | ✅ | The live demo on Colab: starts `lexroute demo --web` in the background, waits for the model, then opens the page through Colab's own link (RS-14; the one approved exception to one command per notebook). Cell 8 is the text demo, as a backup (RS-13) |
-| `colab_run.ipynb` | ✅ | One `lexroute run` per session on Colab, with one answering model: the P3.9 smoke run (RS-11) and the M0 run (RS-12, which gives the commands for cell 2) |
+| `colab_run.ipynb` | ✅ | One `lexroute run` per session on Colab, with one answering model: the P3.9 smoke run (RS-11) and the M0 run (RS-12 part 1; RS-12b, which gives the whole cell 2 for each step) |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 
 ### `runs/`
 
 | File | | What it is |
 | --- | --- | --- |
-| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub: the P0.3 dummy, the smoke run's rows (RS-11), then the M0 run's (RS-12) |
+| `registry.csv` | ✅ | The run logbook, the only `runs/` file on GitHub: the P0.3 dummy, the smoke run's rows (RS-11), then the M0 run's (RS-12, RS-12b) |
 
 ### Not built yet (station 4 and the questions)
 
