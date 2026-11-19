@@ -398,6 +398,8 @@ def _manifest_facts(lc, c, gen, overlay, data_dir, hashes) -> dict[str, Any]:
             "revision": _generator_version(c, gen),
             "entry": gen.entry.model_dump() if gen.entry is not None else None,
             "max_model_len": getattr(backend, "max_model_len", None),
+            "max_num_seqs": getattr(backend, "max_num_seqs", None),
+            "max_num_batched_tokens": getattr(backend, "max_num_batched_tokens", None),
         },
         "data": {k: manifest.file_record(p, hashes) for k, p in files.items()},
     }

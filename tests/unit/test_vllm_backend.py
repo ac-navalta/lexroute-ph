@@ -99,6 +99,28 @@ def test_context_length_matches_build_specs(fake_vllm):
     assert backend(fake_vllm).max_model_len == 8192
 
 
+def test_engine_limits_are_fixed_and_match_build_specs(fake_vllm):
+    """vLLM's own defaults for these depend on the GPU (1,024 / 16,384 on a G4, where SEA-LION
+    and Qwen do not start), so the backend sets them: the A100 values, on every GPU."""
+    import re
+    from pathlib import Path
+
+    from lexroute.llm import vllm_backend
+
+    spec = (Path(__file__).resolve().parents[2] / "docs" / "Build-specs.md").read_text("utf-8")
+    row = re.search(
+        r"^\| vLLM engine limits \| ([\d,]+) sequences, ([\d,]+) tokens per step", spec, re.M
+    )
+    assert row, "Build specs has no 'vLLM engine limits' row"
+    seqs, tokens = (int(g.replace(",", "")) for g in row.groups())
+    assert (vllm_backend.MAX_NUM_SEQS, vllm_backend.MAX_NUM_BATCHED_TOKENS) == (seqs, tokens)
+    assert (seqs, tokens) == (256, 8192)
+    assert backend(fake_vllm).engine_args() == {
+        "model": "google/x", "revision": None, "seed": 2026, "max_model_len": 8192,
+        "max_num_seqs": 256, "max_num_batched_tokens": 8192, "gpu_memory_utilization": 0.90,
+    }  # fmt: skip
+
+
 # A retry of a JSON prompt samples, so it can differ from the failed reply (2026-11-15) ----
 
 
