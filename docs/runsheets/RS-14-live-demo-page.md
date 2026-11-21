@@ -8,7 +8,7 @@
 | **Time** | First rehearsal about 40 min: install 3–5 min, the stub check 5 min, model download and load 6–10 min, then about 10–40 s per question. On the day: start 20–30 min before you present |
 | **Cost** | Colab compute units only; no paid API |
 | **Written for** | Tag `m0-demo4` (see *Before you start*). Updated 2026-11-19 for the redesigned page: the cells and commands are the same as at `m0-demo2` (rehearsed, ac-navalta/lexroute-ph#55); only the page looks different |
-| **You need** | The v0c corpus and both indexes on Drive (as for RS-11); a Hugging Face read token in Colab's Secrets. A G4 or an A100 runs any of the three models (from code tag `m0-m0.1d`; before it, SEA-LION and Qwen needed an A100, RS-12) |
+| **You need** | The v0c corpus and both indexes on Drive (as for RS-11); a Hugging Face read token in Colab's Secrets. An A100 80 GB runs any of the three models. A G4 runs Gemma only: `m0-demo4` was tagged just before the fix that lets SEA-LION and Qwen start on a G4 (in `m0-m0.1d`, RS-12) |
 
 ## What this run does
 
