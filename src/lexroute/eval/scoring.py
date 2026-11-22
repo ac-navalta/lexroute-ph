@@ -56,9 +56,14 @@ def real(row: RegistryRow) -> bool:
     return notes != "dummy" and not notes.startswith("backend stub")
 
 
-def pick_runs(reg: Path, runs_dir: Path, run_ids: Sequence[str] | None) -> list[Run]:
+def pick_runs(
+    reg: Path, runs_dir: Path, run_ids: Sequence[str] | None, step: str | None = None
+) -> list[Run]:
     """`--runs`, or every `done` registry row whose split is not test, leaving out the dummy
-    row and stub rehearsals (name them with `--runs` to score them)."""
+    row and stub rehearsals (name them with `--runs` to score them); `--step` keeps only the
+    rows of that runbook step (M0.2: `--step M0.1`)."""
+    if run_ids and step:
+        raise ScoreError("give --runs or --step, not both")
     rows = registry.read(reg)
     if run_ids:
         by_id = {r.run_id: r for r in rows}
@@ -68,8 +73,11 @@ def pick_runs(reg: Path, runs_dir: Path, run_ids: Sequence[str] | None) -> list[
         chosen = [by_id[r] for r in run_ids]
     else:
         chosen = [r for r in rows if r.status == "done" and r.split != "test" and real(r)]
+        if step:
+            chosen = [r for r in chosen if r.step == step]
     if not chosen:
-        raise ScoreError(f"{reg}: no done runs to score")
+        where = f" with step {step}" if step else ""
+        raise ScoreError(f"{reg}: no done runs{where} to score")
     out = []
     for row in chosen:
         if row.split == "test":
@@ -159,6 +167,7 @@ def write(
     version: str,
     run_ids: Sequence[str] | None = None,
     *,
+    step: str | None = None,
     data_dir: Path = Path("data"),
     runs_dir: Path = Path("runs"),
     scores_dir: Path = Path("scores"),
@@ -168,7 +177,7 @@ def write(
     out = scores_dir / f"{kind}_{version}.csv"
     if out.exists():
         raise ScoreError(f"{out} exists; scores are never overwritten (use a new --version)")
-    runs = pick_runs(runs_dir / "registry.csv", runs_dir, run_ids)
+    runs = pick_runs(runs_dir / "registry.csv", runs_dir, run_ids, step)
     if kind == "retrieval":
         records, model = retrieval_rows(runs, data_dir), RetrievalScore
     else:
