@@ -47,6 +47,7 @@ flowchart LR
 | `data/qgen_calls_v0.jsonl` | Every prompt sent to the two question writers and every reply, with token counts | Laptop; Drive |
 | `runs/<run_id>.jsonl` | One line per question per run: the features, the route, every search list, the cards given to the model, the answer, its citations, tokens and time (from the smoke run, RS-11). Only `runs/registry.csv` goes to GitHub | Drive (written on Colab); copied to the laptop to score |
 | `scores/retrieval_v0-p3.9.csv`, `scores/citations_v0-p3.9.csv` | The smoke run's score files (RS-11 step 6): checks that the logs are valid, not thesis results | Laptop; Drive |
+| `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/m0_readings_m0.md` | The M0 run's score files and the M0.2 readings, rebuilt from them by `report m0` (RS-15). Design evidence for the M0 gate, not thesis results | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
 
@@ -211,6 +212,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `eval/retrieval.py` | ✅ | Station 5. Did the right article show up, and how high? (Recall@k, nDCG, MRR) |
 | `eval/citations.py` | ✅ | For each `[CC-1673]` in an answer: exists? in force? among the cards given? supports the sentence? |
 | `eval/scoring.py` | ✅ | `score retrieval` and `score citations` (P3.7): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
+| `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, and how often an answer said the sources don't cover the question |
 | `eval/stats.py` | ✅ | Significance tests from the Design doc: McNemar, Holm, bootstrap, the English–Filipino gap (H3) |
 | other `__init__.py` | ⚙️ | Mark folders as parts of the package |
 
@@ -229,7 +231,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `integration/test_run.py` | ✅ | `lexroute run` for C0–C5 end to end on the fake library with the stub (the CI half of the M0 code gate), then both score files; a run stopped at question 4, mid-write, resumes with nothing missing or twice; a failed question is recorded and retried |
 | `integration/test_demo.py` | ✅ | `lexroute demo` on the fake library with the stub: the C0, C1 and C5 screens line by line, typed questions, a failed question that doesn't stop the demo, and that nothing is written |
 | `integration/test_demo_web.py` | ✅ | The web page's server on the fake library with the stub: the page and `/health`, each stage's data worked by hand for C0, C1 and C5, a failed condition, an unexpected error, bad requests, and that tests may reach only the local server |
-| `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files worked by hand. The GPU test runs on Colab only |
+| `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`, `test_eval_readings.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files and the M0.2 readings worked by hand. The GPU test runs on Colab only |
 | `unit/test_questions_*.py`, `test_codeswitch.py`, `test_families.py`, `test_api_backend.py` | ✅ | The question code: the M0 grid, the no-provision-text proof (rule 7), every check and status, the code-switch fixtures (*i-evict*, *magfile*, *isang*, …), the sheet against a fake sheet, the API backend against a fake connection |
 | `fixtures/corpus_small.jsonl` | ✅ | A fake mini-library (30 articles, 10 passages, nonsense words marked FAKE) for testing search without real law |
 | `fixtures/questions_small.jsonl` | ✅ | Six FAKE seeds on that library for `lexroute run`: simple, complex, mostly Tagalog, out of scope, and two that a run must skip (a dropped seed and a train seed) |

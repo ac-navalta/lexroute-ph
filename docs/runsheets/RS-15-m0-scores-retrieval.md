@@ -1,0 +1,229 @@
+# RS-15: Score the M0 run's retrieval and citations, and read retrieval (M0.2, laptop)
+
+| | |
+| --- | --- |
+| **Step** | M0.2 step 1, and the first of the four M0.2 readings (*Retrieval*) |
+| **Produces** | On the laptop, and copied to Drive's `lexroute-ph/scores/` (not committed: `scores/` is git-ignored): `scores/retrieval_m0.csv`, `scores/citations_m0.csv` and `scores/m0_readings_m0.md` |
+| **Who** | Any member with the repository set up (`docs/Getting-started.md`) |
+| **Time** | About 20–30 minutes: 5–15 to copy the logs from Drive, under 5 to score, 10 to check by eye. Estimates; record yours |
+| **Cost** | None. No GPU, no internet after the copy, no model |
+| **Written for** | `main` after the PR that adds this sheet is merged (`score --step` and `report m0` are new there) |
+| **You need** | Drive's `lexroute-ph/runs/` folder (the M0.1 logs, ac-navalta/lexroute-ph#63, #64, #66); on the laptop, `data/questions_v0b.jsonl`, `data/questions_v0d.jsonl`, `data/statutes_v0c.jsonl` and `data/decisions_v0c.jsonl`, the same files the M0 run used |
+
+## What this run does
+
+The M0 run (M0.1) wrote one log per condition per model: 36 main runs and 6 C2 reruns, all
+step `M0.1`. This sheet scores them on your laptop. **Retrieval:** did the search find each
+question's gold articles, and how high? **Citations:** does each cited ID exist, is it in force,
+and was it in the sources the model was given? Then it writes the first M0.2 reading: Recall@5
+and Recall@10 under C1 and C2 by language and level, and how often an answer said the sources do
+not cover the question (it starts `INSUFFICIENT:`). Nothing is generated again: every number
+comes from the logs.
+
+The M0 gate (M0.3) reads this to decide whether retrieval is good enough to go on, or whether
+the retrieval pilot (P4.2) comes first (Risk register, R2).
+
+## Before you start
+
+On the laptop, in the repository:
+
+```powershell
+git switch main
+```
+
+```powershell
+git pull
+```
+
+```powershell
+uv sync
+```
+
+**Expect** `git pull` to bring the merge with this sheet. Check the new command is there:
+
+```powershell
+uv run lexroute report m0 --dry-run
+```
+
+**Expect:**
+
+```
+would read runs/registry.csv, the M0.1 run logs and scores/*_m0.csv; write scores/m0_readings_m0.md
+```
+
+If you scored before, make sure `scores\retrieval_m0.csv` and `scores\citations_m0.csv` don't
+exist yet: score files are never overwritten, so the command would stop.
+
+## Steps
+
+### 1. Copy the logs from Drive
+
+Download Drive's `lexroute-ph/runs/` folder and put its files into the repository's `runs\`
+folder (the `.jsonl` logs and the `.manifest.json` files; the registry too).
+
+```powershell
+git status --short runs
+```
+
+**Expect** no output. The registry on Drive and the one in git (ac-navalta/lexroute-ph#67) are
+the same file, so copying it changes nothing. If `runs/registry.csv` shows as modified, stop: the
+two copies differ (see *If something doesn't match*). The logs don't show up because git
+ignores them.
+
+### 2. Score retrieval
+
+> **Predict first (Q1):** how many rows will `retrieval_m0.csv` have? (C0 searches nothing;
+> v0b has 78 questions, v0d 38; three models; the six reruns are scored too.)
+
+```powershell
+uv run lexroute score retrieval --version m0 --step M0.1
+```
+
+**Expect** one line (run IDs shortened here):
+
+```
+wrote scores\retrieval_m0.csv: 2088 rows from 42 runs (C0_m0_20261122_eea62b5, C1_m0_20261122_eea62b5, …, C2_m0_20261122_eea62b5_13); sha256 …
+```
+
+`--step M0.1` keeps only the M0 run: the 2-question load check (`C2_m0_20261122_eea62b5`,
+step `load-check`), RS-11's runs and RS-12 part 1 are left out. The command reads every log line
+with the run-log schema, so it also proves every log is whole. A line that isn't stops it with
+`line N: not a run-log line`.
+
+### 3. Score citations
+
+> **Predict first (Q2):** how many rows this time?
+
+```powershell
+uv run lexroute score citations --version m0 --step M0.1
+```
+
+**Expect:**
+
+```
+wrote scores\citations_m0.csv: 2436 rows from 42 runs (C0_m0_20261122_eea62b5, …); sha256 …
+```
+
+`n_supported` and `precision` stay blank: the support check needs the judge (later in M0.2).
+
+### 4. Write the retrieval reading
+
+> **Predict first (Q3):** C1 and C2 each ran three times, once per model. Should a question's
+> Recall@5 under C2 be the same for SEA-LION, Gemma and Qwen?
+
+```powershell
+uv run lexroute report m0
+```
+
+**Expect** the report on screen, and the same text in `scores\m0_readings_m0.md`. Its shape
+(the numbers here are from the fake rehearsal, not yours):
+
+```
+# M0.2 readings (m0)
+
+Rebuilt by `lexroute report m0 --version m0 --step M0.1` from `runs/registry.csv`, the run logs and the score files below. Design evidence, not thesis results.
+
+- Main runs: 36 (sea-lion-v4.5-27b, gemma-4-31b, qwen-3.6-27b; questions v0b, v0d); reruns: 6 (not used in these tables)
+- `scores\retrieval_m0.csv` sha256 …
+
+## Retrieval
+
+Gold statutes, in-scope questions, main runs only. One Recall@5 / Recall@10 pair per generator (sea-lion-v4.5-27b, gemma-4-31b, qwen-3.6-27b).
+
+| cond | lang | level | n | sea-lion-v4.5-27b R@5 / R@10 | gemma-4-31b R@5 / R@10 | qwen-3.6-27b R@5 / R@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 | EN | L1 | 1 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 |
+| C1 | EN | L2 | 1 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| C1 | EN | L3 | 0 | – / – | – / – | – / – |
+| C1 | EN | all | 2 | 0.50 / 0.50 | 0.50 / 0.50 | 0.50 / 0.50 |
+… (16 rows: C1 and C2 × EN and FIL × L1, L2, L3, all)
+
+Recall@5 over all in-scope questions, by condition:
+
+| cond | n | sea-lion-v4.5-27b | gemma-4-31b | qwen-3.6-27b |
+| --- | --- | --- | --- | --- |
+| C1 | 4 | 0.50 | 0.50 | 0.50 |
+… (C1 to C5)
+
+**Identity check** (C1 and C2 search the question as written, so every generator must get the same scores):
+
+- C1: 4 of 4 questions the same under all 3 generators
+- C2: 4 of 4 questions the same under all 3 generators
+
+## Answers that say the sources do not cover the question
+
+Answers starting `INSUFFICIENT:`, main runs. In-scope: the share of in-scope questions; out-of-scope: how many of those questions (declining is right there).
+
+| cond | sea-lion-v4.5-27b in-scope | gemma-4-31b in-scope | qwen-3.6-27b in-scope | sea-lion-v4.5-27b out-of-scope | gemma-4-31b out-of-scope | qwen-3.6-27b out-of-scope |
+| --- | --- | --- | --- | --- | --- | --- |
+| C0 | 0% (0/4) | 0% (0/4) | 0% (0/4) | 2/2 | 2/2 | 2/2 |
+… (C0 to C5)
+
+wrote scores\m0_readings_m0.md
+```
+
+The report is rebuilt each time it runs; running it again is harmless.
+
+### 5. Copy the results to Drive
+
+Copy `scores\retrieval_m0.csv`, `scores\citations_m0.csv` and `scores\m0_readings_m0.md` into
+Drive's `lexroute-ph/scores/`.
+
+## Checks
+
+1. **Row counts** match steps 2 and 3: 2,088 and 2,436, both from 42 runs.
+2. **The identity check reads "N of N questions the same under all 3 generators"** for both
+   C1 and C2, with no `**Differ:**`. N is the number of in-scope questions: 116 minus the
+   out-of-scope questions (two per out-of-scope seed of `v0b`; `v0d` has none).
+3. **The n column adds up:** for each condition and language, the L1, L2 and L3 rows add up
+   to the `all` row, and EN `all` + FIL `all` = N.
+4. **Out-of-scope rows are blank** in `retrieval_m0.csv`: open it in a spreadsheet, filter
+   `question_id` to one out-of-scope seed (in `v0b`, e.g. S0024, voter registration; S0030,
+   passport renewal), and see four empty metric cells on each of its rows.
+5. **One question by hand:** in `retrieval_m0.csv`, filter `question_id` to `S0001-EN` and
+   `condition` to `C2`. Expect six rows (one main run and one rerun per model, both on `v0b`),
+   all with the same four numbers: C2 doesn't depend on the model or the load.
+6. **The `INSUFFICIENT:` table:** every cell has a count. Out-of-scope answers should mostly
+   decline (a model that answers a passport question from the Civil Code is a finding). Note the
+   in-scope shares beside RS-11's 26–47% (10 questions).
+
+## If something doesn't match
+
+Stop and report it, pasting what the screen showed:
+
+- `runs/registry.csv` changed in step 1: the Drive copy and git differ. Don't commit; paste
+  `git diff runs/registry.csv`.
+- A command stops with `… not found` (a log is missing from the copy), `not a run-log line`,
+  `is not done` or `no done runs with step M0.1`.
+- A row count other than 2,088 or 2,436, or a run count other than 42.
+- **The identity check shows `**Differ:**`.** This would mean C1 or C2 searched differently for
+  different models, which the code should never do. Report the question IDs it names.
+- `scores\retrieval_m0.csv exists; scores are never overwritten`: an earlier try is there. Move
+  it aside (don't delete it) and say so in the report.
+
+## Report
+
+Open a *Run report* (Issues → New issue → Run report) with:
+
+- The commit you ran (`git log --oneline -1`).
+- The three screen outputs (steps 2–4); the whole report from step 4 is fine.
+- The six checks, each passed or not.
+- Your answers to Q1–Q3, and anything that surprised you, especially any Recall@5 under C1 or
+  C2 that looks very low for one language or level.
+
+## Answers
+
+<details>
+<summary>Q1–Q3</summary>
+
+- **Q1: 2,088.** C1–C5 have retrieval rows; C0 has none. Main runs: 5 conditions × 3 models ×
+  116 questions = 1,740. The six C2 reruns add 3 × 116 = 348.
+- **Q2: 2,436.** Citations are checked for C0 as well: 6 × 3 × 116 = 2,088, plus the 348 rerun
+  answers.
+- **Q3: Yes, exactly the same.** C1 searches the meaning index with the question as written,
+  and C2 adds the keyword index on the same question. Neither asks the model anything before
+  searching, so the model can't change what they find. C3 and C4 can differ by model, because
+  the model writes their search text (the rewrite, the sub-questions). C5 takes whichever route
+  the rule router picks, so it can differ only where it picks R2 or R3.
+
+</details>
