@@ -481,3 +481,82 @@ def test_more_than_ten_routes_or_answers_differ(rws):
 def test_without_c5_both_sections_say_so(ws):
     text = readings.build("m0", "M0.1")
     assert text.count("No C5 main run.") == 2
+
+
+# Decoding (MS4, piece 4) ---------------------------------------------------------------------
+
+W20 = " ".join(f"w{i}" for i in range(20))  # 20 different FAKE words
+
+
+def test_repeated_span_hand_computed():
+    assert readings.repeated_span(" ".join([W20] * 3)) == (W20, 3)
+    assert readings.repeated_span(" ".join([W20] * 2)) is None
+    assert readings.repeated_span("") is None
+    # A 5-word phrase said 12 times (60 words): "a…e" ×4 occurs at 0, 20 and 40 without
+    # overlapping. Said 11 times (55 words), the last start is 35, so only 0 and 20: no loop.
+    phrase = "ka kb kc kd ke"
+    loop = readings.repeated_span(" ".join([phrase] * 12))
+    assert loop == (" ".join([phrase] * 4), 3)
+    assert readings.repeated_span(" ".join([phrase] * 11)) is None
+    # As written: one changed letter case breaks the repeat.
+    assert readings.repeated_span(" ".join([W20, W20, W20.upper()])) is None
+    # The 10-word count, and a tie goes to the earliest span.
+    w10 = " ".join(f"t{i}" for i in range(10))
+    assert readings.repeated_span(" ".join([w10] * 3), 10) == (w10, 3)
+    two = " ".join([w10] * 3 + [" ".join(f"u{i}" for i in range(10))] * 3)
+    assert readings.repeated_span(two, 10) == (w10, 3)
+
+
+def decoding_runs(answers_by_gen):
+    """In-memory main runs: {generator: [(answer, finish_reason)]}, one C2 run each."""
+    rows, logs = [], {}
+    for g, answers in answers_by_gen.items():
+        rid = f"C2_{g}"
+        rows.append(RegistryRow(
+            run_id=rid, condition="C2", split="m0", step="M0.1", code_tag="x",
+            config_path="c", config_sha256="0" * 64, corpus_version=V, questions_version=V,
+            index_version=V, generator=g, generator_version="x", hardware="cpu",
+            status="done",
+        ))  # fmt: skip
+        logs[rid] = [
+            line(rid, "C2", f"S{i:04d}-EN", answer=a).model_copy(update={"llm_calls": [
+                call(10, 10, purpose="rewrite").model_copy(update={"finish_reason": "length"}),
+                call(10, 10).model_copy(update={"finish_reason": fr}),
+            ]})
+            for i, (a, fr) in enumerate(answers, start=1)
+        ]  # fmt: skip
+    return readings.M0Runs(main=rows, reruns=[]), logs
+
+
+def test_the_decoding_reading_keeps_greedy_at_2_percent():
+    """50 answers, one loops: 2% is not over 2%. A helper call cut at its cap doesn't count:
+    only the answer call's. The loop is shown with its span."""
+    runs, logs = decoding_runs({GEMMA: [(" ".join([W20] * 3), "stop")] + [("FAKE", "stop")] * 49})
+    out = "\n".join(readings.decoding_section(runs, logs))
+    assert f"| {GEMMA} | 50 | 1 | 0 | 2% (1/50) |" in out
+    assert f'- {GEMMA} {V}:S0001-EN (C2): "{W20}" ×3' in out
+    assert "**Decision:** every generator ≤ 2%: keep temperature 0 (greedy)" in out
+    assert f"3+ times: {GEMMA} 1" in out
+
+
+def test_the_decoding_reading_switches_when_a_model_is_over():
+    """Gemma: 6 loops of 10 (only 5 shown); Qwen: 1 answer cut at the cap of 2, and its other
+    answer repeats only a 10-word span, which decides nothing."""
+    w10 = " ".join(f"t{i}" for i in range(10))
+    runs, logs = decoding_runs({
+        GEMMA: [(" ".join([W20] * 3), "stop")] * 6 + [("FAKE", "stop")] * 4,
+        QWEN: [("FAKE", "length"), (" ".join([w10] * 3), "stop")],
+    })  # fmt: skip
+    out = "\n".join(readings.decoding_section(runs, logs))
+    assert f"| {GEMMA} | 10 | 6 | 0 | 60% (6/10) |" in out
+    assert f"| {QWEN} | 2 | 0 | 1 | 50% (1/2) |" in out
+    assert out.count(f"- {GEMMA} ") == 5
+    assert (f"**Decision:** {GEMMA}, {QWEN} over 2%: switch to each model card's sampling "
+            "settings with a fixed seed per question, and rerun (MS4)") in out  # fmt: skip
+    assert f"3+ times: {GEMMA} 6, {QWEN} 1" in out
+
+
+def test_the_report_has_the_decoding_section(ws):
+    text = readings.build("m0", "M0.1")
+    assert "## Decoding (MS4)" in text
+    assert f"| {GEMMA} | 18 | 0 | 0 | 0% (0/18) |" in text  # C0, C1, C2 × 6 questions

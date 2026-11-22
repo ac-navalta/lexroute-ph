@@ -396,6 +396,81 @@ def repeat_section(runs: M0Runs, logs: dict[str, list[RunLogLine]]) -> list[str]
     return out
 
 
+# Decoding (MS4) --------------------------------------------------------------------------------
+
+LOOP_WORDS = 20  # the rule's span (Build specs: Pilot decision rules 2), in words
+LOOP_TIMES = 3
+LOOP_SHARE = 0.02
+SENSITIVITY_WORDS = 10  # reported only; decides nothing
+SHOW_LOOPS = 5
+
+
+def repeated_span(
+    text: str, n: int = LOOP_WORDS, times: int = LOOP_TIMES
+) -> tuple[str, int] | None:
+    """The n-word span (words split on white space, as written) that occurs most often without
+    overlapping, if it occurs at least `times` times; else None. Ties: the earliest span."""
+    words = text.split()
+    starts: dict[tuple[str, ...], list[int]] = defaultdict(list)
+    for i in range(len(words) - n + 1):
+        starts[tuple(words[i : i + n])].append(i)
+    best: tuple[str, int] | None = None
+    for span, at in starts.items():
+        count, last = 0, -n
+        for i in at:
+            if i >= last + n:
+                count, last = count + 1, i
+        if count >= times and (best is None or count > best[1]):
+            best = (" ".join(span), count)
+    return best
+
+
+def hit_cap(x: RunLogLine) -> bool:
+    return any(c.purpose == "answer" and c.finish_reason == "length" for c in x.llm_calls)
+
+
+def decoding_section(runs: M0Runs, logs: dict[str, list[RunLogLine]]) -> list[str]:
+    """MS4: the share of answers that loop or hit the cap, per generator, and the decision."""
+    out = [
+        "## Decoding (MS4)",
+        "",
+        f"An answer loops when a span of {LOOP_WORDS} words (split on white space, as written) "
+        f"occurs {LOOP_TIMES} or more times without overlapping; it hit the cap when its answer "
+        f"call ended at the token limit (`finish_reason` `length`). Main runs, every condition.",
+        "",
+    ]
+    body, over, shown, loose = [], [], [], []
+    for g in runs.generators:
+        n = loops = caps = either = n_loose = n_shown = 0
+        for r in (r for r in runs.main if r.generator == g):
+            for x in logs[r.run_id]:
+                text = x.answer or ""
+                span, cap = repeated_span(text), hit_cap(x)
+                n += 1
+                loops += span is not None
+                caps += cap
+                either += span is not None or cap
+                n_loose += repeated_span(text, SENSITIVITY_WORDS) is not None
+                if span and n_shown < SHOW_LOOPS:
+                    n_shown += 1
+                    shown.append(f"- {g} {r.questions_version}:{x.question_id} ({r.condition}): "
+                                 f"\"{span[0]}\" ×{span[1]}")  # fmt: skip
+        body.append([g, str(n), str(loops), str(caps), share(either, n)])
+        if n and either / n > LOOP_SHARE:
+            over.append(g)
+        loose.append(f"{g} {n_loose}")
+    out += _table(["model", "answers", "loop", "cap", "either"], body)
+    if shown:
+        out += ["", "Looping answers (up to 5 per model), to read by eye:", "", *shown]
+    out += ["", "**Decision:** " + (
+        f"{', '.join(over)} over 2%: switch to each model card's sampling settings with a fixed "
+        "seed per question, and rerun (MS4)" if over
+        else "every generator ≤ 2%: keep temperature 0 (greedy)")]  # fmt: skip
+    out += ["", f"For information only (decides nothing): answers repeating a "
+            f"{SENSITIVITY_WORDS}-word span {LOOP_TIMES}+ times: " + ", ".join(loose)]  # fmt: skip
+    return out
+
+
 # The report ------------------------------------------------------------------------------------
 
 
@@ -443,6 +518,7 @@ def build(
         *from_file("cost", CostScore, cost_section),
         router_section(runs, logs, seeds),
         repeat_section(runs, logs),
+        decoding_section(runs, logs),
     ]
     for sec in sections:
         out += ["", *sec]
