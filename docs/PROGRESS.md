@@ -464,8 +464,8 @@ Built 2026-11-12 and 2026-11-13 on branch `claude/trusting-babbage-t510ft` (ac-n
 The runs session's plan, agreed with the user on 2026-11-22: every piece that needs no GPU first, then the judge, built on fixtures, then one cloud GPU session for it.
 
 - [x] **1. Retrieval and citation scores, and the retrieval reading** (2026-11-22): `score retrieval` and `score citations` take `--step` (`--step M0.1` picks the 42 M0 runs); `lexroute report m0` writes `scores/m0_readings_m0.md` (`eval/readings.py`: Recall under C1 and C2 by language and level, Recall@5 for C1–C5, the identity check, the `INSUFFICIENT:` shares). Run sheet RS-15, tested on fake data.
-  - [ ] The user runs RS-15 and files a Run report.
-- [ ] 2. `score cost` and the cost reading (C3 and C4 as ratios to C2, per model). Agreed: `gpu_seconds` = `total_ms` ÷ 1000; `pesos` blank until M0.3 sets a rate.
+- [x] **2. `score cost` and the cost reading** (2026-11-22): `scores/cost_m0.csv` (one row per answer, C0 included; `tokens_out` with thinking; `gpu_seconds` = `total_ms` ÷ 1000; `pesos` blank until M0.3) and the *Cost* section of `report m0` (means over all 116 questions, ratio of means to C2 for C2–C4, C2's main run against its rerun). Added to RS-15, with the values the run reports imply.
+  - [ ] The user runs RS-15 (pieces 1 and 2) and files a Run report.
 - [ ] 3. The rule router's routes by language and band, and the within-one-load check (C5's answers against the fixed route's, text and tokens), then the correction to Evidence, *vLLM context length* (Gemma's S0070, ac-navalta/lexroute-ph#64).
 - [ ] 4. The MS4 loop check (closes M0.1's decoding rule). Agreed: whitespace words instead of model tokens, and the flagged answers read by eye.
 - [ ] 5. The 40-answer dry-run sheet (CSV and a private key; 10 in-scope seeds by level, both languages, C1 and C5, generators rotated across seeds) and its review guide RG-06; κ read back.
@@ -610,6 +610,7 @@ The plan (Design, Runbook, Build specs):
 | 2026-11-15 | Design: H1 confirmatory and its metric; H2 as non-inferiority (8 points, proposed) with seconds as the cost unit; H4 an estimate; the PPI correction's role; the family-balanced estimate; dev's out-of-scope seeds; *Limits a reader should know*; four risks; five open items. Runbook: M0.1 with C0, M0.2's four readings, M0.3 and the M0 gate; P1.2 step 5 (the lawyer's validity pass); P1.5 (RG-05); P2.1 (set v3, 10 out-of-scope seeds in dev); P2.4 step 5; P2.4a (RG-04); P2.8 step 4; P4 (two rules for dev), P4.2, P4.5; P5.3 (grouped by primary article, two leak checks); P6.1; P7.3; P8.2, P8.5, P8.7 | The same review, research plan |
 | 2026-11-15 | New files: `docs/Risk-register.md`, review guides RG-04 and RG-05; ETHICS.md (*People who review, annotate and grade*, *How AI assistance was used*); CONVENTIONS (the seal on rows, the manifest, one session at a time, prompt set v3, exact pins); Testing (four validity checks, three module rows); RS-12 (tag `m0-m0.1c`, C0, twelve runs) | The same review, process |
 | 2026-11-22 | Build specs: `score retrieval` / `score citations --step`, command `report m0` and *The M0.2 readings* (new), `eval/readings.py` in the layout; Runbook M0.2 output line (`scores/*_m0.csv`, not `scores_m0/`). Evidence: one Evaluation row. Run sheet RS-15 | M0.2 piece 1; the user accepted the three recommendations |
+| 2026-11-22 | Build specs: `score cost` built (*score commands*, Cost) and the cost reading (*The M0.2 readings*, item 4). Evidence: one Evaluation row. RS-15 gains the cost step | M0.2 piece 2; the user accepted the four recommendations |
 
 ## Small choices made in code (veto any of them)
 

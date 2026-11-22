@@ -47,7 +47,7 @@ flowchart LR
 | `data/qgen_calls_v0.jsonl` | Every prompt sent to the two question writers and every reply, with token counts | Laptop; Drive |
 | `runs/<run_id>.jsonl` | One line per question per run: the features, the route, every search list, the cards given to the model, the answer, its citations, tokens and time (from the smoke run, RS-11). Only `runs/registry.csv` goes to GitHub | Drive (written on Colab); copied to the laptop to score |
 | `scores/retrieval_v0-p3.9.csv`, `scores/citations_v0-p3.9.csv` | The smoke run's score files (RS-11 step 6): checks that the logs are valid, not thesis results | Laptop; Drive |
-| `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/m0_readings_m0.md` | The M0 run's score files and the M0.2 readings, rebuilt from them by `report m0` (RS-15). Design evidence for the M0 gate, not thesis results | Laptop; Drive |
+| `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/cost_m0.csv`, `scores/m0_readings_m0.md` | The M0 run's score files and the M0.2 readings, rebuilt from them by `report m0` (RS-15). Design evidence for the M0 gate, not thesis results | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
 
@@ -211,8 +211,8 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `questions/sheet.py` | ✅ | `sheet push` / `sheet pull`: the JSONL ↔ the Google Sheet, with the blind rating tabs (RS-07, RS-08) |
 | `eval/retrieval.py` | ✅ | Station 5. Did the right article show up, and how high? (Recall@k, nDCG, MRR) |
 | `eval/citations.py` | ✅ | For each `[CC-1673]` in an answer: exists? in force? among the cards given? supports the sentence? |
-| `eval/scoring.py` | ✅ | `score retrieval` and `score citations` (P3.7): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
-| `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, and how often an answer said the sources don't cover the question |
+| `eval/scoring.py` | ✅ | `score retrieval`, `score citations` (P3.7) and `score cost` (M0.2): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
+| `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, how often an answer said the sources don't cover the question, and each condition's cost per question with C3 and C4 as ratios to C2 |
 | `eval/stats.py` | ✅ | Significance tests from the Design doc: McNemar, Holm, bootstrap, the English–Filipino gap (H3) |
 | other `__init__.py` | ⚙️ | Mark folders as parts of the package |
 
