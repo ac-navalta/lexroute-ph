@@ -43,6 +43,19 @@ The two question writers are called through their providers' APIs (GLM 5.2 throu
 - **From 2026-11-10, only Z.ai receives text at M0 scale.** OpenRouter declined every card, so GLM 5.2 writes and checks all 55 M0 seeds (questions `v0b`). Before that, 27 Stage A prompts (public Civil Code text and published decision passages) went to MiniMax through OpenRouter on 2026-11-08 and 2026-11-09; their replies are kept in `v0` and used nowhere in `v0b`.
 - **MiniMax may use what we send to improve its models** (its terms, above); Z.ai does not unless we agree. **Accepted (Anthony Cedric Navalta, 2026-11-07):** everything sent is public law text, published decision passages (unedited, at most 3 per L3 seed) or synthetic text with fake personas, and MiniMax plays no other role in the study, so its later use of our inputs cannot touch our results. The thesis states it in the ethics section and Methodology.
 
+## Cloud GPU providers (full scale; decided 2026-11-22)
+
+Colab could not hand out a G4 reliably (RS-12b, 2026-11-21), so full-scale GPU work moves to rented cloud machines (user, 2026-11-22). Only machines are rented: the open models (generators, judge, embedder) run on them under our own control, and **no model provider receives any text**. Accounts and credits: Anthony Cedric Navalta's AWS account (Paid plan, about US$100 credit) and Google Cloud's US$300 new-customer credit (not yet claimed; claimed only when the full-scale runs are dated, because the trial runs 90 days from the claim).
+
+| Provider | What runs there | Copied onto the machine's disk | Terms / data processing | Checked by, on |
+| --- | --- | --- | --- | --- |
+| Amazon Web Services (EC2) | `lexroute` at a git tag, on one RTX PRO 6000 machine (`g7e.2xlarge`, proposed) | The corpus, indexes and questions from Drive; the run logs it writes (copied back to Drive) | [AWS Customer Agreement](https://aws.amazon.com/agreement/); [AWS data privacy](https://aws.amazon.com/compliance/data-privacy/) | **To check before the first run: a person confirms** |
+| Google Cloud (Compute Engine) | The same, on one G4 machine (RTX PRO 6000, proposed) | The same | [Google Cloud terms](https://cloud.google.com/terms); [Cloud data processing addendum](https://cloud.google.com/terms/data-processing-addendum) | **To check before the first run: a person confirms** |
+
+- **What is copied is what Drive already holds:** public law text, published decision passages, synthetic questions with fake personas, and our own logs. No reviewer's or annotator's personal data goes onto a machine.
+- **Machines are stopped and their disks deleted after each session** (the cloud run sheet ends with that step and a check). Logs live on Drive, as now.
+- **Spending guard:** a budget alert on each account before any machine starts.
+
 ## Personal data
 
 - **Questions contain no personal data.** They are synthetic, generated from fake personas, and reviewers check for real names during P2.6.
