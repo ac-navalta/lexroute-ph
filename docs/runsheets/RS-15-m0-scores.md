@@ -1,8 +1,8 @@
-# RS-15: Score the M0 run's retrieval, citations and cost, and write their readings (M0.2, laptop)
+# RS-15: Score the M0 run (retrieval, citations, cost) and write the M0.2 readings (M0.2, laptop)
 
 | | |
 | --- | --- |
-| **Step** | M0.2 steps 1 and 4, and two of the four M0.2 readings (*Retrieval*, *Cost*) |
+| **Step** | M0.2 steps 1 and 4, and three of the four M0.2 readings (*Retrieval*, *Cost*, *The rule router*); also the within-one-load check for Evidence, *vLLM context length* |
 | **Produces** | On the laptop, and copied to Drive's `lexroute-ph/scores/` (not committed: `scores/` is git-ignored): `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/cost_m0.csv` and `scores/m0_readings_m0.md` |
 | **Who** | Any member with the repository set up (`docs/Getting-started.md`) |
 | **Time** | About 30–40 minutes: 5–15 to copy the logs from Drive, under 5 to score, 20 to check by eye. Estimates; record yours |
@@ -18,12 +18,16 @@ question's gold articles, and how high? **Citations:** does each cited ID exist,
 and was it in the sources the model was given? **Cost:** seconds, model calls, searches and
 tokens per question. Then it writes two M0.2 readings: Recall@5 and Recall@10 under C1 and C2 by
 language and level, with how often an answer said the sources do not cover the question (it
-starts `INSUFFICIENT:`); and each condition's cost, with C3 and C4 as ratios to C2. Nothing is
-generated again: every number comes from the logs.
+starts `INSUFFICIENT:`); each condition's cost, with C3 and C4 as ratios to C2; the routes the
+rule router (C5) chose, by language, band and level, and why; and whether C5's answers are
+identical to the fixed route's answers from the same model load. Nothing is generated again:
+every number comes from the logs.
 
 The M0 gate (M0.3) reads these to decide whether retrieval is good enough to go on, or whether
 the retrieval pilot (P4.2) comes first (Risk register, R2), and whether H2's cost claim is a test
-or only a description (R4).
+or only a description (R4), and whether C5 says enough as a baseline. The repeat check tells
+us whether Evidence's claim that greedy answers repeat within one load holds (it didn't for
+Gemma's S0070, ac-navalta/lexroute-ph#64).
 
 ## Before you start
 
@@ -224,6 +228,41 @@ The rerun line should read about 10.6 / 10.6 (SEA-LION), 7.5 / 7.6 (Gemma) and 1
 Searches have no run-report value: C0 is 0.00, C1 1.00 and C2 2.00 (the keyword and meaning
 lists); C3, C4 and C5 search more lists.
 
+After the cost section come the last two (`…` are your numbers):
+
+```
+## The rule router (C5)
+
+Routes as R1 / R2 / R3, main runs. Filipino questions by their seed's band; English has none.
+
+| lang | band or level | sea-lion-v4.5-27b | gemma-4-31b | qwen-3.6-27b |
+| --- | --- | --- | --- | --- |
+| EN | – | … / 0 / … | … / 0 / … | … / 0 / … |
+| FIL | low | … | … | … |
+| FIL | mid | … | … | … |
+| FIL | high | … / 0 / … | … / 0 / … | … / 0 / … |
+| all | L1 | … | … | … |
+| all | L2 | … | … | … |
+| all | L3 | … | … | … |
+| all | all | 18 / 10 / 88 | 18 / 10 / 88 | 18 / 10 / 88 |
+
+- Same route under all 3 generators: 116 of 116 questions
+- sea-lion-v4.5-27b: why R3: connectives only …, words only …, both …; the rule gives the logged route for 116 of 116; Filipino questions read as English: … of 58
+- gemma-4-31b: (the same)
+- qwen-3.6-27b: (the same)
+
+## Do answers repeat within one load?
+
+Each C5 answer against the answer of the fixed-route run it matches (R1 → C2, R2 → C3, R3 → C4), same model load. Same means identical text.
+
+- sea-lion-v4.5-27b: … of 116 identical
+- gemma-4-31b: … of 116 identical. **Differ:** v0d:S0070-EN (R1, from character …; same as C2's rerun: …); v0d:S0070-FIL (R2, from character …)
+- qwen-3.6-27b: 116 of 116 identical
+```
+
+The `all / all` row is the run reports' count: v0b R1 15, R2 7, R3 56 and v0d R1 3, R2 3,
+R3 32 (ac-navalta/lexroute-ph#63, #64, #66).
+
 The report is rebuilt each time it runs; running it again is harmless.
 
 ### 6. Copy the results to Drive
@@ -252,6 +291,16 @@ Copy `scores\retrieval_m0.csv`, `scores\citations_m0.csv`, `scores\cost_m0.csv` 
    exactly; seconds within 0.1; each n is 116.
 8. **The rerun line:** for each model, C2's two mean seconds within a few tenths of a second.
    That difference is the timing noise; read C3 and C4's extra seconds against it.
+9. **The router table:** the `all / all` row reads 18 / 10 / 88 for each model; the EN row
+   and the FIL `high` row have 0 in the middle (R2 is only for mostly-Tagalog questions, ratio
+   0.30 or less); "Same route under all 3 generators: 116 of 116"; and "the rule gives the
+   logged route for 116 of 116" for each model.
+10. **Why R3:** connectives only + words only + both = 88 for each model. Note which reason
+    dominates: if it's words only, the 30-word line is why C5 so often picks R3.
+11. **Repeats:** Qwen 116 of 116 identical (its token totals all matched). Gemma's list includes
+    S0070-EN and S0070-FIL. It may name more: token totals can't see two answers of the same
+    length that differ, and this check can. SEA-LION: note the count; #63 checked five pairs by
+    token totals and all matched.
 
 ## If something doesn't match
 
@@ -262,6 +311,9 @@ Stop and report it, pasting what the screen showed:
 - A command stops with `… not found` (a log is missing from the copy), `not a run-log line`,
   `is not done` or `no done runs with step M0.1`.
 - A row count other than 2,088 or 2,436, or a run count other than 42.
+- The router table's `all / all` row isn't 18 / 10 / 88, a model chose a different route
+  from the others, an English or high-band question went to R2, or "the rule gives the logged
+  route" is under 116 of 116 (`**differ:**` names the questions).
 - A cost-table call or token mean that differs from the table under step 5 (the score file and
   the run's own summary read the same fields, so they must agree).
 - **The identity check shows `**Differ:**`.** This would mean C1 or C2 searched differently for
@@ -275,9 +327,10 @@ Open a *Run report* (Issues → New issue → Run report) with:
 
 - The commit you ran (`git log --oneline -1`).
 - The four screen outputs (steps 2–5); the whole report from step 5 is fine.
-- The eight checks, each passed or not.
+- The eleven checks, each passed or not.
 - Your answers to Q1–Q4, and anything that surprised you, especially any Recall@5 under C1 or
   C2 that looks very low for one language or level.
+- **For the Evidence fix:** the whole *Do answers repeat within one load?* section, as printed.
 
 ## Answers
 
