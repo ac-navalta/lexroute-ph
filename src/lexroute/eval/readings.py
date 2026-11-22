@@ -12,8 +12,9 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from lexroute import io, registry
+from lexroute import io, registry, router
 from lexroute.eval.scoring import ScoreError, latest_lines, real
+from lexroute.features import QTYPES, QueryFeatures
 from lexroute.schemas import CostScore, RegistryRow, RetrievalScore, RunLogLine, Seed
 
 INSUFFICIENT = "INSUFFICIENT:"
@@ -238,6 +239,163 @@ def cost_section(runs: M0Runs, scores: Sequence[CostScore]) -> list[str]:
     return out
 
 
+# The rule router (C5) ------------------------------------------------------------------------
+
+FIXED = {"R1": "C2", "R2": "C3", "R3": "C4"}  # the fixed-route condition for each route
+ROUTES = ("R1", "R2", "R3")
+
+
+def _features(raw: dict) -> QueryFeatures:
+    """The query features back from a log line's `features` (`Features.as_dict`: `qtype` as
+    one-hot `qtype_*` columns; the matched words are not logged, and the rule doesn't read
+    them)."""
+    qtype = next((t for t in QTYPES if raw.get(f"qtype_{t}")), "other")
+    return QueryFeatures(
+        lang=raw["lang"], cs_ratio=raw["cs_ratio"], n_tokens=raw["n_tokens"],
+        n_clauses=raw["n_clauses"], n_connectives=raw["n_connectives"],
+        n_legal_terms=raw["n_legal_terms"], has_article_ref=raw["has_article_ref"],
+        qtype=qtype,
+    )  # fmt: skip
+
+
+def _band(seed: Seed) -> str:
+    """The Filipino question's band, as the seed records it."""
+    fil = seed.questions.FIL
+    return (fil.cs_band if fil else None) or "no band"
+
+
+def router_section(
+    runs: M0Runs, logs: dict[str, list[RunLogLine]], seeds: dict[str, dict[str, Seed]]
+) -> list[str]:
+    """C5's routes by language and band and by level, per generator; whether the generators
+    agree; why each R3 was chosen; the rule re-applied to the logged features."""
+    c5 = [r for r in runs.main if r.condition == "C5"]
+    out = ["## The rule router (C5)", ""]
+    if not c5:
+        return out + ["No C5 main run."]
+    gens = list(dict.fromkeys(r.generator for r in c5))
+    # generator -> [(key, line, seed)]
+    rows: dict[str, list[tuple[tuple[str, str], RunLogLine, Seed]]] = defaultdict(list)
+    for r in c5:
+        for x in logs[r.run_id]:
+            rows[r.generator].append(((r.questions_version, x.question_id), x,
+                                      seeds[r.questions_version][x.seed_id]))  # fmt: skip
+
+    def counts(gen: str, keep: Callable[[RunLogLine, Seed], bool]) -> str:
+        got = [x.route for _, x, s in rows[gen] if keep(x, s)]
+        return " / ".join(str(got.count(k)) for k in ROUTES)
+
+    out += ["Routes as R1 / R2 / R3, main runs. Filipino questions by their seed's band; "
+            "English has none.", ""]  # fmt: skip
+    groups: list[tuple[str, str, Callable[[RunLogLine, Seed], bool]]] = [
+        ("EN", "–", lambda x, s: x.lang == "EN"),
+        *(("FIL", b, lambda x, s, b=b: x.lang == "FIL" and _band(s) == b)
+          for b in ("low", "mid", "high", "no band")),
+        *(("all", lv, lambda x, s, lv=lv: s.spec.level == lv) for lv in ("L1", "L2", "L3")),
+        ("all", "all", lambda x, s: True),
+    ]  # fmt: skip
+    body = []
+    for lang, sub, keep in groups:
+        cells = [counts(g, keep) for g in gens]
+        if lang == "FIL" and sub == "no band" and all(c == "0 / 0 / 0" for c in cells):
+            continue
+        body.append([lang, sub, *cells])
+    out += _table(["lang", "band or level", *gens], body)
+    by_gen = {g: {k: x.route for k, x, _ in rows[g]} for g in gens}
+    keys = sorted(set().union(*by_gen.values()))
+    differ = [k for k in keys if len({by_gen[g].get(k) for g in gens}) > 1]
+    out += ["", f"- Same route under all {len(gens)} generators: {len(keys) - len(differ)} of "
+            f"{len(keys)} questions" + (
+                ". **Differ:** " + ", ".join(f"{qv}:{q}" for qv, q in differ[:10])
+                + (" …" if len(differ) > 10 else "") if differ else "")]  # fmt: skip
+    for g in gens:
+        why = {"connectives only": 0, "words only": 0, "both": 0}
+        recheck, bad, as_en, n_fil = 0, [], 0, 0
+        for (qv, q), x, _ in rows[g]:
+            if x.lang == "FIL":
+                n_fil += 1
+            if not x.features:
+                bad.append(f"{qv}:{q} (no features)")
+                continue
+            f = _features(x.features)
+            many = f.n_connectives >= router.COMPLEX_CONNECTIVES
+            long = f.n_tokens >= router.COMPLEX_TOKENS
+            if x.route == "R3" and (many or long):
+                why["both" if many and long else "connectives only" if many else
+                    "words only"] += 1  # fmt: skip
+            if router.rule_route(f).code == x.route:
+                recheck += 1
+            else:
+                bad.append(f"{qv}:{q}")
+            as_en += x.lang == "FIL" and f.lang == "en"
+        out.append(
+            f"- {g}: why R3: " + ", ".join(f"{k} {v}" for k, v in why.items())
+            + f"; the rule gives the logged route for {recheck} of {len(rows[g])}"
+            + (" (**differ:** " + ", ".join(bad[:10]) + ")" if bad else "")
+            + f"; Filipino questions read as English: {as_en} of {n_fil}"
+        )  # fmt: skip
+    return out
+
+
+# Do answers repeat within one load? --------------------------------------------------------
+
+
+def first_difference(a: str, b: str) -> int:
+    """The 1-based position of the first character where two different texts differ."""
+    for i, (x, y) in enumerate(zip(a, b, strict=False)):
+        if x != y:
+            return i + 1
+    return min(len(a), len(b)) + 1
+
+
+def repeat_section(runs: M0Runs, logs: dict[str, list[RunLogLine]]) -> list[str]:
+    """Each C5 answer against the same route's fixed-condition answer from the same load."""
+    main = {(r.condition, r.generator, r.questions_version): r for r in runs.main}
+    reruns = {(r.generator, r.questions_version): r for r in runs.reruns if r.condition == "C2"}
+
+    def by_q(run_id: str) -> dict[str, RunLogLine]:
+        return {x.question_id: x for x in logs[run_id]}
+
+    out = [
+        "## Do answers repeat within one load?",
+        "",
+        "Each C5 answer against the answer of the fixed-route run it matches (R1 → C2, R2 → C3, "
+        "R3 → C4), same model load. Same means identical text.",
+        "",
+    ]
+    gens = list(dict.fromkeys(r.generator for r in runs.main if r.condition == "C5"))
+    if not gens:
+        return out + ["No C5 main run."]
+    for g in gens:
+        same, n, differ = 0, 0, []
+        for (cond, gen, qv), c5 in main.items():
+            if cond != "C5" or gen != g:
+                continue
+            fixed = {k: by_q(main[(c, g, qv)].run_id) for k, c in FIXED.items()
+                     if (c, g, qv) in main}  # fmt: skip
+            again = by_q(reruns[(g, qv)].run_id) if (g, qv) in reruns else {}
+            for x in logs[c5.run_id]:
+                other = fixed.get(x.route, {}).get(x.question_id)
+                if other is None:
+                    continue
+                n += 1
+                a, b = x.answer or "", other.answer or ""
+                if a == b:
+                    same += 1
+                    continue
+                note = f"{qv}:{x.question_id} ({x.route}, from character {first_difference(a, b)}"
+                if x.route == "R1" and x.question_id in again:
+                    note += "; same as C2's rerun: " + (
+                        "yes" if (again[x.question_id].answer or "") == a else "no"
+                    )
+                differ.append(note + ")")
+        line = f"- {g}: {same} of {n} identical"
+        if differ:
+            line += ". **Differ:** " + "; ".join(differ[:10]) + (" …" if len(differ) > 10 else "")
+        out.append(line)
+    return out
+
+
 # The report ------------------------------------------------------------------------------------
 
 
@@ -250,7 +408,8 @@ def build(
     scores_dir: Path = Path("scores"),
 ) -> str:
     runs = m0_runs(registry.read(runs_dir / "registry.csv"), step)
-    logs = {r.run_id: latest_lines(runs_dir / f"{r.run_id}.jsonl") for r in runs.main}
+    logs = {r.run_id: latest_lines(runs_dir / f"{r.run_id}.jsonl")
+            for r in [*runs.main, *runs.reruns]}  # fmt: skip
     for rid, lines in logs.items():
         if bad := [x.question_id for x in lines if x.error]:
             raise ScoreError(f"{rid} is not done: {len(bad)} questions failed (e.g. {bad[0]})")
@@ -282,6 +441,8 @@ def build(
         *from_file("retrieval", RetrievalScore, retrieval_section),
         insufficient_section(runs, logs, seeds),  # reads the logs only
         *from_file("cost", CostScore, cost_section),
+        router_section(runs, logs, seeds),
+        repeat_section(runs, logs),
     ]
     for sec in sections:
         out += ["", *sec]

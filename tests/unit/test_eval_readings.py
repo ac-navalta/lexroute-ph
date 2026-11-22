@@ -7,6 +7,7 @@ import pytest
 
 from lexroute import cli, io, registry
 from lexroute.eval import readings, scoring
+from lexroute.features import Features, QueryFeatures
 from lexroute.generate import RunLog
 from lexroute.schemas import LlmCall, RegistryRow, RetrievedItem, RunLogLine, Seed
 
@@ -15,13 +16,13 @@ GEMMA, QWEN = "gemma-4-31b", "qwen-3.6-27b"
 NO = "INSUFFICIENT: FAKE the sources do not cover this."
 
 
-def seed(sid, gold, *, level="L1", oos=False):
+def seed(sid, gold, *, level="L1", oos=False, band="mid"):
     return Seed.model_validate({
         "seed_id": sid, "split": "m0", "out_of_scope": oos,
         "spec": {"writer": "glm-5.2", "level": level, "persona": "tenant",
                  "question_type": "definition", "fil_band_target": "mid"},
         "questions": {"EN": {"question_id": f"{sid}-EN", "text": "FAKE"},
-                      "FIL": {"question_id": f"{sid}-FIL", "text": "FAKE", "cs_band": "mid"}},
+                      "FIL": {"question_id": f"{sid}-FIL", "text": "FAKE", "cs_band": band}},
         "checks": {"status": "PASS"}, "gold": {"statutes": gold},
     })  # fmt: skip
 
@@ -323,3 +324,160 @@ def test_without_the_cost_file_the_report_says_how_to_make_it(cws):
     text = readings.build("m0", "M0.1")
     assert "## Cost" not in text
     assert "not found: run `lexroute score cost --version m0 --step M0.1`" in text
+
+
+# The rule router and repeats within one load (piece 3) -----------------------------------
+
+
+def feats(lang, cs, tokens, conn, qtype="permission"):
+    """A log line's `features`, written exactly as `run` writes them (`Features.as_dict`)."""
+    q = QueryFeatures(lang=lang, cs_ratio=cs, n_tokens=tokens, n_clauses=1,
+                      n_connectives=conn, n_legal_terms=0, has_article_ref=False,
+                      qtype=qtype, connectives=("kung",) * conn)  # fmt: skip
+    return Features(q).as_dict()
+
+
+# question -> (logged route, features): R3 by words, by connectives, by both; R1 for English
+# and for heavy code-switching; R2 for mostly Tagalog.
+ROUTED = {
+    "S0001-EN": ("R3", feats("en", 1.0, 32, 0)),
+    "S0001-FIL": ("R3", feats("fil", 0.05, 12, 2)),
+    "S0002-EN": ("R1", feats("en", 1.0, 10, 0)),
+    "S0002-FIL": ("R1", feats("fil", 0.6, 10, 0)),
+    "S0003-EN": ("R3", feats("en", 1.0, 35, 3)),
+    "S0003-FIL": ("R2", feats("fil", 0.2, 8, 0)),
+}
+
+
+def routed(run_id, cond, qid, answer, route=None, features=None):
+    r, f = ROUTED[qid]
+    return line(run_id, cond, qid, answer=answer).model_copy(
+        update={"route": route or r, "features": features or f}
+    )
+
+
+@pytest.fixture
+def rws():
+    """Seeds S0001 (L2, Filipino low), S0002 (L1, high), S0003 (L3, mid). Gemma: C5 and the
+    three fixed routes, and a C2 rerun; Qwen: C5 and C2 only, and its S0003-FIL was read as
+    English, so it went to R1.
+
+    Gemma's fixed answers equal C5's except C2's S0002-FIL (`…-FIX`: differs at character
+    11; the rerun has C5's text) and C4's S0003-EN (`A-S0003`: C5's text continues after
+    character 7, so they differ from character 8)."""
+    io.write_jsonl(Path("data") / f"questions_{V}.jsonl", [
+        seed("S0001", ["CC-9001"], level="L2", band="low"),
+        seed("S0002", ["CC-9003"], level="L1", band="high"),
+        seed("S0003", ["CC-9002"], level="L3", band="mid"),
+    ])  # fmt: skip
+    registry.init("runs/registry.csv")
+    ans = {q: f"A-{q}" for q in QIDS}
+    add("C5g", "C5", GEMMA, [routed("C5g", "C5", q, ans[q]) for q in QIDS])
+    fixed = {"C2": ("S0002-EN", "S0002-FIL"), "C3": ("S0003-FIL",),
+             "C4": ("S0001-EN", "S0001-FIL", "S0003-EN")}  # fmt: skip
+    odd = {("C2", "S0002-FIL"): "A-S0002-FIX", ("C4", "S0003-EN"): "A-S0003"}
+    for cond, qs in fixed.items():
+        add(f"{cond}g", cond, GEMMA, [routed(f"{cond}g", cond, q, odd.get((cond, q), ans[q]))
+                                      for q in qs])  # fmt: skip
+    q_fil = ("R1", feats("en", 0.2, 8, 0))
+    add("C5q", "C5", QWEN, [
+        routed("C5q", "C5", q, ans[q], *(q_fil if q == "S0003-FIL" else (None, None)))
+        for q in QIDS
+    ])  # fmt: skip
+    add("C2q", "C2", QWEN, [routed("C2q", "C2", q, ans[q]) for q in ("S0002-EN", "S0002-FIL")])
+    add("C2g_rerun", "C2", GEMMA, [routed("C2g_rerun", "C2", q, ans[q])
+                                   for q in ("S0002-EN", "S0002-FIL")])  # fmt: skip
+    return Path("runs")
+
+
+def test_the_router_reading_hand_computed(rws):
+    """Gemma: EN R1 1 (S0002), R3 2; FIL low R3 (S0001), mid R2 (S0003), high R1 (S0002);
+    L1 R1 2, L2 R3 2, L3 R2 1 + R3 1; all 2 / 1 / 3. Qwen's S0003-FIL is R1 instead of R2."""
+    text = readings.build("m0", "M0.1")
+    assert f"| lang | band or level | {GEMMA} | {QWEN} |" in text
+    assert "| EN | – | 1 / 0 / 2 | 1 / 0 / 2 |" in text
+    assert "| FIL | low | 0 / 0 / 1 | 0 / 0 / 1 |" in text
+    assert "| FIL | mid | 0 / 1 / 0 | 1 / 0 / 0 |" in text
+    assert "| FIL | high | 1 / 0 / 0 | 1 / 0 / 0 |" in text
+    assert "no band" not in text  # an empty row is left out
+    assert "| all | L1 | 2 / 0 / 0 | 2 / 0 / 0 |" in text
+    assert "| all | L3 | 0 / 1 / 1 | 1 / 0 / 1 |" in text
+    assert "| all | all | 2 / 1 / 3 | 3 / 0 / 3 |" in text
+    assert "- Same route under all 2 generators: 5 of 6 questions. **Differ:** vt:S0003-FIL" \
+        in text  # fmt: skip
+    assert (
+        f"- {GEMMA}: why R3: connectives only 1, words only 1, both 1; the rule gives the "
+        "logged route for 6 of 6; Filipino questions read as English: 0 of 3"
+    ) in text
+    assert (
+        f"- {QWEN}: why R3: connectives only 1, words only 1, both 1; the rule gives the "
+        "logged route for 6 of 6; Filipino questions read as English: 1 of 3"
+    ) in text
+
+
+def test_the_repeat_reading_hand_computed(rws):
+    """Gemma: 6 C5 answers with a fixed-route partner; 4 identical. Qwen: only C2 ran, so
+    only its R1 answers (S0002-EN, S0002-FIL, and S0003-FIL, which it sent to R1) compare,
+    but C2 has no S0003-FIL: 2 of 2."""
+    text = readings.build("m0", "M0.1")
+    assert (
+        f"- {GEMMA}: 4 of 6 identical. **Differ:** vt:S0002-FIL (R1, from character 11; "
+        "same as C2's rerun: yes); vt:S0003-EN (R3, from character 8)"
+    ) in text
+    assert f"- {QWEN}: 2 of 2 identical" in text
+
+
+def test_features_come_back_from_the_log_as_the_router_read_them():
+    for qtype in ("definition", "other"):
+        q = QueryFeatures(lang="fil", cs_ratio=0.2, n_tokens=8, n_clauses=2, n_connectives=1,
+                          n_legal_terms=3, has_article_ref=True, qtype=qtype)  # fmt: skip
+        assert readings._features(Features(q).as_dict()) == q
+
+
+def test_first_difference():
+    assert readings.first_difference("abc", "abd") == 3
+    assert readings.first_difference("ab", "abc") == 3
+    assert readings.first_difference("", "x") == 1
+
+
+def test_a_route_the_rule_would_not_give_and_a_line_without_features(rws):
+    runs = readings.m0_runs(registry.read("runs/registry.csv"), "M0.1")
+    logs = {r.run_id: scoring.latest_lines(Path("runs") / f"{r.run_id}.jsonl")
+            for r in runs.main}  # fmt: skip
+    seeds = {V: {s.seed_id: s for s in io.read_jsonl(Path("data") / f"questions_{V}.jsonl",
+                                                       Seed)}}  # fmt: skip
+    g = logs["C5g"]
+    g[2] = g[2].model_copy(update={"route": "R2"})  # S0002-EN: English never goes to R2
+    g[3] = g[3].model_copy(update={"features": None})
+    out = "\n".join(readings.router_section(runs, logs, seeds))
+    assert "the rule gives the logged route for 4 of 6 (**differ:** vt:S0002-EN, " \
+        "vt:S0002-FIL (no features))" in out  # fmt: skip
+
+
+def test_more_than_ten_routes_or_answers_differ(rws):
+    rows = [registry.get("runs/registry.csv", r) for r in ("C5g", "C5q", "C2g", "C2q")]
+    runs = readings.M0Runs(main=rows, reruns=[])
+    many = [f"S{i:04d}-EN" for i in range(1, 13)]
+    seeds = {V: {f"S{i:04d}": seed(f"S{i:04d}", []) for i in range(1, 13)}}
+
+    def mk(rid, cond, route, answer):
+        return [
+            line(rid, cond, q, answer=f"{answer}{q}").model_copy(
+                update={"route": route, "features": feats("en", 1.0, 10, 0)}
+            )
+            for q in many
+        ]
+
+    logs = {"C5g": mk("C5g", "C5", "R1", "a"), "C5q": mk("C5q", "C5", "R3", "a"),
+            "C2g": mk("C2g", "C2", "R1", "b"), "C2q": mk("C2q", "C2", "R1", "b")}  # fmt: skip
+    out = readings.router_section(runs, logs, seeds)
+    assert any(x.startswith("- Same route under all 2 generators: 0 of 12") and
+               x.endswith(" …") for x in out)  # fmt: skip
+    out = readings.repeat_section(runs, logs)
+    assert out[-2].startswith(f"- {GEMMA}: 0 of 12 identical") and out[-2].endswith(" …")
+    assert out[-1] == f"- {QWEN}: 0 of 0 identical"  # its C5 chose R3; no C4 ran
+
+
+def test_without_c5_both_sections_say_so(ws):
+    text = readings.build("m0", "M0.1")
+    assert text.count("No C5 main run.") == 2
