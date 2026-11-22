@@ -26,7 +26,7 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 | R10 | Citation links are wrong or missing (never measured; "NCC" was missed) | Medium × medium | Data lead | RG-05 (30 links, 10 decisions); NCC read from the next ingest | Gate G1 (v1) | Open |
 | R11 | Dev (120 questions) is over-read by many pilots | Medium × medium | Pipeline lead | Candidates written before the numbers; a default is kept unless beaten by more than the paired half-width; 10 out-of-scope seeds in dev | Gate G4 | Mitigated |
 | R12 | One model wrote every question (MiniMax M3 not payable) | Medium × medium | Questions lead | MiniMax may qualify until full-scale P2.1; otherwise stated as a limitation and P8.5's per-writer check is dropped | Full-scale P2.1 | Open |
-| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$400 credit; 2026-11-22), with one GPU type per comparison; M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
+| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$500 credit; 2026-11-22), with one GPU type per comparison; M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
 | R14 | A run's inputs cannot be traced (pip ignores the lockfile; the seed file is rewritten; a resume mixes versions) | Low × high | Pipeline lead | The run manifest; question text in every log line; resume refused on any change (2026-11-15) | — | **Closed** |
 | R15 | Two Colab sessions write the same registry on Drive | Low × high | Pipeline lead | One session at a time (CONVENTIONS); a new run refuses an unknown log file | Every run sheet | Mitigated |
 | R16 | The judge misreads Filipino, or favours a family | Medium × high | Pipeline lead | The κ bars at P4.4 with a separate Filipino bar; the role-family rule in code; the human sample as a bias check | Gate G4 | Open |
@@ -40,7 +40,7 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 
 - **2026-11-22.** R13: Colab units run low (about 34 left after two M0.1 sessions; the
   monthly refill is a month away) and a G4 can't be secured. Full scale moves to rented cloud
-  GPUs (user): AWS (Paid plan, about US$100 credit) and Google Cloud (US$300 credit, claimed only
+  GPUs (user): AWS (Paid plan, US$200 credit, expiring October 2027) and Google Cloud (US$300 credit, claimed only
   when the full-scale runs are dated). Proposed card: the RTX PRO 6000, which both clouds and the
   Colab G4 offer, so sessions can move between them and still count as one GPU type; confirmed at
   M0.3. Next: AWS GPU quota request (8 vCPUs, G and VT, on-demand and spot) and budget alerts.

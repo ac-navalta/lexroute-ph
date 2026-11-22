@@ -45,7 +45,7 @@ The two question writers are called through their providers' APIs (GLM 5.2 throu
 
 ## Cloud GPU providers (full scale; decided 2026-11-22)
 
-Colab could not hand out a G4 reliably (RS-12b, 2026-11-21), so full-scale GPU work moves to rented cloud machines (user, 2026-11-22). Only machines are rented: the open models (generators, judge, embedder) run on them under our own control, and **no model provider receives any text**. Accounts and credits: Anthony Cedric Navalta's AWS account (Paid plan, about US$100 credit) and Google Cloud's US$300 new-customer credit (not yet claimed; claimed only when the full-scale runs are dated, because the trial runs 90 days from the claim).
+Colab could not hand out a G4 reliably (RS-12b, 2026-11-21), so full-scale GPU work moves to rented cloud machines (user, 2026-11-22). Only machines are rented: the open models (generators, judge, embedder) run on them under our own control, and **no model provider receives any text**. Accounts and credits: Anthony Cedric Navalta's AWS account (Paid plan, US$200 credit, expiring October 2027) and Google Cloud's US$300 new-customer credit (not yet claimed; claimed only when the full-scale runs are dated, because the trial runs 90 days from the claim). The Google credit is spent first once claimed; AWS is the reserve and pays for the M0.2 judge session.
 
 | Provider | What runs there | Copied onto the machine's disk | Terms / data processing | Checked by, on |
 | --- | --- | --- | --- | --- |
