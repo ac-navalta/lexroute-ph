@@ -1420,6 +1420,7 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 | P7.5 | `lexroute sample grading --frac 0.10` | The sheet's `grading` tab, a private key file (10% of test seeds, as in *Every tunable number*; the command's default read 0.15 until 2026-11-15) |
 | P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
 | P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
+| M0.2 | `lexroute score cost [--version m0] [--runs <run_ids> \| --step M0.1]` | `scores/cost_m0.csv` (built 2026-11-22; same run choice as `score retrieval`) |
 | P7.8 | `lexroute oracle` | C8 rows in every score file |
 | P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
 | Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
@@ -1431,6 +1432,7 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 - **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, each list at the width the run fused it, *Retrieval metrics* item 1, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
 - **Seeds are read with the test rows withheld** (`io.read_unsealed_seeds`; added 2026-11-15): the unsplit `questions_vN.jsonl` also holds the test seeds, so every reader outside question generation loads it this way, and a test in CI fails if a new module reads seeds directly.
 - **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
+- **Cost** (`score cost`, added 2026-11-22, M0.2): one row per run per question, C0 included, from the log line alone. `tokens_in` and `tokens_out` are summed over every entry of `llm_calls`, retried calls included; `tokens_out` counts each call's `tokens_out + tokens_thinking`, the output a provider bills (every M0 run has 0 thinking tokens). `llm_calls` is the number of entries; `retrieval_ops`, `router_ms` and `total_ms` are the line's. `gpu_seconds` = `total_ms` ÷ 1000: one question at a time on one GPU, so the question's wall time is its GPU time. `pesos` stays blank until M0.3 sets a rate per GPU hour.
 - Like every command that writes data, each refuses to write over an existing version's file.
 - `run` writes `overlay <file>` in the row's `notes` when an overlay was used, so a score can be traced to the data versions.
 
@@ -1444,8 +1446,9 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
    - Recall@5 over all in-scope questions for every condition C1–C5, by generator.
    - **The identity check:** C1 and C2 search with the question as written, so their scores must be the same for every generator, question by question. The report prints, for C1 and for C2, how many questions have the same Recall@5, Recall@10, nDCG@10 and MRR under all three generators, and names any that differ.
 3. **The "sources do not cover it" share** (from the main runs' logs): per condition and generator, the share of in-scope answers whose text starts with `INSUFFICIENT:` (after leading spaces), and, beside it, how many out-of-scope answers do.
+4. **Cost reading** (from `cost_<version>.csv`, added 2026-11-22): per generator and condition, over **every** question of its main runs (out-of-scope included: the system pays for each question it is asked), the mean per question of seconds (`total_ms` ÷ 1000), model calls, retrieval operations, tokens in and tokens out. For C2, C3 and C4 each mean is also given as a **ratio of means** to C2's (H2's cost unit is mean seconds per question; a mean of per-question ratios would weight the questions that are short under C2). Beside it, per generator, C2's mean seconds in its main runs and in its reruns, pooled over question versions, to show how much timing moves between two identical runs. The means are the same numbers the end-of-run summary line prints, pooled over the two question versions by their question counts.
 
-Shares are printed with their count (`31% (36/116)`). Means are rounded to two decimals.
+Shares are printed with their count (`31% (36/116)`). Means are rounded to two decimals (seconds to one, tokens to whole numbers).
 
 ## Code acceptance checklist
 
