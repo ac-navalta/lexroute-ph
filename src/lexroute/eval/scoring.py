@@ -17,6 +17,7 @@ from lexroute.eval.citations import build_sources, check_citations
 from lexroute.eval.retrieval import score_question, search_width
 from lexroute.schemas import (
     CitationScore,
+    CostScore,
     DecisionPassage,
     RegistryRow,
     RetrievalScore,
@@ -162,6 +163,27 @@ def citation_rows(runs: Iterable[Run], data_dir: Path) -> list[CitationScore]:
     return out
 
 
+def cost_rows(runs: Iterable[Run]) -> list[CostScore]:
+    """One row per run per question, C0 included, from the log line alone (Build specs:
+    score commands, Cost). tokens_out counts thinking too: the output a provider bills."""
+    return [
+        CostScore(
+            run_id=run.row.run_id,
+            question_id=line.question_id,
+            tokens_in=sum(c.tokens_in for c in line.llm_calls),
+            tokens_out=sum(c.tokens_out + c.tokens_thinking for c in line.llm_calls),
+            llm_calls=len(line.llm_calls),
+            retrieval_ops=line.retrieval_ops,
+            router_ms=line.router_ms,
+            total_ms=line.total_ms,
+            gpu_seconds=line.total_ms / 1000,
+            pesos=None,
+        )  # fmt: skip
+        for run in runs
+        for line in run.lines
+    ]
+
+
 def write(
     kind: str,
     version: str,
@@ -173,13 +195,16 @@ def write(
     scores_dir: Path = Path("scores"),
     say: Callable[[str], None] = print,
 ) -> Path:
-    """Write `scores/<kind>_<version>.csv` (kind: retrieval or citations); never overwrite."""
+    """Write `scores/<kind>_<version>.csv` (kind: retrieval, citations or cost); never
+    overwrite."""
     out = scores_dir / f"{kind}_{version}.csv"
     if out.exists():
         raise ScoreError(f"{out} exists; scores are never overwritten (use a new --version)")
     runs = pick_runs(runs_dir / "registry.csv", runs_dir, run_ids, step)
     if kind == "retrieval":
         records, model = retrieval_rows(runs, data_dir), RetrievalScore
+    elif kind == "cost":
+        records, model = cost_rows(runs), CostScore
     else:
         records, model = citation_rows(runs, data_dir), CitationScore
     io.write_csv(out, records, model)

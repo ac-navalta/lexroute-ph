@@ -443,7 +443,7 @@ COMMANDS: tuple[Command, ...] = (
             ),
             handler="score_runs",
         )
-        for name, step in (("retrieval", "P7.3"), ("citations", "P7.4"))
+        for name, step in (("retrieval", "P7.3"), ("citations", "P7.4"), ("cost", "P7.7"))
     ),
     *(
         Command(("score", name), step, f"score {name}", (VERSION_OPT,))
@@ -451,7 +451,6 @@ COMMANDS: tuple[Command, ...] = (
             ("answers", "P7.6"),
             ("language", "P7.7"),
             ("abstention", "P7.7"),
-            ("cost", "P7.7"),
         )
     ),
     Command(

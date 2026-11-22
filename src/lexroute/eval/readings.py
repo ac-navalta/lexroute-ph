@@ -14,7 +14,7 @@ from pathlib import Path
 
 from lexroute import io, registry
 from lexroute.eval.scoring import ScoreError, latest_lines, real
-from lexroute.schemas import RegistryRow, RetrievalScore, RunLogLine, Seed
+from lexroute.schemas import CostScore, RegistryRow, RetrievalScore, RunLogLine, Seed
 
 INSUFFICIENT = "INSUFFICIENT:"
 LEVELS = ("L1", "L2", "L3", "all")
@@ -171,6 +171,73 @@ def insufficient_section(
     return out + _table(head, body)
 
 
+# Cost ----------------------------------------------------------------------------------------
+
+COST_FIELDS = (  # (column, value per row, digits)
+    ("seconds", lambda c: c.total_ms / 1000, 1),
+    ("calls", lambda c: c.llm_calls, 2),
+    ("searches", lambda c: c.retrieval_ops, 2),
+    ("tokens in", lambda c: c.tokens_in, 0),
+    ("tokens out", lambda c: c.tokens_out, 0),
+)
+RATIO_TO = "C2"
+WITH_RATIO = ("C2", "C3", "C4")
+
+
+def _avg(rows: Sequence[CostScore], value: Callable[[CostScore], float]) -> float | None:
+    return sum(value(c) for c in rows) / len(rows) if rows else None
+
+
+def _fmt(x: float | None, digits: int) -> str:
+    return "–" if x is None else f"{x:,.{digits}f}"
+
+
+def cost_section(runs: M0Runs, scores: Sequence[CostScore]) -> list[str]:
+    """Mean cost per question by generator and condition over every question of the main runs,
+    with ratios of means to C2 for C2–C4; then C2's main runs against its reruns."""
+    by_run: dict[str, list[CostScore]] = defaultdict(list)
+    for c in scores:
+        by_run[c.run_id].append(c)
+
+    def rows(rs: Iterable[RegistryRow]) -> list[CostScore]:
+        return [c for r in rs for c in by_run[r.run_id]]
+
+    gens = runs.generators
+    conds = sorted({r.condition for r in runs.main})
+    out = [
+        "## Cost",
+        "",
+        "Mean per question, main runs, every question (out-of-scope included). For C2, C3 and "
+        f"C4, `×` is the ratio of that mean to {RATIO_TO}'s. Seconds are the question's wall "
+        "time (`total_ms`), one question at a time on one GPU.",
+        "",
+    ]
+    body = []
+    for g in gens:
+        cells = {k: rows(r for r in runs.main if r.generator == g and r.condition == k)
+                 for k in conds}  # fmt: skip
+        base = {name: _avg(cells.get(RATIO_TO, []), f) for name, f, _ in COST_FIELDS}
+        for k in conds:
+            line = [g, k, str(len(cells[k]))]
+            for name, f, digits in COST_FIELDS:
+                m = _avg(cells[k], f)
+                cell = _fmt(m, digits)
+                if k in WITH_RATIO and m is not None and base[name]:
+                    cell += f" ×{m / base[name]:.2f}"
+                line.append(cell)
+            body.append(line)
+    out += _table(["model", "cond", "n", *(n for n, _, _ in COST_FIELDS)], body)
+    seconds = COST_FIELDS[0][1]
+    pairs = []
+    for g in gens:
+        main = rows(r for r in runs.main if r.generator == g and r.condition == RATIO_TO)
+        again = rows(r for r in runs.reruns if r.generator == g and r.condition == RATIO_TO)
+        pairs.append(f"{g} {_fmt(_avg(main, seconds), 1)} / {_fmt(_avg(again, seconds), 1)}")
+    out += ["", f"{RATIO_TO} main runs against reruns, mean seconds (timing noise between two "
+            "identical runs): " + " · ".join(pairs)]  # fmt: skip
+    return out
+
+
 # The report ------------------------------------------------------------------------------------
 
 
@@ -201,15 +268,21 @@ def build(
         f"- Main runs: {len(runs.main)} ({', '.join(runs.generators)}; questions "
         f"{', '.join(seeds)}); reruns: {len(runs.reruns)} (not used in these tables)",
     ]
-    ret_path = scores_dir / f"retrieval_{version}.csv"
-    sections: list[list[str]] = []
-    if ret_path.exists():
-        out.append(f"- `{ret_path}` sha256 {io.sha256_file(ret_path)}")
-        sections.append(retrieval_section(runs, io.read_csv(ret_path, RetrievalScore)))
-    else:
-        out.append(f"- `{ret_path}` not found: run `lexroute score retrieval --version "
-                   f"{version} --step {step}` for the retrieval reading")  # fmt: skip
-    sections.append(insufficient_section(runs, logs, seeds))
+
+    def from_file(kind: str, model: type, section: Callable) -> list[list[str]]:
+        path = scores_dir / f"{kind}_{version}.csv"
+        if not path.exists():
+            out.append(f"- `{path}` not found: run `lexroute score {kind} --version "
+                       f"{version} --step {step}` for the {kind} reading")  # fmt: skip
+            return []
+        out.append(f"- `{path}` sha256 {io.sha256_file(path)}")
+        return [section(runs, io.read_csv(path, model))]
+
+    sections = [
+        *from_file("retrieval", RetrievalScore, retrieval_section),
+        insufficient_section(runs, logs, seeds),  # reads the logs only
+        *from_file("cost", CostScore, cost_section),
+    ]
     for sec in sections:
         out += ["", *sec]
     return "\n".join(out) + "\n"

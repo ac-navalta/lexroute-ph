@@ -135,6 +135,7 @@ def test_built_commands_listed():
         "report m0",
         "run",
         "score citations",
+        "score cost",
         "score retrieval",
         "scrape decisions",
         "scrape statutes",

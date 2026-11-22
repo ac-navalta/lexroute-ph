@@ -8,7 +8,7 @@ import pytest
 from lexroute import cli, io, registry
 from lexroute.eval import readings, scoring
 from lexroute.generate import RunLog
-from lexroute.schemas import RegistryRow, RetrievedItem, RunLogLine, Seed
+from lexroute.schemas import LlmCall, RegistryRow, RetrievedItem, RunLogLine, Seed
 
 V = "vt"
 GEMMA, QWEN = "gemma-4-31b", "qwen-3.6-27b"
@@ -229,3 +229,97 @@ def test_the_command_writes_and_rewrites(ws, capsys):
     assert "## Retrieval" in Path("scores/m0_readings_m0.md").read_text()
     assert cli.main(["report", "m0", "--step", "M9"]) == 1
     assert "no done m0 runs with step M9" in capsys.readouterr().err
+
+
+# Cost (piece 2) --------------------------------------------------------------------------
+
+
+def call(t_in, t_out, thinking=0, purpose="answer"):
+    return LlmCall(purpose=purpose, model="x", prompt_version="answer_v2", tokens_in=t_in,
+                   tokens_out=t_out, tokens_thinking=thinking, latency_ms=1)  # fmt: skip
+
+
+def costed(run_id, cond, qid, ms, calls, ops):
+    return line(run_id, cond, qid).model_copy(
+        update={"total_ms": ms, "llm_calls": calls, "retrieval_ops": ops, "router_ms": 3}
+    )
+
+
+@pytest.fixture
+def cws():
+    """Gemma: C0, C2, C4 on two questions and a C2 rerun; Qwen: C0 only (no C2 to compare).
+
+    C2: 10.0 s and 12.0 s; one call each, in 1,000 and 1,200, out 100 and 300 + 100 thinking;
+    2 searches each. C4: 15.0 and 18.0 s; 2 calls (in 500 + 1,000, out 50 + 150) and 3 calls,
+    one a retry (in 400 + 400 + 1,300, out 30 + 30 + 240); 7 searches each. C0: 5.0 and 7.0 s;
+    in 300 each, out 100 and 200; no search. The rerun: 10.0 and 13.0 s."""
+    io.write_jsonl(Path("data") / f"questions_{V}.jsonl", [
+        seed("S0001", ["CC-9001"], level="L2"), seed("S0002", ["CC-9003"]),
+    ])  # fmt: skip
+    registry.init("runs/registry.csv")
+    add("C0g", "C0", GEMMA, [
+        costed("C0g", "C0", "S0001-EN", 5000, [call(300, 100)], 0),
+        costed("C0g", "C0", "S0002-EN", 7000, [call(300, 200)], 0),
+    ])  # fmt: skip
+    add("C2g", "C2", GEMMA, [
+        costed("C2g", "C2", "S0001-EN", 10000, [call(1000, 100)], 2),
+        costed("C2g", "C2", "S0002-EN", 12000, [call(1200, 300, thinking=100)], 2),
+    ])  # fmt: skip
+    add("C4g", "C4", GEMMA, [
+        costed("C4g", "C4", "S0001-EN", 15000,
+               [call(500, 50, purpose="decompose"), call(1000, 150)], 7),
+        costed("C4g", "C4", "S0002-EN", 18000,
+               [call(400, 30, purpose="decompose"), call(400, 30, purpose="decompose"),
+                call(1300, 240)], 7),
+    ])  # fmt: skip
+    add("C0q", "C0", QWEN, [costed("C0q", "C0", "S0001-EN", 4000, [call(300, 80)], 0)])
+    add("C2g_rerun", "C2", GEMMA, [
+        costed("C2g_rerun", "C2", "S0001-EN", 10000, [call(1000, 100)], 2),
+        costed("C2g_rerun", "C2", "S0002-EN", 13000, [call(1200, 300)], 2),
+    ])  # fmt: skip
+    return Path("runs")
+
+
+def test_cost_rows_hand_computed(cws):
+    out = scoring.write("cost", "m0", step="M0.1", say=lambda s: None)
+    got = {(r.run_id, r.question_id): r for r in io.read_csv(out, scoring.CostScore)}
+    assert len(got) == 9  # C0 included, the rerun too
+    r = got[("C2g", "S0002-EN")]
+    assert (r.tokens_in, r.tokens_out, r.llm_calls) == (1200, 400, 1)  # thinking counted
+    assert (r.retrieval_ops, r.router_ms, r.total_ms) == (2, 3, 12000)
+    assert r.gpu_seconds == 12.0 and r.pesos is None
+    r = got[("C4g", "S0002-EN")]
+    assert (r.tokens_in, r.tokens_out, r.llm_calls) == (2100, 300, 3)  # the retry counts
+
+
+def test_the_cost_reading_hand_computed(cws):
+    """Gemma C2: 11.0 s, 1 call, 2 searches, in 1,100, out (100 + 400) / 2 = 250.
+    C4: 16.5 s (×1.50), 2.50 calls (×2.50), 7.00 searches (×3.50), in (1,500 + 2,100) / 2 =
+    1,800 (×1.64), out (200 + 300) / 2 = 250 (×1.00). C0: 6.0 s, in 300, out 150, no ratio.
+    Qwen has no C2, so no ratio and no rerun pair. C2's rerun: (10 + 13) / 2 = 11.5 s."""
+    scoring.write("cost", "m0", step="M0.1", say=lambda s: None)
+    text = readings.build("m0", "M0.1")
+    assert "| model | cond | n | seconds | calls | searches | tokens in | tokens out |" in text
+    assert f"| {GEMMA} | C0 | 2 | 6.0 | 1.00 | 0.00 | 300 | 150 |" in text
+    assert (f"| {GEMMA} | C2 | 2 | 11.0 ×1.00 | 1.00 ×1.00 | 2.00 ×1.00 | 1,100 ×1.00 "
+            "| 250 ×1.00 |") in text  # fmt: skip
+    assert (f"| {GEMMA} | C4 | 2 | 16.5 ×1.50 | 2.50 ×2.50 | 7.00 ×3.50 | 1,800 ×1.64 "
+            "| 250 ×1.00 |") in text  # fmt: skip
+    assert f"| {QWEN} | C0 | 1 | 4.0 | 1.00 | 0.00 | 300 | 80 |" in text
+    assert f"| {QWEN} | C2 | 0 | – | – | – | – | – |" in text
+    assert f"{GEMMA} 11.0 / 11.5 · {QWEN} – / –" in text
+    assert "scores/cost_m0.csv` sha256" in text
+
+
+def test_no_ratio_against_a_zero(cws):
+    runs = readings.m0_runs(registry.read("runs/registry.csv"), "M0.1")
+    zero = scoring.CostScore(run_id="C2g", question_id="S0001-EN", tokens_in=0, tokens_out=0,
+                             llm_calls=0, retrieval_ops=0, router_ms=0, total_ms=0)  # fmt: skip
+    out = "\n".join(readings.cost_section(runs, [zero]))
+    assert f"| {GEMMA} | C2 | 1 | 0.0 | 0.00 | 0.00 | 0 | 0 |" in out
+
+
+def test_without_the_cost_file_the_report_says_how_to_make_it(cws):
+    text = readings.build("m0", "M0.1")
+    assert "## Cost" not in text
+    assert "not found: run `lexroute score cost --version m0 --step M0.1`" in text
