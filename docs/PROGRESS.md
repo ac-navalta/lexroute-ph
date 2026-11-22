@@ -467,8 +467,9 @@ The runs session's plan, agreed with the user on 2026-11-22: every piece that ne
 - [x] **2. `score cost` and the cost reading** (2026-11-22): `scores/cost_m0.csv` (one row per answer, C0 included; `tokens_out` with thinking; `gpu_seconds` = `total_ms` ÷ 1000; `pesos` blank until M0.3) and the *Cost* section of `report m0` (means over all 116 questions, ratio of means to C2 for C2–C4, C2's main run against its rerun). Added to RS-15, with the values the run reports imply.
 - [x] **3. The rule router's routes and the within-one-load check** (2026-11-22): `report m0` sections *The rule router (C5)* (routes by language, Filipino band and level; agreement across generators; why each R3; the rule re-applied to the logged features; Filipino questions read as English) and *Do answers repeat within one load?* (identical text against the same route's fixed run; first differing character; R1 against C2's rerun). An integration test reads logs written by `run`. Added to RS-15.
   - [ ] The correction to Evidence, *vLLM context length*, drafted from RS-15's repeat section (Gemma's S0070, ac-navalta/lexroute-ph#64).
-  - [ ] The user runs RS-15 (pieces 1–3) and files a Run report.
-- [ ] 4. The MS4 loop check (closes M0.1's decoding rule). Agreed: whitespace words instead of model tokens, and the flagged answers read by eye.
+- [x] **4. The MS4 loop check** (2026-11-22): `report m0` section *Decoding (MS4)*: a 20-word span 3+ times without overlap (words as written, a stand-in for tokens), the answer call cut at its cap, the share per model, up to 5 loops shown, and the decision the rule gives; a 10-word count for information. Added to RS-15.
+  - [ ] M0.1's decoding setting recorded from RS-15's result (M0.1 *Done when*).
+- [ ] The user runs RS-15 (pieces 1–4) and files a Run report.
 - [ ] 5. The 40-answer dry-run sheet (CSV and a private key; 10 in-scope seeds by level, both languages, C1 and C5, generators rotated across seeds) and its review guide RG-06; κ read back.
 - [ ] 6. `score answers` (the judge) on fixtures with the stub. Agreed: at M0 the reference answer and rubric are Stage A's answer points.
 - [ ] 7. The judge's GPU session: time Muse Glimmer 30B on a small sample, estimate the hours for 2,476 answers, write the cloud run sheet (AWS first); then step 3's measurements, headroom and the route mix.
@@ -613,6 +614,7 @@ The plan (Design, Runbook, Build specs):
 | 2026-11-22 | Build specs: `score retrieval` / `score citations --step`, command `report m0` and *The M0.2 readings* (new), `eval/readings.py` in the layout; Runbook M0.2 output line (`scores/*_m0.csv`, not `scores_m0/`). Evidence: one Evaluation row. Run sheet RS-15 | M0.2 piece 1; the user accepted the three recommendations |
 | 2026-11-22 | Build specs: `score cost` built (*score commands*, Cost) and the cost reading (*The M0.2 readings*, item 4). Evidence: one Evaluation row. RS-15 gains the cost step | M0.2 piece 2; the user accepted the four recommendations |
 | 2026-11-22 | Build specs, *The M0.2 readings*: items 5 (the rule router) and 6 (repeats within one load). Evidence: one Evaluation row. RS-15 gains their checks | M0.2 piece 3; the user accepted the three recommendations |
+| 2026-11-22 | Build specs, *The M0.2 readings*: item 7, Decoding (MS4). Evidence: one Evaluation row. RS-15 gains check 12 | M0.2 piece 4; the user accepted the five recommendations |
 
 ## Small choices made in code (veto any of them)
 

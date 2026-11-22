@@ -212,7 +212,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `eval/retrieval.py` | ✅ | Station 5. Did the right article show up, and how high? (Recall@k, nDCG, MRR) |
 | `eval/citations.py` | ✅ | For each `[CC-1673]` in an answer: exists? in force? among the cards given? supports the sentence? |
 | `eval/scoring.py` | ✅ | `score retrieval`, `score citations` (P3.7) and `score cost` (M0.2): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
-| `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, how often an answer said the sources don't cover the question, each condition's cost per question with C3 and C4 as ratios to C2, the routes the rule router chose and why, and whether C5's answers repeat the fixed routes' answers from the same model load |
+| `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, how often an answer said the sources don't cover the question, each condition's cost per question with C3 and C4 as ratios to C2, the routes the rule router chose and why, whether C5's answers repeat the fixed routes' answers from the same model load, and the MS4 loop check with its decision |
 | `eval/stats.py` | ✅ | Significance tests from the Design doc: McNemar, Holm, bootstrap, the English–Filipino gap (H3) |
 | other `__init__.py` | ⚙️ | Mark folders as parts of the package |
 

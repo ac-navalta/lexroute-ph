@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Step** | M0.2 steps 1 and 4, and three of the four M0.2 readings (*Retrieval*, *Cost*, *The rule router*); also the within-one-load check for Evidence, *vLLM context length* |
+| **Step** | M0.2 steps 1 and 4, and three of the four M0.2 readings (*Retrieval*, *Cost*, *The rule router*); also the within-one-load check for Evidence, *vLLM context length*, and M0.1's decoding rule (MS4) |
 | **Produces** | On the laptop, and copied to Drive's `lexroute-ph/scores/` (not committed: `scores/` is git-ignored): `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/cost_m0.csv` and `scores/m0_readings_m0.md` |
 | **Who** | Any member with the repository set up (`docs/Getting-started.md`) |
 | **Time** | About 30–40 minutes: 5–15 to copy the logs from Drive, under 5 to score, 20 to check by eye. Estimates; record yours |
@@ -20,7 +20,8 @@ tokens per question. Then it writes two M0.2 readings: Recall@5 and Recall@10 un
 language and level, with how often an answer said the sources do not cover the question (it
 starts `INSUFFICIENT:`); each condition's cost, with C3 and C4 as ratios to C2; the routes the
 rule router (C5) chose, by language, band and level, and why; and whether C5's answers are
-identical to the fixed route's answers from the same model load. Nothing is generated again:
+identical to the fixed route's answers from the same model load; and the decoding rule MS4:
+how many answers loop or hit the token cap. Nothing is generated again:
 every number comes from the logs.
 
 The M0 gate (M0.3) reads these to decide whether retrieval is good enough to go on, or whether
@@ -260,6 +261,28 @@ Each C5 answer against the answer of the fixed-route run it matches (R1 → C2, 
 - qwen-3.6-27b: 116 of 116 identical
 ```
 
+Last comes the decoding rule (MS4):
+
+```
+## Decoding (MS4)
+
+An answer loops when a span of 20 words (split on white space, as written) occurs 3 or more times without overlapping; it hit the cap when its answer call ended at the token limit (`finish_reason` `length`). Main runs, every condition.
+
+| model | answers | loop | cap | either |
+| --- | --- | --- | --- | --- |
+| sea-lion-v4.5-27b | 696 | … | 0 | …% (…/696) |
+| gemma-4-31b | 696 | … | 0 | …% (…/696) |
+| qwen-3.6-27b | 696 | … | 0 | …% (…/696) |
+
+**Decision:** every generator ≤ 2%: keep temperature 0 (greedy)
+
+For information only (decides nothing): answers repeating a 10-word span 3+ times: sea-lion-v4.5-27b …, gemma-4-31b …, qwen-3.6-27b …
+```
+
+If any answer loops, up to five per model are listed under the table with the repeated words;
+read each one. More than 13 of a model's 696 (2%) changes the decision line to "switch to each
+model card's sampling settings … and rerun". That is a finding to report before anything else.
+
 The `all / all` row is the run reports' count: v0b R1 15, R2 7, R3 56 and v0d R1 3, R2 3,
 R3 32 (ac-navalta/lexroute-ph#63, #64, #66).
 
@@ -301,6 +324,10 @@ Copy `scores\retrieval_m0.csv`, `scores\citations_m0.csv`, `scores\cost_m0.csv` 
     S0070-EN and S0070-FIL. It may name more: token totals can't see two answers of the same
     length that differ, and this check can. SEA-LION: note the count; #63 checked five pairs by
     token totals and all matched.
+12. **Decoding:** each model has 696 answers (6 conditions × 116) and cap 0 (every run
+    summary said "cut off at the cap: 0"). Read any listed looping answer: is it really the
+    model saying the same thing again, or a list that legitimately repeats a long phrase (e.g.
+    a disclaimer)? Say which in the report.
 
 ## If something doesn't match
 
@@ -314,6 +341,7 @@ Stop and report it, pasting what the screen showed:
 - The router table's `all / all` row isn't 18 / 10 / 88, a model chose a different route
   from the others, an English or high-band question went to R2, or "the rule gives the logged
   route" is under 116 of 116 (`**differ:**` names the questions).
+- **The decision line says "switch … and rerun"**, or a cap count above 0.
 - A cost-table call or token mean that differs from the table under step 5 (the score file and
   the run's own summary read the same fields, so they must agree).
 - **The identity check shows `**Differ:**`.** This would mean C1 or C2 searched differently for
@@ -327,10 +355,12 @@ Open a *Run report* (Issues → New issue → Run report) with:
 
 - The commit you ran (`git log --oneline -1`).
 - The four screen outputs (steps 2–5); the whole report from step 5 is fine.
-- The eleven checks, each passed or not.
+- The twelve checks, each passed or not.
 - Your answers to Q1–Q4, and anything that surprised you, especially any Recall@5 under C1 or
   C2 that looks very low for one language or level.
 - **For the Evidence fix:** the whole *Do answers repeat within one load?* section, as printed.
+- **For M0.1's decoding setting:** the *Decoding (MS4)* section, as printed, and your reading of
+  any looping answer it lists.
 
 ## Answers
 

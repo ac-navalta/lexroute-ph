@@ -32,7 +32,7 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | [RS-12b](RS-12b-m0-run.md) | M0.1 | The M0 run, in one sheet: a 2-question G4 check, then C0–C5 × three models on every `v0b` and `v0d` question and a C2 rerun per model, all on a G4 at `m0-m0.1d` | Cedric, or any member with Colab Pro | about 10 h (three sessions) |
 | [RS-13](RS-13-live-demo.md) | Demo (no step) | Rehearse and run the live demo on Colab: type questions, see each stage; writes nothing | Anyone with Colab Pro; the presenter rehearses it | 45 min first time; 20–30 min setup on the day |
 | [RS-14](RS-14-live-demo-page.md) | Demo (no step) | The live demo as a web page on Colab: the route trace and the checked answer for any question typed or clicked; writes nothing (RS-13 stays as the text backup) | Anyone with Colab Pro; the presenter rehearses it | 40 min first time; 20–30 min setup on the day |
-| [RS-15](RS-15-m0-scores.md) | M0.2 steps 1 and 4 | Score the M0 run's retrieval, citations and cost on the laptop, and write the retrieval, cost and rule-router readings and the within-one-load repeat check (`report m0`) | Any member | 30–40 min |
+| [RS-15](RS-15-m0-scores.md) | M0.2 steps 1 and 4 | Score the M0 run's retrieval, citations and cost on the laptop, and write the retrieval, cost and rule-router readings the within-one-load repeat check and the MS4 loop check (`report m0`) | Any member | 30–40 min |
 
 Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
 which sheet replaced it. A sheet that continues another one in the same place in the order
