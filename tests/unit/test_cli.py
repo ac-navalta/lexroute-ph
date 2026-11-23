@@ -134,6 +134,7 @@ def test_built_commands_listed():
         "registry init",
         "report m0",
         "run",
+        "sample grading",
         "score citations",
         "score cost",
         "score retrieval",
