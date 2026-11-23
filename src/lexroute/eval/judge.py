@@ -56,17 +56,20 @@ class Item:
         return int(h[:8], 16)
 
 
-def build_prompt(template: str, item: Item) -> str:
-    """judge_v1 with the logged question, the answer and the points without source IDs."""
+def build_prompt(template: str, item: Item, system: str | None = None) -> str:
+    """judge_v1 with the logged question, the answer and the points without source IDs;
+    with the judge's model-card system message ahead of it, when it has one (`to_messages`
+    sends a `SYSTEM:` ... `USER:` prompt as two messages)."""
     points = [p.point for p in item.seed.stage_a.answer_points]
     q = getattr(item.seed.questions, item.line.lang)
-    return fill(
+    filled = fill(
         template,
         question=item.line.question or (q.text if q else ""),
         reference=" ".join(f"{i}. {p}" for i, p in enumerate(points, start=1)),
         numbered_points="\n".join(f"{i}. {p}" for i, p in enumerate(points, start=1)),
         answer=item.line.answer or "",
     )
+    return f"SYSTEM:\n{system}\n\nUSER:\n{filled}" if system else filled
 
 
 def read_verdict(text: str, n_points: int) -> dict[str, Any] | None:
@@ -139,10 +142,12 @@ def _log_line(item: Item, attempt: int, prompt: str, resp: LLMResponse, verdict,
 # Grading ----------------------------------------------------------------------------------------
 
 
-def judge_batch(backend: LLMBackend, template: str, items: list[Item]) -> list[dict[str, Any]]:
+def judge_batch(
+    backend: LLMBackend, template: str, items: list[Item], system: str | None = None
+) -> list[dict[str, Any]]:
     """Grade a batch: up to three tries, the retries as a smaller batch each time. Returns the
     call-log lines, in the order the calls were made."""
-    prompts = {it.key: build_prompt(template, it) for it in items}
+    prompts = {it.key: build_prompt(template, it, system) for it in items}
     lines: list[dict[str, Any]] = []
     todo = list(items)
     for attempt in range(TRIES):
@@ -185,6 +190,7 @@ def score(
     *,
     batch: int = DEFAULT_BATCH,
     limit: int | None = None,
+    system: str | None = None,
     data_dir: Path = Path("data"),
     runs_dir: Path = Path("runs"),
     scores_dir: Path = Path("scores"),
@@ -198,7 +204,7 @@ def score(
         raise JudgeError("--batch must be at least 1")
     template = load_prompt(PROMPT)
     items = items_for(step, data_dir=data_dir, runs_dir=runs_dir, limit=limit)
-    sha = {it.key: hashlib.sha256(build_prompt(template, it).encode()).hexdigest()
+    sha = {it.key: hashlib.sha256(build_prompt(template, it, system).encode()).hexdigest()
            for it in items}  # fmt: skip
     log_path = scores_dir / f"judge_calls_{version}.jsonl"
     old = read_log(log_path)
@@ -220,7 +226,7 @@ def score(
     start = time.perf_counter()
     for i in range(0, len(todo), batch):
         chunk = todo[i : i + batch]
-        lines = judge_batch(backend, template, chunk)
+        lines = judge_batch(backend, template, chunk, system)
         with open(log_path, "a", encoding="utf-8") as f:
             for x in lines:
                 f.write(json.dumps(x, ensure_ascii=False) + "\n")

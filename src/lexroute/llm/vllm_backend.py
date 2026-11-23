@@ -111,16 +111,12 @@ class VllmBackend(LLMBackend):
     def _count(self, text: str) -> int:
         return len(self.engine.get_tokenizer().encode(text, add_special_tokens=False))
 
-    def template_kwargs(self) -> dict[str, Any]:
-        """`enable_thinking`, plus the entry's model-card switches (none for answering)."""
-        return {"enable_thinking": self.thinking, **(self.entry.template_kwargs or {})}  # type: ignore[union-attr]
-
     def _generate(self, prompt_name: str, prompt: str) -> LLMResponse:
         start = time.perf_counter()
         out = self.engine.chat(
             to_messages(prompt),
             sampling_params=self.sampling_params(),
-            chat_template_kwargs=self.template_kwargs(),
+            chat_template_kwargs={"enable_thinking": self.thinking},
             use_tqdm=False,
         )[0]
         ms = int((time.perf_counter() - start) * 1000)
@@ -142,7 +138,7 @@ class VllmBackend(LLMBackend):
         outs = self.engine.chat(
             [to_messages(p) for p in prompts],
             sampling_params=params,
-            chat_template_kwargs=self.template_kwargs(),
+            chat_template_kwargs={"enable_thinking": self.thinking},
             use_tqdm=False,
         )
         ms = int((time.perf_counter() - start) * 1000) // len(prompts)

@@ -350,3 +350,35 @@ def test_a_log_with_every_answer_judged_just_writes_the_scores(ws, capsys):
     out = capsys.readouterr().out
     assert "12 answers already judged, 0 to go" in out and "this session" not in out
     assert len(rows()) == 12 and len(log()) == 12
+
+
+def test_the_reasoning_line_goes_ahead_as_a_system_message(ws):
+    from lexroute.llm import to_messages
+
+    it = judge.items_for("M0.1", data_dir=Path("data"), runs_dir=Path("runs"))[0]
+    p = judge.build_prompt(load_prompt("judge_v1"), it, "Reasoning strength: high")
+    msgs = to_messages(p)
+    assert msgs[0] == {"role": "system", "content": "Reasoning strength: high"}
+    assert msgs[1]["role"] == "user" and msgs[1]["content"].startswith("You grade an answer")
+    assert judge.build_prompt(load_prompt("judge_v1"), it) == msgs[1]["content"] + "\n"
+
+
+def test_a_changed_reasoning_level_refuses_to_resume(ws):
+    with pytest.raises(RuntimeError):
+        judge.score(V, "M0.1", Dies(model="muse-glimmer-30b"), batch=4,
+                    system="Reasoning strength: high")  # fmt: skip
+    with pytest.raises(judge.JudgeError, match="differs from the logged one"):
+        judge.score(V, "M0.1", stub(), system="Reasoning strength: medium")
+    judge.score(V, "M0.1", stub(), system="Reasoning strength: high")
+    assert len(rows()) == 12
+    assert log()[0]["prompt"].startswith("SYSTEM:\nReasoning strength: high\n\nUSER:\n")
+
+
+def test_the_entry_carries_the_card_values():
+    from lexroute.llm.families import load_models
+
+    muse = load_models(Path(__file__).resolve().parents[2] / "configs" / "models.yaml")[
+        "muse-glimmer-30b"
+    ]
+    assert muse.sampling == {"temperature": 1.0, "top_p": 0.95, "top_k": 64}
+    assert muse.system_prompt == "Reasoning strength: high" and muse.max_output_tokens == 4096

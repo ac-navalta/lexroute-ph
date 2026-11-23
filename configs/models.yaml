@@ -92,6 +92,10 @@ muse-glimmer-30b:
   # The card's "Best Practices" and its generation_config.json (read 2026-11-23, by Claude
   # at the user's request): temperature 1.0, top_p 0.95, top_k 64; no min_p or penalties.
   sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
+  # The card sets reasoning strength (low, medium, high, xhigh) with a system-prompt line and
+  # recommends high or xhigh for complex problem solving. high, fixed before any data (user,
+  # 2026-11-23); medium only by RS-17's written fallback rule.
+  system_prompt: "Reasoning strength: high"
   family_read: "2026-11-06"
 
 gpt-oss-120b:

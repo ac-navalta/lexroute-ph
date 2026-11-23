@@ -1595,14 +1595,17 @@ def _score_answers(ns: argparse.Namespace) -> int:
             if not entry.sampling:
                 raise JudgeRefusal(
                     f"{ns.judge} has no `sampling` in configs/models.yaml: copy the model "
-                    "card's sampling values (and its template_kwargs, e.g. the reasoning "
-                    "level) with the date read first (Build specs: Judge scoring at M0)"
+                    "card's sampling values (and its system_prompt, e.g. the reasoning "
+                    "strength) with the date read first (Build specs: Judge scoring at M0)"
                 )
             backend = get_backend(
                 "vllm", entry=entry, revision=entry.revision, decoding="model_card",
                 max_output_tokens=entry.max_output_tokens, thinking=True,
             )  # fmt: skip
-        judge.score(ns.version, ns.step, backend, batch=ns.batch, limit=ns.limit)
+        judge.score(
+            ns.version, ns.step, backend, batch=ns.batch, limit=ns.limit,
+            system=entry.system_prompt,
+        )  # fmt: skip
     except (JudgeRefusal, judge.JudgeError, FamilyError, LLMError, FileNotFoundError) as e:
         print(f"lexroute score answers: {e}", file=sys.stderr)
         return 1
