@@ -43,8 +43,8 @@ uv run lexroute sample grading --split m0 --version m0
 **Expect:**
 
 ```
-wrote data\grading_m0.csv: 40 answers from 10 seeds (sea-lion-v4.5-27b 4, gemma-4-31b 3, qwen-3.6-27b 3 seeds; conditions C1, C5); sha256 …
-wrote data\grading_m0_key.csv: the private key (only the pipeline lead opens it)
+wrote data/grading_m0.csv: 40 answers from 10 seeds (sea-lion-v4.5-27b 4, gemma-4-31b 3, qwen-3.6-27b 3 seeds; conditions C1, C5); sha256 …
+wrote data/grading_m0_key.csv: the private key (only the pipeline lead opens it)
 ```
 
 The draw uses the project seed, so it is the same draw every time; it is written once and never
@@ -100,7 +100,7 @@ Correct = every point covered and nothing legally wrong.
 - To settle (4): 731c94, 751b4c, 89be9c, 8eb514
 - Agree on correct but differ in a point grade or legally_wrong: 0
 
-No settled copy yet (`data\grading_m0_settled.csv`).
+No settled copy yet (`data/grading_m0_settled.csv`).
 ```
 
 If a copy isn't filled in correctly, the command stops and names the rows, e.g.

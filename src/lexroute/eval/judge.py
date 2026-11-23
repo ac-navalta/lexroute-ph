@@ -198,8 +198,9 @@ def score(
 ) -> Path:
     """Judge every answer not yet settled in the call log, then write the score file."""
     out = scores_dir / f"answers_{version}.csv"
+    out_name = out.as_posix()  # the same on every machine
     if out.exists():
-        raise JudgeError(f"{out} exists; scores are never overwritten (use a new --version)")
+        raise JudgeError(f"{out_name} exists; scores are never overwritten (use a new --version)")
     if batch < 1:
         raise JudgeError("--batch must be at least 1")
     template = load_prompt(PROMPT)
@@ -207,21 +208,22 @@ def score(
     sha = {it.key: hashlib.sha256(build_prompt(template, it, system).encode()).hexdigest()
            for it in items}  # fmt: skip
     log_path = scores_dir / f"judge_calls_{version}.jsonl"
+    log_name = log_path.as_posix()
     old = read_log(log_path)
     if old:
         models = {x["model"] for x in old}
         if models != {backend.model}:
-            raise JudgeError(f"{log_path} was written by {', '.join(sorted(models))}, not "
+            raise JudgeError(f"{log_name} was written by {', '.join(sorted(models))}, not "
                              f"{backend.model}; refusing to resume")  # fmt: skip
         logged = {(x["run_id"], x["question_id"]): x["prompt_sha256"] for x in old}
         changed = [k for k in sha if k in logged and logged[k] != sha[k]]
         if changed:
-            raise JudgeError(f"{log_path}: the prompt for {changed[0][0]}:{changed[0][1]} "
+            raise JudgeError(f"{log_name}: the prompt for {changed[0][0]}:{changed[0][1]} "
                              "differs from the logged one; refusing to resume")  # fmt: skip
     done = {(x["run_id"], x["question_id"]) for x in old if x["final"]}
     todo = [it for it in items if it.key not in done]
     if done:
-        say(f"resuming {log_path}: {len(done)} answers already judged, {len(todo)} to go")
+        say(f"resuming {log_name}: {len(done)} answers already judged, {len(todo)} to go")
     scores_dir.mkdir(parents=True, exist_ok=True)
     start = time.perf_counter()
     for i in range(0, len(todo), batch):
@@ -252,7 +254,7 @@ def score(
     io.write_csv(out, rows, AnswerScore)
     n_calls = len(calls)
     mean = lambda k: sum(x[k] for x in calls) / n_calls if n_calls else 0  # noqa: E731
-    say(f"wrote {out}: {len(rows)} answers graded, {len(left_out)} left out"
+    say(f"wrote {out_name}: {len(rows)} answers graded, {len(left_out)} left out"
         + (f" ({', '.join(left_out[:10])}{' …' if len(left_out) > 10 else ''})" if left_out
            else "") + f"; sha256 {io.sha256_file(out)}")  # fmt: skip
     say(f"{n_calls} judge calls; per call: tokens in {mean('tokens_in'):,.0f}, out "

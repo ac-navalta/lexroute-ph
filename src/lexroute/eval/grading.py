@@ -159,7 +159,9 @@ def write_sample(
     sheet, key = sheet_path(data_dir, version), sheet_path(data_dir, version, "key")
     for p in (sheet, key):
         if p.exists():
-            raise GradingError(f"{p} exists; the sample is drawn once (never overwritten)")
+            raise GradingError(
+                f"{p.as_posix()} exists; the sample is drawn once (never overwritten)"
+            )
     runs = m0_runs(registry.read(runs_dir / "registry.csv"), step)
     logs = {r.run_id: latest_lines(runs_dir / f"{r.run_id}.jsonl") for r in runs.main}
     seeds = {
@@ -174,11 +176,11 @@ def write_sample(
         by[a.generator] += 1
     n_seed = len({(a.questions_version, a.seed.seed_id) for a in answers})
     say(
-        f"wrote {sheet}: {len(answers)} answers from {n_seed} seeds "
+        f"wrote {sheet.as_posix()}: {len(answers)} answers from {n_seed} seeds "
         f"({', '.join(f'{g} {n // (2 * len(conditions))}' for g, n in by.items())} seeds; "
         f"conditions {', '.join(conditions)}); sha256 {io.sha256_file(sheet)}"
     )
-    say(f"wrote {key}: the private key (only the pipeline lead opens it)")
+    say(f"wrote {key.as_posix()}: the private key (only the pipeline lead opens it)")
     return sheet, key
 
 
@@ -233,7 +235,7 @@ def read_copy(path: Path, key: dict[str, dict[str, str]]) -> dict[str, Grade]:
     if problems:
         shown = "; ".join(problems[:5]) + (f"; and {len(problems) - 5} more" if len(problems) > 5
                                            else "")  # fmt: skip
-        raise GradingError(f"{path}: {shown}")
+        raise GradingError(f"{path.as_posix()}: {shown}")
     return out
 
 
@@ -283,7 +285,7 @@ def dry_run_section(
     )  # fmt: skip
     if not copies:
         return out + [f"The sample is drawn ({len(key)} answers); no member's copy yet "
-                      f"(`{sheet_path(data_dir, version, '<initials>')}`)."]  # fmt: skip
+                      f"(`{sheet_path(data_dir, version, '<initials>').as_posix()}`)."]  # fmt: skip
     grades = {p.stem.rsplit("_", 1)[1]: read_copy(p, key) for p in copies}
     body = []
     for who, g in grades.items():
@@ -335,7 +337,7 @@ def dry_run_section(
         out += ["", f"**Settled copy:** {len(settled)} answers, correct "
                 f"{round(100 * n_ok / len(settled))}% ({n_ok}/{len(settled)})"]  # fmt: skip
     elif split:
-        out += ["", f"No settled copy yet (`{settled_path}`)."]
+        out += ["", f"No settled copy yet (`{settled_path.as_posix()}`)."]
     return out
 
 

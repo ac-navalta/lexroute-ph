@@ -60,7 +60,7 @@ uv run lexroute score answers --version m0-rehearsal --backend stub --limit 64
 
 ```
 [64/64] judged; 0 left out
-wrote scores\answers_m0-rehearsal.csv: 64 answers graded, 0 left out; sha256 …
+wrote scores/answers_m0-rehearsal.csv: 64 answers graded, 0 left out; sha256 …
 64 judge calls; per call: tokens in …, out 15, thinking 0
 this session: 64 answers in 0 s, 0.00 s per answer
 ```
