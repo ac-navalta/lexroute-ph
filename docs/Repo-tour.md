@@ -48,6 +48,7 @@ flowchart LR
 | `runs/<run_id>.jsonl` | One line per question per run: the features, the route, every search list, the cards given to the model, the answer, its citations, tokens and time (from the smoke run, RS-11). Only `runs/registry.csv` goes to GitHub | Drive (written on Colab); copied to the laptop to score |
 | `scores/retrieval_v0-p3.9.csv`, `scores/citations_v0-p3.9.csv` | The smoke run's score files (RS-11 step 6): checks that the logs are valid, not thesis results | Laptop; Drive |
 | `data/grading_m0.csv`, `data/grading_m0_key.csv`, `data/grading_m0_<initials>.csv`, `data/grading_m0_settled.csv` | The M0 judge dry run (RS-16, RG-06): 40 shuffled answers that name no system or model; the private key (only the pipeline lead opens it); each grader's filled copy; the agreed grades | Laptop; Drive |
+| `scores/answers_m0.csv`, `scores/judge_calls_m0.jsonl` | The judge's grade of every M0 answer, and every judge prompt and reply (the log `score answers` resumes from) | Cloud GPU, then Drive and the laptop |
 | `scores/retrieval_m0.csv`, `scores/citations_m0.csv`, `scores/cost_m0.csv`, `scores/m0_readings_m0.md` | The M0 run's score files and the M0.2 readings, rebuilt from them by `report m0` (RS-15). Design evidence for the M0 gate, not thesis results | Laptop; Drive |
 | The question sheet | A Google Sheet: the `questions` tab and the three blind `rate_` tabs (RS-07) | Google Drive |
 | `.env` | Secret API keys (the two question writers) and the sheet's key file path | Only on the machine that needs it |
@@ -155,6 +156,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `decompose_v1.txt` | ✅ | Route R3: split the question into at most 3 English search queries |
 | `answer_v1.txt` | ✅ | The answer contract used in the P3.9 smoke run (kept as the record): use only the sources given, cite each claim as `[CC-1673]`, say `INSUFFICIENT:` when the sources don't cover it, answer in the question's language, end with the not-legal-advice line |
 | `answer_closed_v1.txt` | ✅ | C0's version: no sources; answer from the model's own knowledge and cite only when sure |
+| `judge_v1.txt` | ✅ | The judge's prompt (P4.4, P7.6; M0.2 from 2026-11-23): each rubric point covered, partial or missing, and whether anything is legally wrong, as JSON |
 | `answer_v2.txt`, `answer_closed_v2.txt` | ✅ | The answer contract from M0.1 on: the same rules, except that an English question gets an English answer, the closing line is given in English and in Filipino, and the citation example is a form (`[CC-<article number>]`), not a real ID |
 
 Each file is the matching block in Build specs, word for word (a test checks it), and ships inside the installed package so Colab has it. A prompt used in a real run is never edited; a change is a new `_v2` file.
@@ -215,6 +217,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `eval/scoring.py` | ✅ | `score retrieval`, `score citations` (P3.7) and `score cost` (M0.2): the score files from the run logs, rescoring each search from what the log saved. Leaves out the dummy row and stub rehearsals unless named |
 | `eval/readings.py` | ✅ | `report m0` (M0.2): the readings the M0 gate decides on, as tables from the score files and logs. So far: Recall under C1 and C2 by language and level, a check that C1 and C2 found the same for every model, how often an answer said the sources don't cover the question, each condition's cost per question with C3 and C4 as ratios to C2, the routes the rule router chose and why, whether C5's answers repeat the fixed routes' answers from the same model load, and the MS4 loop check with its decision |
 | `eval/grading.py` | ✅ | The M0 judge dry run (`sample grading --split m0`): draws 40 answers by level and model, writes the blind sheet and the private key, and reads the graders' copies back for `report m0` (their κ, minutes, the answers to settle) |
+| `eval/judge.py` | ✅ | `score answers` (M0.2): the judge (Muse Glimmer 30B) grades every answer against its seed's points with `judge_v1`, in batches, writing every call to a log it resumes from; then `scores/answers_m0.csv` with the settled human grade beside the judge's for the dry-run answers. Built and tested with the stub; the real run is on a cloud GPU |
 | `eval/stats.py` | ✅ | Significance tests from the Design doc: McNemar, Holm, bootstrap, the English–Filipino gap (H3) |
 | other `__init__.py` | ⚙️ | Mark folders as parts of the package |
 
@@ -233,7 +236,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `integration/test_run.py` | ✅ | `lexroute run` for C0–C5 end to end on the fake library with the stub (the CI half of the M0 code gate), then both score files; a run stopped at question 4, mid-write, resumes with nothing missing or twice; a failed question is recorded and retried |
 | `integration/test_demo.py` | ✅ | `lexroute demo` on the fake library with the stub: the C0, C1 and C5 screens line by line, typed questions, a failed question that doesn't stop the demo, and that nothing is written |
 | `integration/test_demo_web.py` | ✅ | The web page's server on the fake library with the stub: the page and `/health`, each stage's data worked by hand for C0, C1 and C5, a failed condition, an unexpected error, bad requests, and that tests may reach only the local server |
-| `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`, `test_eval_readings.py`, `test_eval_grading.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files, the M0.2 readings and the dry run's κ worked by hand. The GPU test runs on Colab only |
+| `unit/test_generate.py`, `test_vllm_backend.py`, `test_router.py`, `test_eval_scoring.py`, `test_eval_readings.py`, `test_eval_grading.py`, `test_eval_judge.py`; `integration/test_vllm_gpu.py` | ✅ | The answer writer, the run log, the vLLM backend against a stand-in, the rule router at its exact edges, the score files, the M0.2 readings and the dry run's κ worked by hand. The GPU test runs on Colab only |
 | `unit/test_questions_*.py`, `test_codeswitch.py`, `test_families.py`, `test_api_backend.py` | ✅ | The question code: the M0 grid, the no-provision-text proof (rule 7), every check and status, the code-switch fixtures (*i-evict*, *magfile*, *isang*, …), the sheet against a fake sheet, the API backend against a fake connection |
 | `fixtures/corpus_small.jsonl` | ✅ | A fake mini-library (30 articles, 10 passages, nonsense words marked FAKE) for testing search without real law |
 | `fixtures/questions_small.jsonl` | ✅ | Six FAKE seeds on that library for `lexroute run`: simple, complex, mostly Tagalog, out of scope, and two that a run must skip (a dropped seed and a train seed) |
@@ -259,7 +262,7 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | Planned | Step |
 | --- | --- |
 | `router.py`: the learned routers C6/C7, silver labels, τ | P5 |
-| `eval/answers.py`, `judge.py`, `cost.py`: grading answers and cost | P3.7, P7 |
+| `eval/answers.py`: the RAGAs scores (faithfulness, relevance) and the P7.6 correction | P7 |
 | `notebooks/colab_generate` | M0.1, P4 |
 | `eval/pilot.py`: the remaining pilot decision rules | M0.3, P4.3–P4.4 |
 | `questions/split.py`, `questions carry`, `seal`: splits, carrying M0 seeds to v1, sealing the test set | P2.5, P2.7 |

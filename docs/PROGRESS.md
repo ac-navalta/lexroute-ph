@@ -472,7 +472,8 @@ The runs session's plan, agreed with the user on 2026-11-22: every piece that ne
 - [ ] The user runs RS-15 (pieces 1–4) and files a Run report.
 - [x] **5. The 40-answer dry-run sheet** (2026-11-23): `sample grading --split m0` (`eval/grading.py`: 10 in-scope seeds 4 / 3 / 3 by level from `v0b` and `v0d`, models rotated 4 / 3 / 3, English and Filipino under C1 and C5; the blind CSV and the private key; points without source IDs); `report m0` section *Judge dry run: the members* (share correct, minutes, κ overall / EN / FIL with a seed bootstrap interval, the answers to settle, the settled copy). Review guide RG-06, run sheet RS-16, tested on fake data.
   - [ ] Two members grade (RG-06), settle, and the pipeline lead files RS-16's Run report.
-- [ ] 6. `score answers` (the judge) on fixtures with the stub. Agreed: at M0 the reference answer and rubric are Stage A's answer points.
+- [x] **6. `score answers` (the judge)** (2026-11-23), on fixtures with the stub: `eval/judge.py` (`judge_v1` with the points as reference and rubric, without source IDs; a strict reply check; three tries; batches of 64 through one vLLM call; a call log to resume from, refused on a changed judge or prompt; an answer still invalid after three tries left out and listed; `correct_human` from the settled copy); `report m0` section *Judge dry run: the judge* (κ against the settled grade, P4.4's bars as a first look); `prompts/judge_v1.txt`; `template_kwargs` in `models.yaml`; Muse's output cap 4,096.
+  - [ ] A person copies Muse Glimmer 30B's model-card `sampling` and `template_kwargs` (reasoning level) into `configs/models.yaml`, with the date read: `score answers` refuses until then.
 - [ ] 7. The judge's GPU session: time Muse Glimmer 30B on a small sample, estimate the hours for 2,476 answers, write the cloud run sheet (AWS first); then step 3's measurements, headroom and the route mix.
 
 ## Review fixes (2026-11-15)
@@ -617,6 +618,7 @@ The plan (Design, Runbook, Build specs):
 | 2026-11-22 | Build specs, *The M0.2 readings*: items 5 (the rule router) and 6 (repeats within one load). Evidence: one Evaluation row. RS-15 gains their checks | M0.2 piece 3; the user accepted the three recommendations |
 | 2026-11-22 | Build specs, *The M0.2 readings*: item 7, Decoding (MS4). Evidence: one Evaluation row. RS-15 gains check 12 | M0.2 piece 4; the user accepted the five recommendations |
 | 2026-11-23 | Build specs: *The M0 judge dry run* (new), `sample grading --split m0` (commands), *The M0.2 readings* item 8, `eval/grading.py` in the layout. Evidence: one Evaluation row. Run sheet RS-16, review guide RG-06 | M0.2 piece 5; the user accepted the five recommendations |
+| 2026-11-23 | Build specs: *Judge scoring at M0* (new), `score answers` (M0 form), *The M0.2 readings* item 9, `template_kwargs` in `models.yaml`, the judge output cap; `prompts/judge_v1.txt`. Evidence: one Evaluation row | M0.2 piece 6; the user accepted the five recommendations |
 
 ## Small choices made in code (veto any of them)
 
