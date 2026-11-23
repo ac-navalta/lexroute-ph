@@ -71,6 +71,7 @@ lexroute-ph/
                           overlap.py  codeswitch.py  words.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
                           judge.py  stats.py  cost.py  scoring.py (the score files from run logs)
+                          readings.py (the M0.2 readings, `report m0`)
   notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run,
                           colab_demo
   tests/
@@ -1413,24 +1414,44 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 | Step | Command | Writes |
 | --- | --- | --- |
 | P7.1 | `lexroute pool --split test` | `pools_v1.jsonl`, the sheet's `pooling` tab |
-| P7.3 | `lexroute score retrieval [--version v1] [--runs <run_ids>]` | `scores/retrieval_v1.csv` |
-| P7.4 | `lexroute score citations [--version v1] [--runs <run_ids>]` | `scores/citations_v1.csv` |
+| P7.3, M0.2 | `lexroute score retrieval [--version v1] [--runs <run_ids> \| --step <step>]` | `scores/retrieval_v1.csv` (M0.2: `--version m0 --step M0.1`, `scores/retrieval_m0.csv`) |
+| P7.4, M0.2 | `lexroute score citations [--version v1] [--runs <run_ids> \| --step <step>]` | `scores/citations_v1.csv` (M0.2: `scores/citations_m0.csv`) |
+| M0.2 | `lexroute report m0 [--version m0] [--step M0.1]` | `scores/m0_readings_m0.md`: the M0.2 readings (*The M0.2 readings*) |
 | P7.5 | `lexroute sample grading --frac 0.10` | The sheet's `grading` tab, a private key file (10% of test seeds, as in *Every tunable number*; the command's default read 0.15 until 2026-11-15) |
 | P7.6 | `lexroute score answers` | `scores/answers_v1.csv`, `judge_agreement_v1.md` |
 | P7.7 | `lexroute score language`, `score abstention`, `score cost` | The matching score files |
+| M0.2 | `lexroute score cost [--version m0] [--runs <run_ids> \| --step M0.1]` | `scores/cost_m0.csv` (built 2026-11-22; same run choice as `score retrieval`) |
 | P7.8 | `lexroute oracle` | C8 rows in every score file |
 | P8.1–P8.6 | `lexroute analyze main`, `router`, `gap`, `codeswitch`, `robustness`, `errors` | `tables/`, `figures/` |
 | Any table | `lexroute reproduce --table <n>` | Rescores from the raw logs and compares |
 
 `score retrieval` and `score citations` (decided 2026-11-13, built for the M0 code gate):
 
-- **Which runs:** `--runs` (comma-separated run IDs), or by default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it), leaving out the P0.3 dummy row (`notes: dummy`) and stub rehearsals (`notes` starting `backend stub`), which are scored only when named. Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
+- **Which runs:** `--runs` (comma-separated run IDs); or `--step` (added 2026-11-22, M0.2), every such row below whose `step` is that step (`--step M0.1` takes the M0 run and its reruns and leaves out the load check, RS-11 and RS-12 part 1); `--runs` and `--step` together are refused. By default every registry row with status `done` whose split is not `test` (the test split's runs are scored at P7, when the seal allows it), leaving out the P0.3 dummy row (`notes: dummy`) and stub rehearsals (`notes` starting `backend stub`), which are scored only when named. Each run's log is read as its latest line per question; a run whose latest line for any question has an error is refused, since it is not `done`.
 - **The seeds** come from the row's `questions_version`: `level` from `spec.level`, `cs_band` from the Filipino question (blank for English), gold from `gold.statutes`. Out-of-scope seeds have no gold, so their metrics are blank (*Retrieval metrics*).
 - **Retrieval** is rescored from the logged lists (RRF with the fixed constant 60, each list at the width the run fused it, *Retrieval metrics* item 1, so the ranking is the one the run fused). C0 retrieves nothing and gets no rows.
 - **Seeds are read with the test rows withheld** (`io.read_unsealed_seeds`; added 2026-11-15): the unsplit `questions_vN.jsonl` also holds the test seeds, so every reader outside question generation loads it this way, and a test in CI fails if a new module reads seeds directly.
 - **Citations** use the row's `corpus_version` for existence and validity; `n_supported` and `precision` stay blank until the support check (P7.4).
+- **Cost** (`score cost`, added 2026-11-22, M0.2): one row per run per question, C0 included, from the log line alone. `tokens_in` and `tokens_out` are summed over every entry of `llm_calls`, retried calls included; `tokens_out` counts each call's `tokens_out + tokens_thinking`, the output a provider bills (every M0 run has 0 thinking tokens). `llm_calls` is the number of entries; `retrieval_ops`, `router_ms` and `total_ms` are the line's. `gpu_seconds` = `total_ms` ÷ 1000: one question at a time on one GPU, so the question's wall time is its GPU time. `pesos` stays blank until M0.3 sets a rate per GPU hour.
 - Like every command that writes data, each refuses to write over an existing version's file.
 - `run` writes `overlay <file>` in the row's `notes` when an overlay was used, so a score can be traced to the data versions.
+
+### The M0.2 readings (`eval/readings.py`; M0.2, added 2026-11-22)
+
+`lexroute report m0` reads the registry, the M0.1 logs and the score files of one `--version` (default `m0`), and writes `scores/m0_readings_<version>.md`, printing the same text. It is a report rebuilt from those files, not data: it is written again each time it runs, and each section appears once its score file exists (the retrieval reading needs `scores/retrieval_<version>.csv`; later sections are added as M0.2's pieces are built).
+
+1. **The runs:** registry rows with status `done`, split `m0` and `step` equal to `--step` (default `M0.1`), leaving out the dummy row and stub rehearsals. A **main run** is the first such row, in registry order, for each condition, generator and `questions_version`; any later row for the same three is a **rerun** (the C2 reruns of part 3). Readings use main runs only; reruns are used for the run-to-run flips (step 3).
+2. **Retrieval reading** (from `retrieval_<version>.csv`, main runs, in-scope questions only, i.e. rows with a Recall value):
+   - Recall@5 and Recall@10 of gold statutes under C1 and C2, by language (EN, FIL) and level (L1, L2, L3, and all), as the mean over questions, one column pair per generator, with n.
+   - Recall@5 over all in-scope questions for every condition C1–C5, by generator.
+   - **The identity check:** C1 and C2 search with the question as written, so their scores must be the same for every generator, question by question. The report prints, for C1 and for C2, how many questions have the same Recall@5, Recall@10, nDCG@10 and MRR under all three generators, and names any that differ.
+3. **The "sources do not cover it" share** (from the main runs' logs): per condition and generator, the share of in-scope answers whose text starts with `INSUFFICIENT:` (after leading spaces), and, beside it, how many out-of-scope answers do.
+4. **Cost reading** (from `cost_<version>.csv`, added 2026-11-22): per generator and condition, over **every** question of its main runs (out-of-scope included: the system pays for each question it is asked), the mean per question of seconds (`total_ms` ÷ 1000), model calls, retrieval operations, tokens in and tokens out. For C2, C3 and C4 each mean is also given as a **ratio of means** to C2's (H2's cost unit is mean seconds per question; a mean of per-question ratios would weight the questions that are short under C2). Beside it, per generator, C2's mean seconds in its main runs and in its reruns, pooled over question versions, to show how much timing moves between two identical runs. The means are the same numbers the end-of-run summary line prints, pooled over the two question versions by their question counts.
+5. **The rule router** (from the C5 main runs' logs, added 2026-11-22): for each generator, C5's routes counted as R1 / R2 / R3 by the question's language, Filipino split by its seed's `cs_band` (English has no band), then by level; whether all generators chose the same route for every question (the rule reads only the question, so they must); why each R3 was chosen (2 or more connectives only, 30 or more words only, or both); the rule applied again to each line's logged `features`, which must give the logged route for every question; and how many Filipino questions the router read as English (`features.lang` `en`), which sends them past rule 2.
+6. **Do answers repeat within one load** (from the logs, added 2026-11-22): each C5 main-run answer against the answer of the fixed-route main run of the same generator and question version that took the same route (R1 → C2, R2 → C3, R3 → C4), which ran in the same model load. Two answers are the same when their texts are identical, character for character. Per generator: how many are identical, and for each that is not, its route and the first character where the texts differ; for an R1 answer, also whether it is identical to C2's rerun (a fresh load).
+7. **Decoding (MS4)** (from the main runs' logs, every condition, C0 included; added 2026-11-22; closes *Pilot decision rules* 2 at M0.1): an answer **loops** when some span of 20 consecutive words occurs 3 or more times in it without overlapping; words are the answer text split on white space, compared as written (case and punctuation kept; a stand-in for the rule's 20 tokens, decided by the user, since counting a model's tokens needs its tokenizer). An answer **hit the cap** when its `answer` call ended with `finish_reason` `length`. Per generator: answers, loops, cap hits, and the share that did either; up to 5 looping answers, each with its repeated span and count, to read by eye; the decision: `every generator ≤ 2%: keep temperature 0 (greedy)`, or `<generators> over 2%: switch to each model card's sampling settings with a fixed seed per question, and rerun (MS4)`. Beside it, for information only, how many answers repeat a 10-word span 3 or more times; it decides nothing.
+
+Shares are printed with their count (`31% (36/116)`). Means are rounded to two decimals (seconds to one, tokens to whole numbers).
 
 ## Code acceptance checklist
 

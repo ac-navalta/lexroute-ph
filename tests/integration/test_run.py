@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from conftest import build_run_workspace
 
-from lexroute import cli, pipeline
+from lexroute import cli, io, pipeline
 from lexroute.features import query_features
 from lexroute.generate import RunLog
 from lexroute.llm import LLMError
@@ -280,6 +280,25 @@ def test_m0_code_gate_ci_half(overlay):
     assert mrr["C1"] == mrr["C2"] == mrr["C5"] == 1.0
     assert mrr["C3"] < 1.0 and mrr["C4"] < 1.0
     assert all(r["recall_at_5"] == "" for r in ret if r["question_id"].startswith("S0004"))
+
+
+def test_the_m0_readings_read_real_run_logs(overlay):
+    """The router and repeat readings on logs `run` wrote (the stub backend), so the logged
+    `features` are read in the shape `run` writes them. Stub runs are left out of `report m0`
+    on purpose, so the sections are called on the runs directly."""
+    from lexroute import registry
+    from lexroute.eval import readings, scoring
+
+    assert run(overlay, "c2", "c3", "c4", "c5") == 0
+    regs = registry.read("runs/registry.csv")
+    runs = readings.M0Runs(main=regs, reruns=[])
+    logs = {r.run_id: scoring.latest_lines(Path("runs") / f"{r.run_id}.jsonl") for r in regs}
+    seeds = {"vt": {s.seed_id: s for s in io.read_unsealed_seeds("data/questions_vt.jsonl")}}
+    router_text = "\n".join(readings.router_section(runs, logs, seeds))
+    n = len(logs[regs[-1].run_id])
+    assert f"the rule gives the logged route for {n} of {n}" in router_text
+    repeat_text = "\n".join(readings.repeat_section(runs, logs))
+    assert f": {n} of {n} identical" in repeat_text  # the stub answers the same every time
 
 
 def test_each_run_ends_with_the_smoke_run_numbers(overlay, capsys):

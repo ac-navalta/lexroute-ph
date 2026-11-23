@@ -439,10 +439,11 @@ COMMANDS: tuple[Command, ...] = (
             (
                 VERSION_OPT,
                 Arg(("--runs",), {"help": "comma-separated run IDs (default: every done run)"}),
+                Arg(("--step",), {"help": "only the done runs of this step, e.g. M0.1"}),
             ),
             handler="score_runs",
         )
-        for name, step in (("retrieval", "P7.3"), ("citations", "P7.4"))
+        for name, step in (("retrieval", "P7.3"), ("citations", "P7.4"), ("cost", "P7.7"))
     ),
     *(
         Command(("score", name), step, f"score {name}", (VERSION_OPT,))
@@ -450,8 +451,17 @@ COMMANDS: tuple[Command, ...] = (
             ("answers", "P7.6"),
             ("language", "P7.7"),
             ("abstention", "P7.7"),
-            ("cost", "P7.7"),
         )
+    ),
+    Command(
+        ("report", "m0"),
+        "M0.2",
+        "the M0.2 readings from the M0.1 logs and score files",
+        (
+            Arg(("--version",), {"default": "m0", "help": "the score files' version (m0)"}),
+            Arg(("--step",), {"default": "M0.1", "help": "the M0 run's step (M0.1)"}),
+        ),
+        handler="report_m0",
     ),
     Command(
         ("sample", "grading"),
@@ -1537,9 +1547,26 @@ def _score_runs(ns: argparse.Namespace) -> int:
         )
         return 0
     try:
-        scoring.write(kind, ns.version, runs)
+        scoring.write(kind, ns.version, runs, step=ns.step)
     except (scoring.ScoreError, FileNotFoundError, KeyError) as e:
         print(f"lexroute score {kind}: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _report_m0(ns: argparse.Namespace) -> int:
+    from lexroute.eval import readings, scoring
+
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv, the {ns.step} run logs and scores/*_{ns.version}.csv;"
+            f" write scores/m0_readings_{ns.version}.md"
+        )
+        return 0
+    try:
+        readings.write(ns.version, ns.step)
+    except (scoring.ScoreError, FileNotFoundError) as e:
+        print(f"lexroute report m0: {e}", file=sys.stderr)
         return 1
     return 0
 
@@ -1549,6 +1576,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "run": _run,
     "demo": _demo,
     "score_runs": _score_runs,
+    "report_m0": _report_m0,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
     "ingest_statutes": _ingest_statutes,

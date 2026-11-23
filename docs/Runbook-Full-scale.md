@@ -416,7 +416,7 @@ These steps exist only in the M0-scale pass. They run the pipeline once on the M
      - *Cost:* mean seconds per question, tokens and calls under C2, C3 and C4, as ratios to C2, per generator.
      - *The rule router:* the routes C5 chose, by language and band. If nearly every question goes to one route, C5 says little as a baseline; its thresholds may then be revisited once, on dev, at P4 (Build specs, *Rule router*), never on M0 or test results.
   6. **Route mix (report only):** for each in-scope question and generator, the cheapest route that was correct (C2 = R1, C3 = R2, C4 = R3), with the dry-run judge, by language and level. It is reported in `m0_report.md` and changes no quota: the level mix stays a third each, and the router's balanced class weights handle a rare route.
-- **Output:** `scores_m0/`; the measurements section of `m0_report.md`.
+- **Output:** the score files `scores/*_m0.csv`, and `scores/m0_readings_m0.md` (`lexroute report m0`), which feed the measurements section of `m0_report.md`.
 - **Done when:** every measurement above is recorded.
 
 ### M0.3 Report and size full scale
