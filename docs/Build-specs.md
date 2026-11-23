@@ -478,7 +478,7 @@ deepseek-v4-pro:    {api: deepseek, family: DeepSeek, roles: [judging], api_mode
 | R3 link window | each sub-query's fused top 10 | default | P4.2 |
 | Abstention threshold | provisional | default | P4.5 |
 | Router τ | none; one value per generator | tuned | P5.4 |
-| Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens | default | M0.1; frozen at P4.6 |
+| Decoding / max output | greedy unless > 2% of M0-run answers loop or hit the cap; 700 answer tokens. **M0.1 (2026-11-23, RS-15): greedy kept**: 0 of 696 answers per generator looped or hit the cap | decided | M0.1; frozen at P4.6 |
 | vLLM context length | 8,192 tokens (prompt + answer): the longest P3.9 answer prompt was 2,400 tokens and the longest answer 540 (120 answers, 2026-11-13); 8,192 is the largest round value that fits Gemma 4 31B on an 80 GB A100 (16,384 did not: 13.76 GiB of context memory needed, 9.56 available). Was 16,384 until P3.9 | default | P3.9; checked again at P4.2 if the context budget rises |
 | vLLM engine limits | 256 sequences, 8,192 tokens per step (`max_num_seqs`, `max_num_batched_tokens`), the same on every GPU. vLLM's own defaults depend on the GPU: 256 / 8,192 on an A100, 1,024 / 16,384 on a G4, where SEA-LION and Qwen stop at load (`max_num_seqs (1024) exceeds available Mamba cache blocks (616)`, RS-12, 2026-11-14). These are the A100 values, so the A100 runs before 2026-11-19 already ran with them. One question at a time and prompts under 2,400 tokens, so neither limit is reached (added 2026-11-19) | fixed | 2026-11-19 |
 | Answer gates | per generator on dev: Filipino answered in Filipino ≥ 95%; cited IDs not in context ≤ 2%; cut off or looping ≤ 2% | frozen | P4.3 |

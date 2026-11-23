@@ -38,6 +38,8 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 
 ## Revisions
 
+- **2026-11-23.** R2 and R4, from the M0 run's logs (RS-15, run by Claude at the user's request; `scores/m0_readings_m0.md` on Drive). **R2, more exposed than thought:** gold-statute Recall@5 over the 106 in-scope questions is 0.20 under C1 (dense only) and 0.15 under C2 (hybrid), the same for all three models; Recall@10 0.32 / 0.25 (C1, EN / FIL) and 0.22 / 0.21 (C2). The hybrid list ranks gold *lower* than dense alone. The best route is R2's rewrite (C3: 0.26, 0.33 with Gemma's rewrites). Under C1 and C2, 26–34% of in-scope answers say the sources don't cover the question. Every out-of-scope question was declined by C1–C5, but C0 (closed book) declined 1 of 30. Status stays Open; M0.3 decides whether P4.2 (separate statute and passage lists, a larger budget) comes before anything else. **R4, as RS-11 said:** always-R3 (C4) takes 1.22× (SEA-LION, Qwen) to 1.57× (Gemma) the seconds of always-R1 (C2), with twice the model calls and input tokens within 4%; C2's two identical runs differ by at most 0.2 s per question. The M0 gate decides whether H2's cost claim is a test or a description.
+
 - **2026-11-22.** R13: Colab units run low (about 34 left after two M0.1 sessions; the
   monthly refill is a month away) and a G4 can't be secured. Full scale moves to rented cloud
   GPUs (user): AWS (Paid plan, about US$100 credit) and Google Cloud (US$300 credit, claimed only
