@@ -22,6 +22,7 @@ that felt off.
 | [RG-03](RG-03-blind-rating.md) | P2.4a | Rate the M0-scale questions blind: naturalness and equivalence | All three members, each in their own tab | 1 h |
 | [RG-04](RG-04-code-switch-words.md) | P2.4a (after G2a) | Tag 50 Filipino questions word by word, English or Tagalog, to measure the code-switch counter | Two members, each alone | 1.5 h each |
 | [RG-05](RG-05-citation-links.md) | P1.5 | 30 citation links (are they right?) and 10 decisions (what was missed?) | Data lead, or anyone | 2 h |
+| [RG-06](RG-06-judge-dry-run.md) | M0.2 step 2 | Grade 40 answers with the rubric, blind: each point covered, partial or missing; legally wrong; minutes (the M0 judge dry run, RS-16) | Two members, each alone; a third settles | About 2 h each |
 
 ## Format of a guide
 

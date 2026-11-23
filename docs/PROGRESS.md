@@ -470,7 +470,8 @@ The runs session's plan, agreed with the user on 2026-11-22: every piece that ne
 - [x] **4. The MS4 loop check** (2026-11-22): `report m0` section *Decoding (MS4)*: a 20-word span 3+ times without overlap (words as written, a stand-in for tokens), the answer call cut at its cap, the share per model, up to 5 loops shown, and the decision the rule gives; a 10-word count for information. Added to RS-15.
   - [ ] M0.1's decoding setting recorded from RS-15's result (M0.1 *Done when*).
 - [ ] The user runs RS-15 (pieces 1–4) and files a Run report.
-- [ ] 5. The 40-answer dry-run sheet (CSV and a private key; 10 in-scope seeds by level, both languages, C1 and C5, generators rotated across seeds) and its review guide RG-06; κ read back.
+- [x] **5. The 40-answer dry-run sheet** (2026-11-23): `sample grading --split m0` (`eval/grading.py`: 10 in-scope seeds 4 / 3 / 3 by level from `v0b` and `v0d`, models rotated 4 / 3 / 3, English and Filipino under C1 and C5; the blind CSV and the private key; points without source IDs); `report m0` section *Judge dry run: the members* (share correct, minutes, κ overall / EN / FIL with a seed bootstrap interval, the answers to settle, the settled copy). Review guide RG-06, run sheet RS-16, tested on fake data.
+  - [ ] Two members grade (RG-06), settle, and the pipeline lead files RS-16's Run report.
 - [ ] 6. `score answers` (the judge) on fixtures with the stub. Agreed: at M0 the reference answer and rubric are Stage A's answer points.
 - [ ] 7. The judge's GPU session: time Muse Glimmer 30B on a small sample, estimate the hours for 2,476 answers, write the cloud run sheet (AWS first); then step 3's measurements, headroom and the route mix.
 
@@ -615,6 +616,7 @@ The plan (Design, Runbook, Build specs):
 | 2026-11-22 | Build specs: `score cost` built (*score commands*, Cost) and the cost reading (*The M0.2 readings*, item 4). Evidence: one Evaluation row. RS-15 gains the cost step | M0.2 piece 2; the user accepted the four recommendations |
 | 2026-11-22 | Build specs, *The M0.2 readings*: items 5 (the rule router) and 6 (repeats within one load). Evidence: one Evaluation row. RS-15 gains their checks | M0.2 piece 3; the user accepted the three recommendations |
 | 2026-11-22 | Build specs, *The M0.2 readings*: item 7, Decoding (MS4). Evidence: one Evaluation row. RS-15 gains check 12 | M0.2 piece 4; the user accepted the five recommendations |
+| 2026-11-23 | Build specs: *The M0 judge dry run* (new), `sample grading --split m0` (commands), *The M0.2 readings* item 8, `eval/grading.py` in the layout. Evidence: one Evaluation row. Run sheet RS-16, review guide RG-06 | M0.2 piece 5; the user accepted the five recommendations |
 
 ## Small choices made in code (veto any of them)
 
