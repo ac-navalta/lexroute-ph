@@ -24,6 +24,8 @@ settle. Later, Muse Glimmer 30B grades the same 40 and is compared with the sett
 
 ### 1. Draw the sample (pipeline lead)
 
+**Done on 2026-11-23** (by Claude Code at the user's request, from the real M0.1 logs): the sheet is in Drive's `lexroute-ph/data/grading_m0.csv`, and the key is in a separate, unshared Drive folder, `lexroute-ph-private/grading_m0_key.csv`. Don't draw again (the command refuses anyway); start at step 2. For step 3, copy the key from `lexroute-ph-private` into the laptop's `data\` folder, never into the shared `lexroute-ph/data/`.
+
 > **Predict first (Q1):** how many answers will come from SEA-LION, Gemma and Qwen?
 
 ```powershell
