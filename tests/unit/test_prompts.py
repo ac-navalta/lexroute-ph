@@ -27,6 +27,7 @@ HEADS = {
     "answer_closed_v1": "**C0 uses `answer_closed_v1.txt`.**",
     "answer_v2": "### Answer contract v2: `answer_v2.txt`",
     "answer_closed_v2": "**C0 v2: `answer_closed_v2.txt`**",
+    "judge_v1": "### Judge: `judge_v1.txt`",
 }
 
 

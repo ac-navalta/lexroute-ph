@@ -315,10 +315,13 @@ def fake_vllm(monkeypatch):
                 "messages": messages, "params": sampling_params,
                 "chat_template_kwargs": chat_template_kwargs, "use_tqdm": use_tqdm,
             })  # fmt: skip
+            # A batch (a list of conversations) gets one output per conversation.
+            n = len(messages) if messages and isinstance(messages[0], list) else 1
             out = types.SimpleNamespace(
                 text=self.text, token_ids=list(range(self.n_out)), finish_reason=self.finish
             )
-            return [types.SimpleNamespace(outputs=[out], prompt_token_ids=list(range(self.n_in)))]
+            one = types.SimpleNamespace(outputs=[out], prompt_token_ids=list(range(self.n_in)))
+            return [one] * n
 
     mod.SamplingParams = SamplingParams
     mod.LLM = Engine

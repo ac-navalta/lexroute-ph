@@ -185,7 +185,7 @@ def write_sample(
 # Reading the grades back -------------------------------------------------------------------
 
 
-def _read(path: Path) -> list[dict[str, str]]:
+def read_sheet(path: Path) -> list[dict[str, str]]:
     with open(path, encoding="utf-8-sig", newline="") as f:
         return [{k: (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
 
@@ -207,7 +207,7 @@ def read_copy(path: Path, key: dict[str, dict[str, str]]) -> dict[str, Grade]:
     problems listed when it is not filled in correctly."""
     problems: list[str] = []
     out: dict[str, Grade] = {}
-    for n, r in enumerate(_read(path), start=2):
+    for n, r in enumerate(read_sheet(path), start=2):
         aid = r.get("answer_id", "")
         if aid not in key:
             problems.append(f"row {n}: answer_id {aid!r} is not in the key")
@@ -275,7 +275,7 @@ def dry_run_section(
     key_path = sheet_path(data_dir, version, "key")
     if not key_path.exists():
         return None
-    key = {r["answer_id"]: r for r in _read(key_path)}
+    key = {r["answer_id"]: r for r in read_sheet(key_path)}
     out = ["## Judge dry run: the members", ""]
     copies = sorted(
         p for p in data_dir.glob(f"grading_{version}_*.csv")
@@ -336,4 +336,69 @@ def dry_run_section(
                 f"{round(100 * n_ok / len(settled))}% ({n_ok}/{len(settled)})"]  # fmt: skip
     elif split:
         out += ["", f"No settled copy yet (`{settled_path}`)."]
+    return out
+
+
+# The judge against the settled grade (readings item 9) ----------------------------------------
+
+BARS = (0.70, 0.60, 0.10)  # P4.4: overall, Filipino, Filipino no lower than English minus this
+
+
+def judge_section(
+    version: str,
+    data_dir: Path = Path("data"),
+    scores_dir: Path = Path("scores"),
+    n_resamples: int = N_RESAMPLES,
+) -> list[str] | None:
+    """The judge's grades on the dry-run answers against the settled grade; None until the
+    key, the settled copy and the judge's score file all exist."""
+    key_path = sheet_path(data_dir, version, "key")
+    settled_path = sheet_path(data_dir, version, "settled")
+    answers_path = scores_dir / f"answers_{version}.csv"
+    if not (key_path.exists() and settled_path.exists() and answers_path.exists()):
+        return None
+    from lexroute.schemas import AnswerScore
+
+    key = {r["answer_id"]: r for r in read_sheet(key_path)}
+    settled = read_copy(settled_path, key)
+    judged = {(a.run_id, a.question_id): a.correct_judge
+              for a in io.read_csv(answers_path, AnswerScore)}  # fmt: skip
+    ids = sorted(key)
+    missing = [x for x in ids if (key[x]["run_id"], key[x]["question_id"]) not in judged]
+    out = ["## Judge dry run: the judge", ""]
+    if missing:
+        return out + [f"The judge's score file has no grade for {len(missing)} of the "
+                      f"{len(ids)} answers (e.g. {missing[0]}): it left them out."]  # fmt: skip
+    j = {x: judged[(key[x]["run_id"], key[x]["question_id"])] for x in ids}
+    n_ok = sum(j.values())
+    agree = sum(j[x] == settled[x].correct for x in ids)
+    out += [f"The judge says correct for {round(100 * n_ok / len(ids))}% ({n_ok}/{len(ids)}); "
+            f"it agrees with the settled grade on {agree} of {len(ids)}.", "",
+            "| answers | κ judge vs settled | 95% interval | resamples left out |",
+            "| --- | --- | --- | --- |"]  # fmt: skip
+    kappas: dict[str, float | None] = {}
+    for label, keep in (("all", None), ("EN", "EN"), ("FIL", "FIL")):
+        by_seed: dict[str, list[tuple[bool, bool]]] = defaultdict(list)
+        for x in ids:
+            if keep is None or key[x]["lang"] == keep:
+                s = f"{key[x]['questions_version']}:{key[x]['seed_id']}"
+                by_seed[s].append((j[x], settled[x].correct))
+        est, low, high, left = bootstrap_kappa(by_seed, n_resamples)
+        kappas[label] = est
+        interval = "–" if low is None else f"{_k(low)} to {_k(high)}"
+        out.append(f"| {label} | {_k(est)} | {interval} | {left} |")
+    overall, fil, en = kappas["all"], kappas["FIL"], kappas["EN"]
+
+    def mark(ok: bool | None) -> str:
+        return "–" if ok is None else "meets" if ok else "misses"
+
+    out += [
+        "",
+        "P4.4's bars, as a first look (the decision is made at P4.4, on dev, against "
+        "the law students):",  # fmt: skip
+        f"- overall κ ≥ {BARS[0]:.2f}: {mark(None if overall is None else overall >= BARS[0])}",
+        f"- Filipino κ ≥ {BARS[1]:.2f}: {mark(None if fil is None else fil >= BARS[1])}",
+        f"- Filipino ≥ English − {BARS[2]:.2f}: "
+        f"{mark(None if fil is None or en is None else fil >= en - BARS[2])}",
+    ]
     return out

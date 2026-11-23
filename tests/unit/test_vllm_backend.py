@@ -161,3 +161,27 @@ def test_a_retry_without_a_question_seed_falls_back_to_the_engine_seed(fake_vllm
     b.attempt = 1
     b.complete("rewrite_v1", "QUESTION: q")
     assert b.engine.calls[0]["params"].kw["seed"] == 2026 + 1
+
+
+def test_a_batch_is_one_engine_call_with_a_seed_each(fake_vllm):
+    """The judge's batches (Build specs: Judge scoring at M0): one chat call, one sampling
+    seed per prompt, the model card's template switches, latency shared out."""
+    judge = ModelEntry(
+        key="muse-glimmer-30b",
+        family="Meta",
+        roles=["judging"],
+        hf_id="m/x",
+        sampling={"temperature": 0.6},
+        template_kwargs={"reasoning": "low"},
+    )
+    b = backend(fake_vllm, entry=judge, decoding="model_card", engine={"text": "{}"})
+    b.thinking = True
+    out = b.complete_batch("judge_v1", ["P1", "P2", "P3"], [11, 12, 13])
+    assert len(b.engine.calls) == 1 and len(out) == 3 and len(b.calls) == 3
+    call = b.engine.calls[0]
+    assert call["messages"] == [[{"role": "user", "content": p}] for p in ("P1", "P2", "P3")]
+    assert [p.kw["seed"] for p in call["params"]] == [11, 12, 13]
+    assert call["chat_template_kwargs"] == {"enable_thinking": True, "reasoning": "low"}
+    assert b.complete_batch("judge_v1", [], []) == []
+    with pytest.raises(ValueError, match="one seed per prompt"):
+        b.complete_batch("judge_v1", ["P1"], [])

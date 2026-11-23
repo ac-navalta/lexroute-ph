@@ -448,7 +448,6 @@ COMMANDS: tuple[Command, ...] = (
     *(
         Command(("score", name), step, f"score {name}", (VERSION_OPT,))
         for name, step in (
-            ("answers", "P7.6"),
             ("language", "P7.7"),
             ("abstention", "P7.7"),
         )
@@ -462,6 +461,20 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--step",), {"default": "M0.1", "help": "the M0 run's step (M0.1)"}),
         ),
         handler="report_m0",
+    ),
+    Command(
+        ("score", "answers"),
+        "P7.6",
+        "score answers with the judge (M0: every M0 answer; Build specs: Judge scoring at M0)",
+        (
+            VERSION_OPT,
+            Arg(("--step",), {"default": "M0.1", "help": "the M0 run's step (M0.1)"}),
+            Arg(("--judge",), {"default": "muse-glimmer-30b", "help": "a judging model key"}),
+            Arg(("--backend",), {"choices": ("vllm", "stub"), "default": "vllm"}),
+            Arg(("--batch",), {"type": int, "default": 64, "help": "answers per batch (64)"}),
+            Arg(("--limit",), {"type": int, "help": "the first N answers (the timing sample)"}),
+        ),
+        handler="score_answers",
     ),
     Command(
         ("sample", "grading"),
@@ -1562,6 +1575,44 @@ def _score_runs(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _score_answers(ns: argparse.Namespace) -> int:
+    from lexroute.eval import judge
+    from lexroute.llm import LLMError, get_backend
+    from lexroute.llm.families import FamilyError, check_job
+
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv, the {ns.step} logs and the seeds; judge with "
+            f"{ns.judge} ({ns.backend}); write scores/judge_calls_{ns.version}.jsonl and "
+            f"scores/answers_{ns.version}.csv"
+        )
+        return 0
+    try:
+        entry = check_job("judging", [ns.judge])[ns.judge]
+        if ns.backend == "stub":
+            backend = get_backend("stub", model=ns.judge)
+        else:
+            if not entry.sampling:
+                raise JudgeRefusal(
+                    f"{ns.judge} has no `sampling` in configs/models.yaml: copy the model "
+                    "card's sampling values (and its template_kwargs, e.g. the reasoning "
+                    "level) with the date read first (Build specs: Judge scoring at M0)"
+                )
+            backend = get_backend(
+                "vllm", entry=entry, revision=entry.revision, decoding="model_card",
+                max_output_tokens=entry.max_output_tokens, thinking=True,
+            )  # fmt: skip
+        judge.score(ns.version, ns.step, backend, batch=ns.batch, limit=ns.limit)
+    except (JudgeRefusal, judge.JudgeError, FamilyError, LLMError, FileNotFoundError) as e:
+        print(f"lexroute score answers: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+class JudgeRefusal(ValueError):
+    """`score answers` refuses before loading a model."""
+
+
 def _sample_grading(ns: argparse.Namespace) -> int:
     from lexroute.eval import grading
 
@@ -1607,6 +1658,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "score_runs": _score_runs,
     "report_m0": _report_m0,
     "sample_grading": _sample_grading,
+    "score_answers": _score_answers,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
     "ingest_statutes": _ingest_statutes,

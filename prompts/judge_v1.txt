@@ -1,0 +1,17 @@
+You grade an answer to a Philippine civil-law question against a lawyer's rubric.
+
+QUESTION: {question}
+REFERENCE ANSWER: {reference}
+RUBRIC POINTS:
+{numbered_points}
+ANSWER TO GRADE:
+{answer}
+
+For each rubric point decide: covered (stated correctly), partial (mentioned but
+incomplete or vague), or missing. Then decide whether the answer states anything
+legally wrong or contradicts the reference. Judge meaning, not wording. Language
+does not matter: a correct Filipino answer counts the same as a correct English one.
+
+Return only JSON:
+{"points": [{"n": 1, "verdict": "covered"}], "legally_wrong": false,
+ "reason": "one sentence"}

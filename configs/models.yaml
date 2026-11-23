@@ -88,6 +88,9 @@ muse-glimmer-30b:
   family: Meta              # distilled from Meta's Muse Spark (its card)
   roles: [judging]
   licence: apache-2.0
+  max_output_tokens: 4096   # reasoning and the JSON reply (Build specs: Judge scoring at M0)
+  # sampling and template_kwargs: copied from the model card by a person, with the date read,
+  # before the first real `score answers` (it refuses the entry without `sampling`)
   family_read: "2026-11-06"
 
 gpt-oss-120b:
