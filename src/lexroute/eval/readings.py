@@ -506,10 +506,10 @@ def build(
     def from_file(kind: str, model: type, section: Callable) -> list[list[str]]:
         path = scores_dir / f"{kind}_{version}.csv"
         if not path.exists():
-            out.append(f"- `{path}` not found: run `lexroute score {kind} --version "
+            out.append(f"- `{path.as_posix()}` not found: run `lexroute score {kind} --version "
                        f"{version} --step {step}` for the {kind} reading")  # fmt: skip
             return []
-        out.append(f"- `{path}` sha256 {io.sha256_file(path)}")
+        out.append(f"- `{path.as_posix()}` sha256 {io.sha256_file(path)}")
         return [section(runs, io.read_csv(path, model))]
 
     sections = [
@@ -540,5 +540,5 @@ def write(
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     say(text)
-    say(f"wrote {out}")
+    say(f"wrote {out.as_posix()}")
     return out

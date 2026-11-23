@@ -150,8 +150,8 @@ uv run lexroute report m0
 Rebuilt by `lexroute report m0 --version m0 --step M0.1` from `runs/registry.csv`, the run logs and the score files below. Design evidence, not thesis results.
 
 - Main runs: 36 (sea-lion-v4.5-27b, gemma-4-31b, qwen-3.6-27b; questions v0b, v0d); reruns: 6 (not used in these tables)
-- `scores\retrieval_m0.csv` sha256 …
-- `scores\cost_m0.csv` sha256 …
+- `scores/retrieval_m0.csv` sha256 …
+- `scores/cost_m0.csv` sha256 …
 
 ## Retrieval
 
@@ -197,7 +197,7 @@ Mean per question, main runs, every question (out-of-scope included). For C2, C3
 
 C2 main runs against reruns, mean seconds (timing noise between two identical runs): sea-lion-v4.5-27b … / … · gemma-4-31b … / … · qwen-3.6-27b … / …
 
-wrote scores\m0_readings_m0.md
+wrote scores/m0_readings_m0.md
 ```
 
 **The cost table should say** what the run reports already showed (ac-navalta/lexroute-ph#63,
