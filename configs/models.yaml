@@ -89,8 +89,9 @@ muse-glimmer-30b:
   roles: [judging]
   licence: apache-2.0
   max_output_tokens: 4096   # reasoning and the JSON reply (Build specs: Judge scoring at M0)
-  # sampling and template_kwargs: copied from the model card by a person, with the date read,
-  # before the first real `score answers` (it refuses the entry without `sampling`)
+  # The card's "Best Practices" and its generation_config.json (read 2026-11-23, by Claude
+  # at the user's request): temperature 1.0, top_p 0.95, top_k 64; no min_p or penalties.
+  sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
   family_read: "2026-11-06"
 
 gpt-oss-120b:

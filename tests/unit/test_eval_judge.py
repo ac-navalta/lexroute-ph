@@ -326,7 +326,12 @@ def test_the_command(ws, capsys):
         capsys.readouterr().out  # fmt: skip
     assert cli.main(["score", "answers", "--version", V, "--backend", "stub"]) == 0
     assert "12 answers graded" in capsys.readouterr().out
-    assert cli.main(["score", "answers", "--version", "v2"]) == 1  # vllm: no sampling yet
+    assert cli.main(["score", "answers", "--version", "v2"]) == 1  # vllm: not in CI
+    assert "vLLM is not installed" in capsys.readouterr().err
+    models = Path("configs/models.yaml")
+    models.write_text("\n".join(x for x in models.read_text().splitlines()
+                                if not x.startswith("  sampling: {temperature: 1.0")))  # fmt: skip
+    assert cli.main(["score", "answers", "--version", "v2"]) == 1  # no sampling: refused
     assert "has no `sampling` in configs/models.yaml" in capsys.readouterr().err
     assert cli.main(["score", "answers", "--version", "v2", "--judge", "gemma-4-31b"]) == 1
     assert "may play answering, not judging" in capsys.readouterr().err
