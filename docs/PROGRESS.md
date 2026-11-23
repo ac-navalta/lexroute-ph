@@ -474,7 +474,10 @@ The runs session's plan, agreed with the user on 2026-11-22: every piece that ne
   - [ ] Two members grade (RG-06), settle, and the pipeline lead files RS-16's Run report.
 - [x] **6. `score answers` (the judge)** (2026-11-23), on fixtures with the stub: `eval/judge.py` (`judge_v1` with the points as reference and rubric, without source IDs; a strict reply check; three tries; batches of 64 through one vLLM call; a call log to resume from, refused on a changed judge or prompt; an answer still invalid after three tries left out and listed; `correct_human` from the settled copy); `report m0` section *Judge dry run: the judge* (κ against the settled grade, P4.4's bars as a first look); `prompts/judge_v1.txt`; `system_prompt` in `models.yaml`; Muse's output cap 4,096.
   - [x] Muse Glimmer 30B's model card read (2026-11-23, by Claude at the user's request): `sampling` temperature 1.0, top_p 0.95, top_k 64; `system_prompt` `Reasoning strength: high` (user's choice). The card doesn't say reasoning can't be switched off, as the 2026-11-06 notes below did; it names no minimum vLLM version (ours is 0.32.0: RS-17's first GPU step checks the load).
-- [ ] 7. The judge's GPU session: time Muse Glimmer 30B on a small sample, estimate the hours for 2,476 answers, write the cloud run sheet (AWS first); then step 3's measurements, headroom and the route mix.
+- [x] **7a. The judge's cloud run sheet RS-17** (2026-11-23): AWS `g7e.2xlarge` (spot if the quota allows, persistent, stop on interruption), install at `m0-m0.2a`, only the logs, question files and `models.yaml` copied in (no grading file: ETHICS.md), a 64-answer timing sample with its replies read by eye, the stop rule (≤ 5.9 s per answer, i.e. ≤ 4 GPU hours for the 2,436 answers; medium once if high is over), the full run, results back, shutdown with checks. Every `lexroute` command rehearsed with the stub; the AWS steps can't be tested here.
+  - [ ] Before the first launch: the AWS GPU quota approved, a budget alert, the AWS terms checked in ETHICS.md, tag `m0-m0.2a`.
+  - [ ] The user runs RS-17 and files a Run report.
+- [ ] 7b. With the judge's grades: M0.2 step 3 (disagreement C1 vs C2 and C1 vs C5, English–Filipino flip-together, the run-to-run flip rate, C1's language gap), the headroom reading and the route mix (step 6).
 
 ## Review fixes (2026-11-15)
 
@@ -618,7 +621,7 @@ The plan (Design, Runbook, Build specs):
 | 2026-11-22 | Build specs, *The M0.2 readings*: items 5 (the rule router) and 6 (repeats within one load). Evidence: one Evaluation row. RS-15 gains their checks | M0.2 piece 3; the user accepted the three recommendations |
 | 2026-11-22 | Build specs, *The M0.2 readings*: item 7, Decoding (MS4). Evidence: one Evaluation row. RS-15 gains check 12 | M0.2 piece 4; the user accepted the five recommendations |
 | 2026-11-23 | Build specs: *The M0 judge dry run* (new), `sample grading --split m0` (commands), *The M0.2 readings* item 8, `eval/grading.py` in the layout. Evidence: one Evaluation row. Run sheet RS-16, review guide RG-06 | M0.2 piece 5; the user accepted the five recommendations |
-| 2026-11-23 | Build specs: *Judge scoring at M0* (new), `score answers` (M0 form), *The M0.2 readings* item 9, `system_prompt` in `models.yaml`, the judge output cap and reasoning strength, `correct_human` and the cloud machine; `prompts/judge_v1.txt`. Evidence: one Evaluation row | M0.2 piece 6; the user accepted the five recommendations |
+| 2026-11-23 | Build specs: *Judge scoring at M0* (new), `score answers` (M0 form), *The M0.2 readings* item 9, `system_prompt` in `models.yaml`, the judge output cap and reasoning strength, `correct_human` and the cloud machine; run sheet RS-17; `prompts/judge_v1.txt`. Evidence: one Evaluation row | M0.2 piece 6; the user accepted the five recommendations |
 
 ## Small choices made in code (veto any of them)
 
