@@ -42,6 +42,10 @@ class ModelEntry(BaseModel):
     # The model card's sampling values (temperature, top_p, top_k, ...), copied by a person;
     # used only with generator.decoding: model_card (Build specs: Answer contract).
     sampling: dict | None = None
+    # A system message the model card asks for, copied by a person (Muse Glimmer 30B:
+    # `Reasoning strength: high`; Build specs: Judge scoring at M0). The judge sends it ahead
+    # of its prompt; no answering model has one.
+    system_prompt: str | None = None
     # Through a router such as OpenRouter: the provider that must serve every call. A reply
     # that names another provider stops the run (Build specs: configs/models.yaml).
     served_by: str | None = None

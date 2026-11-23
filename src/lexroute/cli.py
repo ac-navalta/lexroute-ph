@@ -448,7 +448,6 @@ COMMANDS: tuple[Command, ...] = (
     *(
         Command(("score", name), step, f"score {name}", (VERSION_OPT,))
         for name, step in (
-            ("answers", "P7.6"),
             ("language", "P7.7"),
             ("abstention", "P7.7"),
         )
@@ -464,10 +463,32 @@ COMMANDS: tuple[Command, ...] = (
         handler="report_m0",
     ),
     Command(
+        ("score", "answers"),
+        "P7.6",
+        "score answers with the judge (M0: every M0 answer; Build specs: Judge scoring at M0)",
+        (
+            VERSION_OPT,
+            Arg(("--step",), {"default": "M0.1", "help": "the M0 run's step (M0.1)"}),
+            Arg(("--judge",), {"default": "muse-glimmer-30b", "help": "a judging model key"}),
+            Arg(("--backend",), {"choices": ("vllm", "stub"), "default": "vllm"}),
+            Arg(("--batch",), {"type": int, "default": 64, "help": "answers per batch (64)"}),
+            Arg(("--limit",), {"type": int, "help": "the first N answers (the timing sample)"}),
+        ),
+        handler="score_answers",
+    ),
+    Command(
         ("sample", "grading"),
         "P7.5",
-        "draw the human grading sample",
-        (Arg(("--frac",), {"type": float, "default": 0.10}), VERSION_OPT),
+        "draw the human grading sample (M0: the judge dry run's blind sheet)",
+        (
+            Arg(("--frac",), {"type": float, "default": 0.10, "help": "P7.5 (not built yet)"}),
+            VERSION_OPT,
+            Arg(("--split",), {"choices": SPLITS, "help": "m0: the judge dry run (M0.2)"}),
+            Arg(("--step",), {"default": "M0.1", "help": "the M0 run's step (M0.1)"}),
+            Arg(("--seeds",), {"type": int, "default": 10, "help": "seeds to draw (10)"}),
+            Arg(("--conditions",), {"default": "C1,C5", "help": "comma-separated (C1,C5)"}),
+        ),
+        handler="sample_grading",
     ),
     Command(("oracle",), "P7.8", "derive the C8 oracle rows", (VERSION_OPT,)),
     *(
@@ -1554,6 +1575,68 @@ def _score_runs(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _score_answers(ns: argparse.Namespace) -> int:
+    from lexroute.eval import judge
+    from lexroute.llm import LLMError, get_backend
+    from lexroute.llm.families import FamilyError, check_job
+
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv, the {ns.step} logs and the seeds; judge with "
+            f"{ns.judge} ({ns.backend}); write scores/judge_calls_{ns.version}.jsonl and "
+            f"scores/answers_{ns.version}.csv"
+        )
+        return 0
+    try:
+        entry = check_job("judging", [ns.judge])[ns.judge]
+        if ns.backend == "stub":
+            backend = get_backend("stub", model=ns.judge)
+        else:
+            if not entry.sampling:
+                raise JudgeRefusal(
+                    f"{ns.judge} has no `sampling` in configs/models.yaml: copy the model "
+                    "card's sampling values (and its system_prompt, e.g. the reasoning "
+                    "strength) with the date read first (Build specs: Judge scoring at M0)"
+                )
+            backend = get_backend(
+                "vllm", entry=entry, revision=entry.revision, decoding="model_card",
+                max_output_tokens=entry.max_output_tokens, thinking=True,
+            )  # fmt: skip
+        judge.score(
+            ns.version, ns.step, backend, batch=ns.batch, limit=ns.limit,
+            system=entry.system_prompt,
+        )  # fmt: skip
+    except (JudgeRefusal, judge.JudgeError, FamilyError, LLMError, FileNotFoundError) as e:
+        print(f"lexroute score answers: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+class JudgeRefusal(ValueError):
+    """`score answers` refuses before loading a model."""
+
+
+def _sample_grading(ns: argparse.Namespace) -> int:
+    from lexroute.eval import grading
+
+    if ns.split != "m0":
+        print(f"lexroute sample grading (P7.5): {NOT_IMPLEMENTED}", file=sys.stderr)
+        return 1
+    conditions = [c.strip() for c in ns.conditions.split(",") if c.strip()]
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv and the {ns.step} logs of {', '.join(conditions)}; "
+            f"write data/grading_{ns.version}.csv and data/grading_{ns.version}_key.csv"
+        )
+        return 0
+    try:
+        grading.write_sample(ns.version, ns.step, ns.seeds, conditions)
+    except (grading.GradingError, FileNotFoundError) as e:
+        print(f"lexroute sample grading: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _report_m0(ns: argparse.Namespace) -> int:
     from lexroute.eval import readings, scoring
 
@@ -1577,6 +1660,8 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "demo": _demo,
     "score_runs": _score_runs,
     "report_m0": _report_m0,
+    "sample_grading": _sample_grading,
+    "score_answers": _score_answers,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
     "ingest_statutes": _ingest_statutes,

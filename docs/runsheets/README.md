@@ -33,6 +33,8 @@ issue → Run report**. Paste what the screen showed and say whether the checks 
 | [RS-13](RS-13-live-demo.md) | Demo (no step) | Rehearse and run the live demo on Colab: type questions, see each stage; writes nothing | Anyone with Colab Pro; the presenter rehearses it | 45 min first time; 20–30 min setup on the day |
 | [RS-14](RS-14-live-demo-page.md) | Demo (no step) | The live demo as a web page on Colab: the route trace and the checked answer for any question typed or clicked; writes nothing (RS-13 stays as the text backup) | Anyone with Colab Pro; the presenter rehearses it | 40 min first time; 20–30 min setup on the day |
 | [RS-15](RS-15-m0-scores.md) | M0.2 steps 1 and 4 | Score the M0 run's retrieval, citations and cost on the laptop, and write the retrieval, cost and rule-router readings the within-one-load repeat check and the MS4 loop check (`report m0`) | Any member | 30–40 min |
+| [RS-16](RS-16-judge-dry-run.md) | M0.2 step 2 | The judge dry run, people's half: draw 40 blind answers, two members grade them (RG-06), read back their κ and settle | The pipeline lead; two graders | 10 min to draw; about 2 h per grader; 30 min to settle |
+| [RS-17](RS-17-judge-cloud.md) | M0.2 steps 2–3 | The judge (Muse Glimmer 30B) on an AWS GPU: a 64-answer timing sample and a stop rule written in advance, then every M0 answer graded; ends by shutting the machine down | The pipeline lead (AWS account) | About 30 min, then at most 4 h by the stop rule |
 
 Numbers are never reused. When a procedure changes, it gets a new sheet and the old one says
 which sheet replaced it. A sheet that continues another one in the same place in the order

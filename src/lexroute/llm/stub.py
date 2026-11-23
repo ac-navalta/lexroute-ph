@@ -105,6 +105,24 @@ def stub_check(prompt: str) -> str | None:
     return json.dumps({"points": [{"point": "FAKE STUB", "supported": ok}], "all_supported": ok})
 
 
+_POINT_LINE = re.compile(r"^\d+\. ", re.MULTILINE)
+
+
+def stub_judge(prompt: str) -> str | None:
+    """One verdict per rubric point: every point covered when the graded answer cites a
+    source, missing when it doesn't (so an INSUFFICIENT answer is all missing)."""
+    points = _block(prompt, "RUBRIC POINTS:\n", "\nANSWER TO GRADE:")
+    n = len(_POINT_LINE.findall(points))
+    if not n:
+        return None
+    answer = _block(prompt, "ANSWER TO GRADE:\n", "\n\nFor each rubric point")
+    verdict = "covered" if _ANY_ID.search(answer) else "missing"
+    return json.dumps({
+        "points": [{"n": i, "verdict": verdict} for i in range(1, n + 1)],
+        "legally_wrong": False, "reason": "FAKE STUB reason.",
+    })  # fmt: skip
+
+
 def _tokens(text: str) -> int:
     return len(text.split())
 
@@ -138,6 +156,8 @@ class StubBackend(LLMBackend):
         if key == "qgen_a" and (reply := stub_stage_a(prompt)):
             return reply
         if key == "check" and (reply := stub_check(prompt)):
+            return reply
+        if key == "judge" and (reply := stub_judge(prompt)):
             return reply
         if key in ("qgen_b_en", "qgen_b_fil"):
             m = _BAND.search(prompt)

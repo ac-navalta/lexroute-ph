@@ -4,7 +4,9 @@ configs/models.yaml; P3.6).
 * The model loads once, when the backend is built (once per `run` command), from its
   `hf_id` at the config's `revision` (main until pinned at P4.6), with the same engine
   limits on every GPU (`engine_args`).
-* One prompt per call, never batched, so each call's latency is its own.
+* One prompt per call, so each call's latency is its own; except `complete_batch` (the
+  judge, Build specs: Judge scoring at M0), where each call's latency is the batch's wall
+  time divided by its size.
 * `greedy` decoding is temperature 0; `model_card` uses the entry's `sampling` values with the
   per-call `seed`. A retry of a JSON prompt (`attempt` above 0) samples in either mode, so it
   can differ from the reply that failed. `thinking` is passed to the chat template as
@@ -118,6 +120,33 @@ class VllmBackend(LLMBackend):
             use_tqdm=False,
         )[0]
         ms = int((time.perf_counter() - start) * 1000)
+        return self._response(out, ms)
+
+    def complete_batch(
+        self, prompt_name: str, prompts: list[str], seeds: list[int | None]
+    ) -> list[LLMResponse]:
+        """One engine call for the whole batch, each prompt with its own seed."""
+        if len(prompts) != len(seeds):
+            raise ValueError("one seed per prompt")
+        if not prompts:
+            return []
+        params = []
+        for seed in seeds:
+            self.seed = seed
+            params.append(self.sampling_params())
+        start = time.perf_counter()
+        outs = self.engine.chat(
+            [to_messages(p) for p in prompts],
+            sampling_params=params,
+            chat_template_kwargs={"enable_thinking": self.thinking},
+            use_tqdm=False,
+        )
+        ms = int((time.perf_counter() - start) * 1000) // len(prompts)
+        resps = [self._response(o, ms) for o in outs]
+        self.calls.extend(resps)
+        return resps
+
+    def _response(self, out: Any, ms: int) -> LLMResponse:
         gen = out.outputs[0]
         text, thinking = gen.text, 0
         if _THINK_END in text:

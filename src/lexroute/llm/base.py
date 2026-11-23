@@ -141,6 +141,19 @@ class LLMBackend(ABC):
         self.calls.append(resp)
         return resp
 
+    def complete_batch(
+        self, prompt_name: str, prompts: list[str], seeds: list[int | None]
+    ) -> list[LLMResponse]:
+        """Several prompts of one kind, each with its own sampling seed (the judge's
+        batches). This default calls them one by one; the vLLM backend sends one batch."""
+        if len(prompts) != len(seeds):
+            raise ValueError("one seed per prompt")
+        out = []
+        for prompt, seed in zip(prompts, seeds, strict=True):
+            self.seed = seed
+            out.append(self.complete(prompt_name, prompt))
+        return out
+
 
 def call_json(
     backend: LLMBackend,

@@ -520,6 +520,12 @@ def build(
         repeat_section(runs, logs),
         decoding_section(runs, logs),
     ]
+    from lexroute.eval.grading import dry_run_section, judge_section  # they import this module
+
+    if (dry := dry_run_section(version, data_dir)) is not None:
+        sections.append(dry)
+    if (j := judge_section(version, data_dir, scores_dir)) is not None:
+        sections.append(j)
     for sec in sections:
         out += ["", *sec]
     return "\n".join(out) + "\n"
