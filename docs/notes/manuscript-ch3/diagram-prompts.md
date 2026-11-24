@@ -82,7 +82,9 @@ Content, top to bottom:
      (6) "Done" at Done.
 
   2. Under the board, a circular arrow labelled
-     (7) "Meet every two weeks", with two short labels on the loop:
+     (7) "Check in daily, meet every two weeks", with two loops: a small
+     inner loop labelled "Daily check-in" and a larger outer loop labelled
+     "Planning every two weeks" with two short labels on it:
      "Replenish" and "Reflect and improve".
 
   3. Two small policy tags beside the loop:

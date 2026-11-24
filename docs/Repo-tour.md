@@ -118,7 +118,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `Evidence.md` | ✅ | Decision log and references: why each choice, which paper backs it |
 | `Risk-register.md` | ✅ | The risk register (2026-11-15): every open risk with its owner, what is done about it, its next review date and its status; read at every gate |
 | `Kanban-board.md` | 👥 | The team's Kanban board on GitHub Projects (2026-11-24): how to create it, the written policies (work-in-progress limit, definition of done, freeze), the milestones and the starting cards. Chapter 3 names Kanban as the methodology, so the board is kept for real |
-| `Kanban-log.md` | 👥 | One dated entry per two-weekly meeting and per milestone review: the evidence for the methodology chapter |
+| `Kanban-log.md` | 👥 | One dated entry per two-weekly planning meeting and per milestone review (daily check-ins are not logged): the evidence for the methodology chapter |
 | `PROGRESS.md` | ✅ | The lab notebook: checklist, every number, fingerprint, decision and correction. Detailed on purpose; not meant to be read top to bottom |
 | `Getting-started.md` | ✅ | One-time setup for a team member: Git, uv, VS Code, Drive, Colab |
 | `Repo-tour.md` | ✅ | This page |

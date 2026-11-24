@@ -2,7 +2,8 @@
 
 The thesis names Kanban as the software development methodology (Chapter 3).
 The paper describes a shared board, a limit on work in progress, written
-policies, a meeting every two weeks and four milestone reviews, so the team
+policies, daily check-ins with a planning meeting every two weeks, and four
+milestone reviews, so the team
 keeps all five for real. This page sets them up. The board lives on GitHub
 Projects, linked to this repository.
 
@@ -35,14 +36,14 @@ made by the team on the board.
 
 ## 2. Written policies
 
-These are the rules the paper refers to. Change them only at a meeting, and
+These are the rules the paper refers to. Change them only at a planning meeting, and
 note the change in the log.
 
 | Policy | Rule |
 | --- | --- |
 | Pulling work | A member takes a card from `Ready` when they have room under the limit. Nobody pulls from `Backlog` directly |
-| Work-in-progress limit | `In progress` holds at most **___** cards (set by the team at the first meeting) |
-| Priority | At each meeting, the cards that test the most uncertain part of the design go to `Ready` first. These are often small pilots run before the full component |
+| Work-in-progress limit | `In progress` holds at most **___** cards (set by the team at the first planning meeting) |
+| Priority | At each planning meeting, the cards that test the most uncertain part of the design go to `Ready` first. These are often small pilots run before the full component |
 | Waiting | A card that waits on someone outside the team (the legal experts, a Colab or cloud run) stays in its column with a note saying what it waits for |
 | Review | Another member reviews every card before `Done`. Cards that produce data are also checked by eye, using the run sheet or review guide, and by the legal experts where legal judgment is needed. A card that fails review goes back to `In progress` |
 | Definition of done | Tests pass (CI green); the review is done; the docs are updated (`docs/PROGRESS.md`, and `docs/Repo-tour.md` if files changed); for a real run, the *Run report* issue is filed |
@@ -50,7 +51,11 @@ note the change in the log.
 
 ## 3. Meetings and milestones
 
-**Every two weeks.** Replenish (move the next cards to `Ready`), then reflect
+**Every day: check-in.** A short check-in at the board: what each member
+finished, what comes next, what is blocked. Update the cards; a blocked card
+gets a comment saying what it waits for. No log entry needed.
+
+**Every two weeks: planning meeting.** Replenish (move the next cards to `Ready`), then reflect
 (what slowed the work; change a limit or a policy if needed). Write one entry
 in [`Kanban-log.md`](Kanban-log.md).
 

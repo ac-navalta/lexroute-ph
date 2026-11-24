@@ -127,7 +127,7 @@ n.d.). All work is shown on a shared board with a column for each stage, and
 each task moves across the board as it progresses. Only a limited number of
 tasks may be in progress at one time, so that tasks are finished before new
 ones are begun. The rules for moving a task from one column to the next are
-written down, and the team meets regularly to review the board and improve
+written down, and the team reviews the board regularly to improve
 its way of working.
 
 Kanban suits the nature of the work in this study. Developing a system with
@@ -194,7 +194,7 @@ such as building a scraper, writing a retrieval strategy, or running a pilot
 test, and these tasks are listed in the Backlog column. Keeping each task
 small makes its progress easy to see and its completion easy to check.
 
-*Prioritize by risk.* From the backlog, the researchers choose which tasks
+*Prioritize by risk.* At each planning meeting, the researchers choose which tasks
 move to the Ready column. Tasks that test the most uncertain parts of the
 design are taken first, often as small pilot tests run before the full
 component is built, such as checking whether Filipino questions retrieve the
@@ -223,10 +223,13 @@ documentation is updated, which together form the team's definition of done.
 The new part is then joined to the working system, and the researcher who
 built it is free to pull the next task.
 
-*Meet every two weeks.* Every two weeks, the researchers meet to keep the
-flow of work going. They move the next tasks into the Ready column, note
-what slowed the work, and adjust the board's limits or policies, so that the
-way the team works improves along with the system itself.
+*Check in daily and meet every two weeks.* To keep the flow of work going,
+the researchers hold a short check-in at the board every day, where each
+reports what was finished, what comes next, and what is blocked, so that a
+stalled task is noticed at once. Every two weeks, they hold a longer planning
+meeting, at which they move the next tasks into the Ready column, note what
+slowed the work, and adjust the board's limits or policies, so that the way
+the team works improves along with the system itself.
 
 *Review each milestone.* Finally, the tasks are grouped into four milestones
 that mark the larger stages of the study. The first builds a small working
