@@ -6,6 +6,13 @@ policies, a meeting every two weeks and four milestone reviews, so the team
 keeps all five for real. This page sets them up. The board lives on GitHub
 Projects, linked to this repository.
 
+**Board:** https://github.com/users/ac-navalta/projects/4 (created 2026-11-24).
+Every card is an issue in this repository with the label `kanban` and its
+milestone label (`M1`–`M4`); the starting cards are issues #72–#88. Opening an
+issue with the `kanban` label adds it to Backlog, and closing it moves it to
+Done (the board's workflows). Moves between Ready, In progress and Review are
+made by the team on the board.
+
 ## 1. Create the board (one time, about 10 minutes, any member)
 
 1. On GitHub, open the repository, then **Projects → Link a project → New
@@ -58,7 +65,7 @@ in the log, with the evidence.
 | M3 Tuning and router | P3 at full scale, P4, P5 | Gates G3–G5 and the freeze |
 | M4 Final evaluation | P6–P8 | The defense |
 
-## 4. Starting cards (state on 2026-11-24)
+## 4. Starting cards (state on 2026-11-24; created as issues #72–#88)
 
 Taken from `docs/PROGRESS.md` and the runbook. Check the first column
 against the latest `PROGRESS.md` before adding them.
