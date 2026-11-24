@@ -49,49 +49,46 @@ study.
 
 [Insert the Figure 1 image made from `diagram-prompts.md`.]
 
-The key steps of the research design, shown in Figure 1, are as follows.
+The research design proceeds in four phases, shown in Figure 1:
+preparation, development, experiment, and analysis.
 
-1. *Prepare the legal sources.* The Civil Code, the related laws, and the
-Supreme Court decisions are collected from LawPhil. Each article is stored as
-one searchable unit, each decision is divided into shorter passages, and each
-article is linked to the decisions that cite it. The texts are then indexed
-for searching.
+The preparation phase builds the materials on which every later step
+depends. The Civil Code, the related laws, and the Supreme Court decisions
+are first collected from LawPhil. Each article is stored as one searchable
+unit, each decision is divided into shorter passages, and each article is
+linked to the decisions that cite it, after which the texts are indexed for
+searching. From these sources, questions are then generated in English and
+in Filipino, each with an answer key. Every question passes automatic checks
+and is rated by the researchers for naturalness, while the legal experts
+verify the answer key of the questions reserved for testing. Finally, the
+question set is divided into three portions: a training portion for the
+router, a development portion for tuning, and a test portion of 200 question
+pairs for the final evaluation. The test portion is set aside at this point
+and is not used again until the experiment.
 
-2. *Generate and check the questions.* Questions are generated in English and
-in Filipino, each with an answer key. Every question is checked
-automatically, the researchers rate each one for naturalness, and the legal
-experts verify the answer key of the test portion.
-
-3. *Divide the question set.* The questions are divided into a training
-portion for the router, a development portion for tuning, and a test portion
-of 200 question pairs for the final evaluation. The test portion is set aside
-until step 6.
-
-4. *Build and tune the system.* The three retrieval strategies, the router,
-and the answer generator are built. Components and settings are chosen on
-the development portion, and the learned routers are trained on the training
-portion. The legal experts' agreement is checked, and the automated grader is
-validated against their grades before it is used.
-
-5. *Freeze the system and the plan.* The final settings of every version, the
-expected results, and the tests that decide them are recorded. After this
-point, the system and the analysis plan are not changed, except to correct
+The development phase builds and tunes the system using only the first two
+portions. The three retrieval strategies, the router, and the answer
+generator are built; the components and settings are chosen on the
+development portion; and the learned routers are trained on the training
+portion. Before the automated grader is used, the agreement among the legal
+experts is checked, and the grader is validated against their grades. The
+phase ends with a freeze. The final settings of every version, the expected
+results, and the tests that will decide them are recorded, and from then on
+neither the system nor the analysis plan is changed, except to correct
 errors, which are recorded and reported.
 
-6. *Run the experiment once.* The frozen system answers the test questions
-under every version and with every language model. Each answer is recorded
-with the path taken, the passages retrieved, and the time, tokens, and
-searches used.
+In the experiment phase, the frozen system is run once on the test portion.
+It answers every test question under every version and with every language
+model, and each answer is recorded together with the path taken, the
+passages retrieved, and the time, tokens, and searches it used.
 
-7. *Evaluate the results.* Retrieval, answers, citations, routing decisions,
-and cost are measured as described in Treatment of Data. The result of the
-ideal router is computed from the results of the fixed strategies.
-
-8. *Test the expected results.* Paired statistical tests determine whether
-the differences between versions are significant, and Δ measures the change
-in the gap between English and Filipino questions.
-
-9. *Answer the objectives.* Each result is reported against the specific
+The analysis phase turns these records into answers to the research
+questions. Retrieval, answers, citations, routing decisions, and cost are
+first measured as described in Treatment of Data, and the result of the
+ideal router is computed from the results of the fixed strategies. Paired
+statistical tests then determine whether the differences between versions
+are significant, and Δ measures how the gap between English and Filipino
+questions changes. Each result is finally reported against the specific
 objective it serves: routing accuracy against the first, the comparisons
 between versions against the second, cost against the third, and the
 English–Filipino gap against the fourth.
