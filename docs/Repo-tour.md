@@ -132,7 +132,7 @@ A decision passage has `unit_id` like `GR-260233:ruling:3` (decision, label, num
 | `img/` | ✅ | Diagrams: phase map, spiral model, system architecture |
 | `notes/session-4/` | ✅ | The Session 4 decision briefs: the earlier planning brief (D1–D9) and the decisions taken on 2026-11-06, including the code-switch counter's evidence |
 | `notes/model-selection/` | ✅ | The evidence behind Design's *How the models are chosen* (decided 2026-11-06): a SEA-HELM Filipino leaderboard snapshot, the tally of its 24 filter views, and the price, power and cost scripts (`method_numbers.py` reproduces every number in that section). Start with its `README.md` |
-| `notes/manuscript-ch3/` | 🔲 | Draft text for manuscript Chapter 3 (2026-11-24): the Kanban *Software Development Methodology* section, key steps for the Research Design, and changes flagged elsewhere in the paper for approval (`ch3-methodology-redraft.md`, also as `.docx`). The two figures are drawn in `fig-*.html` and saved as `fig-*.png` |
+| `notes/manuscript-ch3/` | 👥 | Chapter 3 redraft for the manuscript (2026-11-24): the Kanban *Software Development Methodology*, the Research Design key steps, the trims and the new references (`ch3-methodology-redraft.md`, also as `.docx`); prompts for the two figures (`diagram-prompts.md`); the source check behind every citation (`reports/`, `research_notes/`) |
 
 ### `configs/`: one settings file per experiment condition
 
