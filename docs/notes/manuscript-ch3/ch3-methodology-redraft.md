@@ -185,48 +185,59 @@ Figure 2 presents an overview of the Kanban methodology of the study.
 
 [Insert the Figure 2 image made from `diagram-prompts.md`.]
 
-The key steps of the methodology, shown in Figure 2, are as follows.
+The methodology proceeds through eight steps, shown in Figure 2, which
+together carry each task from an idea to a working part of the system.
 
-1. *Build the backlog.* The work needed to meet each specific objective is
-broken into small tasks, such as building a scraper, writing a retrieval
-strategy, or running a pilot test. These tasks are listed in the Backlog
-column.
+*Build the backlog.* The work begins with the specific objectives of the
+study. The work needed to meet each objective is broken into small tasks,
+such as building a scraper, writing a retrieval strategy, or running a pilot
+test, and these tasks are listed in the Backlog column. Keeping each task
+small makes its progress easy to see and its completion easy to check.
 
-2. *Prioritize by risk.* At each meeting, the researchers choose which tasks
+*Prioritize by risk.* From the backlog, the researchers choose which tasks
 move to the Ready column. Tasks that test the most uncertain parts of the
 design are taken first, often as small pilot tests run before the full
-component is built. An example is checking whether Filipino questions
-retrieve the correct English provisions.
+component is built, such as checking whether Filipino questions retrieve the
+correct English provisions. In this way, the questions most likely to change
+the design are answered while change is still inexpensive.
 
-3. *Pull work within the limit.* A researcher takes a task from the Ready
-column only when the number of tasks in progress is below the limit that the
-team has set.
+*Pull work within the limit.* Once tasks are ready, each researcher pulls
+the next one only when the number of tasks in progress is below the limit
+that the team has set. Because no one starts new work before current work is
+finished, tasks move steadily across the board instead of piling up half
+done.
 
-4. *Build and test.* Each component is written together with automated tests
-and is tried on small sample data before it is used on the real data.
+*Build and test.* While a task is in progress, each component is written
+together with automated tests and is tried on small sample data before it is
+used on the real data. Errors are thus found while they are still small and
+inexpensive to fix.
 
-5. *Review.* Another researcher reviews each finished task. Tasks that
-produce data, such as the collected legal sources or the generated
-questions, are also checked by eye, and by the legal experts where legal
-judgment is needed. A task that fails its review returns to the In Progress
-column.
+*Review.* When the work on a task is finished, another researcher reviews
+it. Tasks that produce data, such as the collected legal sources or the
+generated questions, are also checked by eye, and by the legal experts where
+legal judgment is needed. A task that fails its review returns to the In
+Progress column, so that nothing reaches the working system unchecked.
 
-6. *Done.* A task is done when its tests pass, its review is complete, and
-its documentation is updated. This is the team's definition of done. The new
-part is then joined to the working system.
+*Done.* A task that passes its review is done when its tests pass and its
+documentation is updated, which together form the team's definition of done.
+The new part is then joined to the working system, and the researcher who
+built it is free to pull the next task.
 
-7. *Meet every two weeks.* At each meeting, the researchers move the next
-tasks into the Ready column, note what slowed the work, and adjust the
-board's limits or policies.
+*Meet every two weeks.* Every two weeks, the researchers meet to keep the
+flow of work going. They move the next tasks into the Ready column, note
+what slowed the work, and adjust the board's limits or policies, so that the
+way the team works improves along with the system itself.
 
-8. *Review each milestone.* The work is grouped into four milestones. The
-first builds a small working version on a sample of the sources and questions
-to confirm that the design is feasible. The second completes the collection
-of legal sources and the full question set, including human review. The
-third selects the components and settings on the development set and trains
-the router. The fourth freezes the system, runs the final evaluation once,
-and analyzes the results. Each milestone ends with a review in which the
-researchers decide whether to proceed, revise, or simplify the design.
+*Review each milestone.* Finally, the tasks are grouped into four milestones
+that mark the larger stages of the study. The first builds a small working
+version on a sample of the sources and questions to confirm that the design
+is feasible. The second completes the collection of legal sources and the
+full question set, including human review. The third selects the components
+and settings on the development set and trains the router, and the fourth
+freezes the system, runs the final evaluation once, and analyzes the
+results. Each milestone ends with a review in which the researchers decide
+whether to proceed, revise, or simplify the design before the next milestone
+begins.
 
 ## A4. Data Gathering Techniques → *Experimentation* (trim)
 
