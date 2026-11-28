@@ -47,6 +47,39 @@ One row per answer. Columns:
 | `grader` | Your initials | **Yes** |
 | `notes` | Anything worth saying, especially when you were unsure | Optional |
 
+## Filling it in, step by step (added 2026-11-28)
+
+**Use Google Sheets** (recommended): it gives you dropdowns and saves the file in the right
+format. Excel works too (see the end of this section).
+
+1. **Make your own copy.** In Drive, open `lexroute-ph/data/`, right-click `grading_m0.csv` →
+   **Open with → Google Sheets**. Then **File → Make a copy**, name it `grading_m0_<initials>`
+   (lower-case, e.g. `grading_m0_acn`), and save it in **your own My Drive, not in
+   `lexroute-ph`**, so the other grader can't see it while you work.
+2. **Make the long text readable.** Select columns B to H → **Format → Wrapping → Wrap**.
+   **View → Freeze → 1 row** keeps the headers in view.
+3. **Add dropdowns** (once, before you start):
+   - Select **I2:L41** (`grade_1` to `grade_4`) → **Data → Data validation → Add rule** →
+     Criteria **Dropdown** → items `covered`, `partial`, `missing` → under *Advanced options*,
+     **Reject the input** → Done.
+   - Select **M2:M41** (`legally_wrong`) → the same, with items `yes`, `no`.
+   - Select **N2:N41** (`minutes`) → Criteria **Greater than** `0` → Reject the input.
+4. **Grade each row** (*The checks*, below). Leave a grade empty where its point is empty.
+   Put your initials in `grader` on every row.
+5. **Don't change** `answer_id` or any text in columns A to H. Some IDs are all digits (e.g.
+   `173714`); that's fine, just leave them.
+6. **When all 40 are done:** **File → Download → Comma-separated values (.csv)**. Rename the
+   download to exactly `grading_m0_<initials>.csv` (Google adds the sheet name; remove any
+   extra words) and upload it to Drive's `lexroute-ph/data/`.
+
+**Spelling, not capitals, matters.** The code reads `Covered`, `COVERED` and ` covered ` the
+same, and accepts minutes as `2.5` or `2,5`. A misspelling (`coverd`, `y`, an empty minutes
+cell) makes `report m0` refuse the copy and name the row, so it comes back to you to fix.
+
+**With Excel instead:** there are no dropdowns; type the words. Save with **File → Save As →
+CSV UTF-8 (Comma delimited)**, not plain "CSV (Comma delimited)", which can garble Filipino
+characters. Excel may show the all-digit IDs as numbers: don't edit that column.
+
 ## The checks
 
 For each answer, read the question, then the points, then the answer.
