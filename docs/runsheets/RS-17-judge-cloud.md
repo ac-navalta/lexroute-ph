@@ -82,7 +82,7 @@ The timing sample prints `… s per answer`. The full run is 2,436 answers, so:
 
 ### 1. Launch the machine (AWS console)
 
-1. In the region where the quota was approved (RS-18 step 3): **EC2 → Launch instance**.
+1. Inside the AWS project **`lexroute-ph`** (RS-18 step 0; check the account name at the top right), in the region where the quota was approved (RS-18 step 3): **EC2 → Launch instance**.
 2. Name `lexroute-judge`. Image: the **AWS Deep Learning AMI** RS-18 step 8 noted (Ubuntu,
    "OSS Nvidia Driver"; if a newer one is listed now, take the newest).
 3. Instance type **`g7e.2xlarge`**. Key pair **`lexroute-judge`**. Network settings: **Select

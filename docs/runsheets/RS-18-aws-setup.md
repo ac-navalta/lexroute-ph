@@ -3,24 +3,46 @@
 | | |
 | --- | --- |
 | **Step** | M0.2 (preparation for RS-17); M0.3 and full scale reuse it |
-| **Produces** | An AWS account ready for RS-17: a secured sign-in, a region chosen, a budget alert, the GPU quota requested, a key pair on the laptop, a security group that lets only your laptop log in, and a GitHub read-only token. No thesis data |
+| **Produces** | An AWS project `lexroute-ph` (its own AWS account) ready for RS-17: a secured sign-in, a region chosen, a budget alert, the GPU quota requested, a key pair on the laptop, a security group that lets only your laptop log in, and a GitHub read-only token. No thesis data |
 | **Who** | The pipeline lead (the person who owns the AWS account), with one other member for the terms check (step 9) |
 | **Time** | About 1 hour of clicking. Then a wait for the quota (step 5): hours to a few days, AWS decides |
 | **Cost** | Nothing, except the optional test machine in step 10 (a few cents, paid by the credit) |
 | **Written for** | The AWS console as of November 2026. **Not tested from here:** Claude Code can't open the console. Where a button or label differs, follow the console and write the difference in your report |
-| **You need** | The AWS account (Paid plan, with the credit); your phone for multi-factor sign-in; the laptop with Windows PowerShell; your GitHub account |
+| **You need** | The AWS sign-in (Paid plan, with the US$200 credit, expiring October 2027); your phone for multi-factor sign-in; the laptop with Windows PowerShell; your GitHub account |
 
 ## What this run does
 
-AWS has no "project" to create (that is Google Cloud's word): the account itself holds
-everything. This sheet prepares the account once, so that RS-17 can start a GPU machine, log in
-to it from your laptop, and shut it down again, without surprises on the bill. Nothing here
+AWS's **Settings → Projects** page groups work into *projects*; each project holds its own AWS
+account and the settings for sharing it with collaborators. The thesis gets its own project,
+`lexroute-ph` (user, 2026-11-28), separate from the existing *Escape Velocity*, so its bill, its
+GPU quota and its collaborators stay apart. This sheet creates that project and prepares it
+once, so that RS-17 can start a GPU machine, log in to it from your laptop, and shut it down
+again, without surprises on the bill. Nothing here
 touches thesis data, and nothing here costs money unless you do the optional test in step 10.
 
 The one slow part is the GPU quota: a new account may not start any GPU machine until AWS
 approves a request. Do steps 1 to 5 first, so the wait runs while you do the rest.
 
 ## Steps
+
+### 0. Create the project `lexroute-ph`
+
+1. Sign in to AWS. Open **Settings → Projects** (the page that lists *Escape Velocity*).
+2. **Create project.** Name `lexroute-ph`; a description such as `Thesis: judge and answering
+   runs on a cloud GPU`. Follow the screens.
+3. Wait until its *Status* reads **Active**.
+4. **Check the credit reaches it.** On the same page, *Available credits* should still show
+   US$200; then open the new project and look for its credits (or **Billing → Credits** from
+   inside it). If the credit applies only to *Escape Velocity*, **stop here and report it**: the
+   choice between the projects was made on the assumption that the credit covers the new one.
+5. Open it: in its row, **View project resources → AWS Console**.
+
+**Every later step, and RS-17, happens inside `lexroute-ph`'s console**, not *Escape Velocity*'s.
+Before each step, check the account name at the top right; if it isn't `lexroute-ph`'s, go back
+to **Settings → Projects** and open the right one.
+
+Adding the other two members as collaborators (**Team**) can wait: only the person who runs
+RS-17 needs access.
 
 ### 1. Secure the sign-in
 
@@ -37,7 +59,7 @@ common way new AWS accounts run up bills.
 
 **Billing and Cost Management → Credits.**
 
-**Expect** your credit (about US$100) with its expiry date and *Applicable products*. EC2 (the
+**Expect** the credit (US$200, expiring October 2027) with *Applicable products*, seen from inside `lexroute-ph`. EC2 (the
 machines) must be among them. Note the expiry date in your report: the full-scale budget
 depends on it.
 
@@ -203,6 +225,7 @@ Never paste it into Drive, a file in the repository, or a chat.
 
 ## Checks
 
+0. The project `lexroute-ph` is *Active*, the credit covers it, and every later step was done inside it.
 1. MFA is on for the root sign-in.
 2. The credit is listed, EC2 is covered, and you noted its expiry.
 3. `g7e.2xlarge` is offered in the region you wrote down.
@@ -225,7 +248,7 @@ Never paste it into Drive, a file in the repository, or a chat.
 
 ## Report
 
-Open a *Run report* with: the region; the credit's amount, expiry and whether EC2 is covered;
+Open a *Run report* with: whether `lexroute-ph` was created and whether the credit covers it (step 0); the region; the credit's amount, expiry and whether EC2 is covered;
 the budget (and whether you could set it to ignore credits); both quota requests and their
 status; the AMI name and ID; the terms-check sentence, names and date; whether the test login
 worked (and that the test machine is terminated); and any console label that differed from
