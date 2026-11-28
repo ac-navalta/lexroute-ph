@@ -8,7 +8,7 @@
 | **Time** | About 30 minutes to set up and time; then, if the stop rule says go, the full run (the timing sample tells you how long: at most 4 hours by the rule); 15 minutes to copy back and shut down |
 | **Cost** | GPU rent only. `g7e.2xlarge` about US$1.4–1.5/h on spot, about US$3.36/h on demand (price trackers, 2026-11-22). The stop rule keeps the full run at or under 4 GPU hours |
 | **Written for** | Tag `m0-m0.2a` (made on `main` after the M0.2 PRs merge; see *Before you start*) |
-| **You need** | The AWS GPU quota approved (8 vCPUs, G and VT); a budget alert on the account; the AWS terms checked in ETHICS.md (*Cloud GPU providers*); an EC2 key pair (`.pem`) on the laptop; RS-15 done on the laptop (the M0.1 logs in `runs\`) |
+| **You need** | RS-18 done (the AWS account set up): the AWS GPU quota approved (8 vCPUs, G and VT); a budget alert on the account; the AWS terms checked in ETHICS.md (*Cloud GPU providers*); the key pair `lexroute-judge.pem` on the laptop and the security group `lexroute-ssh`; RS-15 done on the laptop (the M0.1 logs in `runs\`) |
 
 ## What this run does
 
@@ -82,10 +82,12 @@ The timing sample prints `… s per answer`. The full run is 2,436 answers, so:
 
 ### 1. Launch the machine (AWS console)
 
-1. In the region where the quota was approved: **EC2 → Launch instance**.
-2. Name `lexroute-judge`. Image: an **AWS Deep Learning AMI** with the NVIDIA driver, on
-   Ubuntu (search "Deep Learning" and pick the newest "OSS Nvidia Driver … Ubuntu").
-3. Instance type **`g7e.2xlarge`**. Key pair: yours.
+1. In the region where the quota was approved (RS-18 step 3): **EC2 → Launch instance**.
+2. Name `lexroute-judge`. Image: the **AWS Deep Learning AMI** RS-18 step 8 noted (Ubuntu,
+   "OSS Nvidia Driver"; if a newer one is listed now, take the newest).
+3. Instance type **`g7e.2xlarge`**. Key pair **`lexroute-judge`**. Network settings: **Select
+   existing security group** → **`lexroute-ssh`** (RS-18 step 7; if your address changed, set
+   its source to *My IP* again first).
 4. Storage: the root volume at **200 GB** gp3 (the model is about 60 GB, plus vLLM's caches).
 5. **Spot (decided: spot if the quota covers it):** Advanced details → Purchasing option → Spot
    instances; request type **persistent**, interruption behaviour **stop** (so an interruption
@@ -98,7 +100,7 @@ The timing sample prints `… s per answer`. The full run is 2,436 answers, so:
 From the laptop (PowerShell has `ssh` built in):
 
 ```powershell
-ssh -i C:\path\to\your-key.pem ubuntu@<public address>
+ssh -i "$HOME\.ssh\lexroute-judge.pem" ubuntu@<public address>
 ```
 
 On the machine:
@@ -155,15 +157,15 @@ mkdir -p "$HOME/work/data" "$HOME/work/runs" "$HOME/work/configs" "$HOME/work/sc
 In a second PowerShell window, in the repository on the laptop:
 
 ```powershell
-scp -i C:\path\to\your-key.pem configs\models.yaml ubuntu@<public address>:~/work/configs/
+scp -i "$HOME\.ssh\lexroute-judge.pem" configs\models.yaml ubuntu@<public address>:~/work/configs/
 ```
 
 ```powershell
-scp -i C:\path\to\your-key.pem data\questions_v0b.jsonl data\questions_v0d.jsonl ubuntu@<public address>:~/work/data/
+scp -i "$HOME\.ssh\lexroute-judge.pem" data\questions_v0b.jsonl data\questions_v0d.jsonl ubuntu@<public address>:~/work/data/
 ```
 
 ```powershell
-scp -i C:\path\to\your-key.pem runs\registry.csv (Get-ChildItem runs\*_m0_20261122_eea62b5*.jsonl).FullName ubuntu@<public address>:~/work/runs/
+scp -i "$HOME\.ssh\lexroute-judge.pem" runs\registry.csv (Get-ChildItem runs\*_m0_20261122_eea62b5*.jsonl).FullName ubuntu@<public address>:~/work/runs/
 ```
 
 (PowerShell doesn't expand `*` for `scp`; `Get-ChildItem` lists the files for it.)
@@ -272,7 +274,7 @@ environment, `cd "$HOME/work"`, and run the same command: it prints
 ### 8. Copy the results back (from the laptop)
 
 ```powershell
-scp -i C:\path\to\your-key.pem "ubuntu@<public address>:~/work/scores/*" scores\
+scp -i "$HOME\.ssh\lexroute-judge.pem" "ubuntu@<public address>:~/work/scores/*" scores\
 ```
 
 Check on the laptop that `scores\answers_m0.csv` and `scores\judge_calls_m0.jsonl` (and the timing
