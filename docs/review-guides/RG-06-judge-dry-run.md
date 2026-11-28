@@ -52,10 +52,13 @@ One row per answer. Columns:
 **Use Google Sheets** (recommended): it gives you dropdowns and saves the file in the right
 format. Excel works too (see the end of this section).
 
-1. **Make your own copy.** In Drive, open `lexroute-ph/data/`, right-click `grading_m0.csv` →
-   **Open with → Google Sheets**. Then **File → Make a copy**, name it `grading_m0_<initials>`
-   (lower-case, e.g. `grading_m0_acn`), and save it in **your own My Drive, not in
-   `lexroute-ph`**, so the other grader can't see it while you work.
+1. **Make your own copy, outside the shared folder.** Open a blank sheet at
+   [sheets.new](https://sheets.new) (it is created in your own My Drive). **File → Import →
+   Drive**, pick `lexroute-ph/data/grading_m0.csv`, set *Import location* to **Replace
+   spreadsheet**, **untick** *Convert text to numbers, dates, and formulas*, and click **Import
+   data**. Rename the sheet `grading_m0_<initials>` (lower-case, e.g. `grading_m0_acn`). Don't
+   use *Open with → Google Sheets* on the CSV: that puts a converted copy in the shared
+   `lexroute-ph/data/` folder, where the other grader can see it.
 2. **Make the long text readable.** Select columns B to H → **Format → Wrapping → Wrap**.
    **View → Freeze → 1 row** keeps the headers in view.
 3. **Add dropdowns** (once, before you start):
