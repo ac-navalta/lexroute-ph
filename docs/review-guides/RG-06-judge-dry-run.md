@@ -6,7 +6,33 @@
 | **Reviewed** | Your own copy of the grading sheet, `grading_m0_<initials>.csv`, made by run sheet [RS-16](../runsheets/RS-16-judge-dry-run.md) |
 | **Who** | Two members, each alone; a third member only to settle what the two can't agree on |
 | **Time** | About 2 hours each: 40 answers at about 3 minutes. Then about 20–30 minutes together to settle the splits |
-| **You need** | Excel, LibreOffice or Google Sheets. No code |
+| **You need** | Google Sheets (recommended, see *Filling it in*), or Excel or LibreOffice. No code |
+
+## Quick version
+
+About 2 hours, done alone. Don't discuss answers with the other grader until you've both
+finished. The sections below explain each step.
+
+1. **Make your private copy.** Go to [sheets.new](https://sheets.new) → **File → Import →
+   Drive** → `lexroute-ph/data/grading_m0.csv` → *Import location* **Replace spreadsheet**,
+   **untick** *Convert text to numbers, dates, and formulas* → **Import data**. Rename the sheet
+   `grading_m0_<your initials>`. Keep it in your own Drive, and don't use *Open with* on the CSV.
+2. **Add dropdowns.** Select **I2:L41** → **Data → Data validation → Dropdown**: `covered`,
+   `partial`, `missing`. Select **M2:M41** → Dropdown: `yes`, `no`.
+3. **Grade each row.** Read the points first. For each point:
+   - **covered**: stated correctly, in any words or language;
+   - **partial**: mentioned but vague or incomplete;
+   - **missing**: absent, or the answer says the *opposite*.
+
+   **legally_wrong** = `yes` if anything in the answer contradicts a point; else `no`. Also fill
+   **minutes** (your time on this answer) and your initials in **grader**.
+4. **Usual cases.** An answer starting `INSUFFICIENT:` → every point `missing`, legally_wrong
+   `no`. Ignore the `[CC-…]` citations and the closing disclaimer line.
+5. **When done.** **File → Download → Comma-separated values (.csv)** → rename to exactly
+   `grading_m0_<initials>.csv` → upload to `lexroute-ph/data/`.
+
+Don't open `grading_m0_key.csv` or each other's copy. A row you're unsure about: pick a grade
+and say why in `notes`. Disagreements are settled together afterwards (*Record*, step 3).
 
 ## Why this check matters
 
