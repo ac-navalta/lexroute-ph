@@ -6,7 +6,33 @@
 | **Reviewed** | Your own copy of the grading sheet, `grading_m0_<initials>.csv`, made by run sheet [RS-16](../runsheets/RS-16-judge-dry-run.md) |
 | **Who** | Two members, each alone; a third member only to settle what the two can't agree on |
 | **Time** | About 2 hours each: 40 answers at about 3 minutes. Then about 20–30 minutes together to settle the splits |
-| **You need** | Excel, LibreOffice or Google Sheets. No code |
+| **You need** | Google Sheets (recommended, see *Filling it in*), or Excel or LibreOffice. No code |
+
+## Quick version
+
+About 2 hours, done alone. Don't discuss answers with the other grader until you've both
+finished. The sections below explain each step.
+
+1. **Make your private copy.** Go to [sheets.new](https://sheets.new) → **File → Import →
+   Drive** → `lexroute-ph/data/grading_m0.csv` → *Import location* **Replace spreadsheet**,
+   **untick** *Convert text to numbers, dates, and formulas* → **Import data**. Rename the sheet
+   `grading_m0_<your initials>`. Keep it in your own Drive, and don't use *Open with* on the CSV.
+2. **Add dropdowns.** Select **I2:L41** → **Data → Data validation → Dropdown**: `covered`,
+   `partial`, `missing`. Select **M2:M41** → Dropdown: `yes`, `no`.
+3. **Grade each row.** Read the points first. For each point:
+   - **covered**: stated correctly, in any words or language;
+   - **partial**: mentioned but vague or incomplete;
+   - **missing**: absent, or the answer says the *opposite*.
+
+   **legally_wrong** = `yes` if anything in the answer contradicts a point; else `no`. Also fill
+   **minutes** (your time on this answer) and your initials in **grader**.
+4. **Usual cases.** An answer starting `INSUFFICIENT:` → every point `missing`, legally_wrong
+   `no`. Ignore the `[CC-…]` citations and the closing disclaimer line.
+5. **When done.** **File → Download → Comma-separated values (.csv)** → rename to exactly
+   `grading_m0_<initials>.csv` → upload to `lexroute-ph/data/`.
+
+Don't open `grading_m0_key.csv` or each other's copy. A row you're unsure about: pick a grade
+and say why in `notes`. Disagreements are settled together afterwards (*Record*, step 3).
 
 ## Why this check matters
 
@@ -46,6 +72,42 @@ One row per answer. Columns:
 | `minutes` | Minutes you spent on this answer, e.g. `3` or `2.5` | **Yes** |
 | `grader` | Your initials | **Yes** |
 | `notes` | Anything worth saying, especially when you were unsure | Optional |
+
+## Filling it in, step by step (added 2026-11-28)
+
+**Use Google Sheets** (recommended): it gives you dropdowns and saves the file in the right
+format. Excel works too (see the end of this section).
+
+1. **Make your own copy, outside the shared folder.** Open a blank sheet at
+   [sheets.new](https://sheets.new) (it is created in your own My Drive). **File → Import →
+   Drive**, pick `lexroute-ph/data/grading_m0.csv`, set *Import location* to **Replace
+   spreadsheet**, **untick** *Convert text to numbers, dates, and formulas*, and click **Import
+   data**. Rename the sheet `grading_m0_<initials>` (lower-case, e.g. `grading_m0_acn`). Don't
+   use *Open with → Google Sheets* on the CSV: that puts a converted copy in the shared
+   `lexroute-ph/data/` folder, where the other grader can see it.
+2. **Make the long text readable.** Select columns B to H → **Format → Wrapping → Wrap**.
+   **View → Freeze → 1 row** keeps the headers in view.
+3. **Add dropdowns** (once, before you start):
+   - Select **I2:L41** (`grade_1` to `grade_4`) → **Data → Data validation → Add rule** →
+     Criteria **Dropdown** → items `covered`, `partial`, `missing` → under *Advanced options*,
+     **Reject the input** → Done.
+   - Select **M2:M41** (`legally_wrong`) → the same, with items `yes`, `no`.
+   - Select **N2:N41** (`minutes`) → Criteria **Greater than** `0` → Reject the input.
+4. **Grade each row** (*The checks*, below). Leave a grade empty where its point is empty.
+   Put your initials in `grader` on every row.
+5. **Don't change** `answer_id` or any text in columns A to H. Some IDs are all digits (e.g.
+   `173714`); that's fine, just leave them.
+6. **When all 40 are done:** **File → Download → Comma-separated values (.csv)**. Rename the
+   download to exactly `grading_m0_<initials>.csv` (Google adds the sheet name; remove any
+   extra words) and upload it to Drive's `lexroute-ph/data/`.
+
+**Spelling, not capitals, matters.** The code reads `Covered`, `COVERED` and ` covered ` the
+same, and accepts minutes as `2.5` or `2,5`. A misspelling (`coverd`, `y`, an empty minutes
+cell) makes `report m0` refuse the copy and name the row, so it comes back to you to fix.
+
+**With Excel instead:** there are no dropdowns; type the words. Save with **File → Save As →
+CSV UTF-8 (Comma delimited)**, not plain "CSV (Comma delimited)", which can garble Filipino
+characters. Excel may show the all-digit IDs as numbers: don't edit that column.
 
 ## The checks
 
