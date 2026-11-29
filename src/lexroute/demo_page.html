@@ -201,6 +201,32 @@ a.cite:hover { box-shadow: inset 0 0 0 1px var(--rule-2); background: var(--rule
 .more dt { color: var(--muted); }
 .more dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
+/* Built-in samples and scores (Build specs: Built-in samples) */
+.samples-key { margin: 0 0 36px; }
+.samples-key .rule { margin: -4px 0 12px; color: var(--muted); font-size: 13.5px; max-width: 70ch; }
+.sample .tag { display: flex; align-items: center; gap: 6px; }
+.example .code { display: inline-grid; color: var(--on-route); }
+.stored { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.stored b { color: var(--ink-2); font-weight: 500; }
+.scores { margin-top: 20px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--raise); }
+.scores h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.scores h3 small { margin-left: 6px; font-weight: 400; color: var(--muted); }
+.scores dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: 14px; }
+.scores dt { color: var(--muted); }
+.scores dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.scores ul, .scores ol { margin: 0; padding-left: 18px; }
+.scores li { margin-bottom: 2px; }
+.scores .bad { color: var(--bad); font-weight: 500; }
+.scores .good { color: var(--ok); font-weight: 500; }
+.scores .nokey { margin: 10px 0 0; color: var(--ink-2); font-size: 14px; }
+.verdict { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--soft); }
+.verdict.v-covered { color: var(--ok); } .verdict.v-partial { color: var(--r2); } .verdict.v-missing { color: var(--bad); }
+.rerun { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 24px; }
+.rerun p { margin: 0; color: var(--muted); font-size: 14px; }
+.same { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 14px; font-weight: 500; }
+.same svg { width: 15px; height: 15px; }
+.same.yes { color: var(--ok); } .same.no { color: var(--r2); } .same.na { color: var(--muted); font-weight: 400; }
+
 /* Waiting and errors */
 .waiting { display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
 .waiting p { margin: 0 0 4px; color: var(--muted); font-size: 14.5px; font-variant-numeric: tabular-nums; }
@@ -450,9 +476,57 @@ function numbers(c) {
     el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
 }
 
-function reply(c, compare, prefix) {
+// The checks of each citation: in the corpus, and given to the model.
+function citeChecks(cites) {
+  if (!cites.length) return "No sources cited.";
+  return el("ul", {}, cites.map((x) => el("li", {}, el("b", { translate: "no" }, x.id), ": ",
+    x.exists === false ? el("span", { class: "bad" }, "not in the corpus")
+      : x.exists ? "in the corpus" : "not checked",
+    ", ", x.in_context ? "given to the model" : el("span", { class: "bad" }, "not given to the model"))));
+}
+const yesNo = (ok, yes, no) => el("span", { class: ok ? "good" : "bad" }, ok ? yes : no);
+const two = (x) => x == null ? null : x.toFixed(2);
+
+// A stored sample's scores (Build specs: Built-in samples, item 4).
+function scoresBox(S) {
+  const recall = S.recall_at_5 == null ? "None: no search, or no gold sources"
+    : `${two(S.recall_at_5)} at 5, ${two(S.recall_at_10)} at 10`;
+  const rows = [
+    ["Recall", recall],
+    ["Citations", citeChecks(S.citations)],
+    ["Answer points", el("ol", {}, S.points.map((p, i) =>
+      el("li", {}, p, S.points_verdicts[i] ? el("span", { class: `verdict v-${S.points_verdicts[i]}` }, S.points_verdicts[i]) : null)))],
+    ["Legally wrong", S.legally_wrong ? el("span", { class: "bad" }, "yes") : "no"],
+    ["Judge’s grade", yesNo(S.correct_judge, "Correct", "Not correct")],
+    ["People’s grade", S.correct_human == null ? "Not graded by people" : yesNo(S.correct_human, "Correct", "Not correct")],
+    S.tokens_in != null ? ["Tokens", `${S.tokens_in} in, ${S.tokens_out} out`] : null,
+  ].filter(Boolean);
+  return el("section", { class: "scores" },
+    el("h3", {}, "Scores", el("small", {}, "graded on this stored answer")),
+    el("dl", {}, rows.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
+}
+
+// A live answer has no answer key: only its citations can be checked (item 6).
+function liveBox(c, rerun) {
+  return el("section", { class: "scores" }, el("h3", {}, "Scores"),
+    el("dl", {}, el("dt", {}, "Citations"), el("dd", {}, citeChecks(c.answer.citations))),
+    el("p", { class: "nokey" }, rerun
+      ? "Recall and the grade belong to the stored answer above; this live answer is not graded."
+      : "No answer key: recall and the grade need a checked answer key, which only the study’s questions have."));
+}
+
+function sameLine(x) {
+  if (!x) return null;
+  if (x.why) return el("p", { class: "same na" }, `Not compared: ${x.why}.`);
+  return x.same ? el("p", { class: "same yes" }, icon(CHECK), "Same as the stored answer")
+    : el("p", { class: "same no" }, `Differs from the stored answer from character ${x.from}`);
+}
+
+function reply(c, compare, prefix, kind) {
   const box = el("article", { class: "reply" });
   if (compare) box.append(el("h3", { class: "cond" }, c.condition, " ", el("span", { translate: "no" }, c.model)));
+  if (c.stored) box.append(el("p", { class: "stored" }, el("b", {}, "Stored result"), ` · run ${c.stored.run_id}`));
+  if (c.compare) box.append(sameLine(c.compare));
   if (c.error) {
     box.append(el("div", { class: "error", role: "alert" }, icon(ALERT),
       el("span", {}, `This condition could not answer: ${c.error}. Ask again, or try another question.`)));
@@ -472,6 +546,7 @@ function reply(c, compare, prefix) {
     el("div", {}, answerBody(A.text, given, anchor), el("p", { class: "tally" }, tally)),
     sources(c, cited, prefix)));
   box.append(numbers(c));
+  box.append(kind === "stored" ? scoresBox(c.scores) : liveBox(c, kind === "rerun"));
   return box;
 }
 
@@ -487,10 +562,26 @@ function intro() {
     el("p", {}, "In English, Filipino or Taglish. A router reads each question and picks one of three ways to search the Civil Code and Supreme Court decisions; each answer shows which, and why."),
     el("ul", { class: "routes-key" }, ROUTES.map(([r, name, rule]) =>
       el("li", {}, code(r), el("span", {}, el("b", {}, name), " ", el("span", { class: "rule" }, rule))))),
+    el("div", { id: "samples-slot" }, samplesKey()),
     el("h3", {}, "Try one of these"),
     el("div", { class: "examples" }, EXAMPLES.map(([label, text]) => {
       const b = el("button", { class: "example", type: "button" }, el("b", {}, label), el("span", {}, text));
       b.addEventListener("click", () => ask(text));
+      return b;
+    })));
+}
+
+// The built-in samples: stored, scored answers drawn by a fixed rule (GET /samples).
+let SAMPLES = { rule: null, samples: [] };
+function samplesKey() {
+  if (!SAMPLES.samples.length) return null;
+  return el("section", { class: "samples-key" },
+    el("h3", {}, "Built-in samples, with every score"),
+    el("p", { class: "rule" }, SAMPLES.rule),
+    el("div", { class: "examples" }, SAMPLES.samples.map((s) => {
+      const b = el("button", { class: "example sample", type: "button" },
+        el("b", { class: "tag" }, `${s.sample}`, code(s.route), s.lang), el("span", {}, s.question));
+      b.addEventListener("click", () => showSample(s));
       return b;
     })));
 }
@@ -511,33 +602,66 @@ function listItem(n, text) {
 }
 
 let busy = false, n = 0;
-async function ask(text) {
-  text = text.trim();
-  if (!text || busy) return;
-  busy = true; n += 1; $("q").value = ""; grow(); sync();
+function newCase(text, label) {
+  n += 1;
   const id = `case-${n}`;
   const intro = $("intro"); if (intro) intro.remove();
+  const head = el("h2", { class: "q", id: `${id}-q` }, label ? `${label}: ${text}` : text);
+  const read = el("p", { class: "read", hidden: "" });
+  const section = el("section", { class: "case new", id, "aria-labelledby": `${id}-q` }, head, read);
+  $("cases").append(section); seen.observe(section);
+  return { id, section, read, codes: listItem(n, label ? `${label}: ${text}` : text) };
+}
+function showRead(read, conditions) {
+  const first = conditions.find((c) => c.language);
+  if (first) { read.textContent = readLine(first.language); read.hidden = false; }
+}
+
+// A stored sample opens at once, from the file; Run again live asks it again (item 5).
+function showSample(s) {
+  if (busy) return;
+  const { id, section, read, codes } = newCase(s.question, `${s.sample}, stored`);
+  showRead(read, s.conditions);
+  const compare = s.conditions.length > 1;
+  section.append(el("div", { class: "replies" + (compare ? " compare" : "") },
+    s.conditions.map((c, i) => reply(c, compare, `${id}-${i}`, "stored"))));
+  for (const c of s.conditions) codes.append(code(c.router.route, false));
+  const can = s.conditions.some((c) => c.rerun == null);
+  const row = el("div", { class: "rerun" });
+  if (can) {
+    const b = el("button", { class: "btn", type: "button" }, "Run again live");
+    b.addEventListener("click", () => ask(s.question, s.sample));
+    row.append(b);
+  }
+  for (const c of s.conditions.filter((c) => c.rerun != null)) {
+    row.append(el("p", {}, `${c.condition} can’t be run again here: ${c.rerun}.`));
+  }
+  section.append(row);
+  section.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
+}
+
+async function ask(text, sample) {
+  text = text.trim();
+  if (!text || busy) return;
+  busy = true; if (!sample) $("q").value = ""; grow(); sync();
+  const { id, section, read, codes } = newCase(text, sample ? `${sample}, live again` : null);
+  section.setAttribute("aria-busy", "true");
   const label = el("p", {}, "Answering… 0 s");
   const slot = el("div", { class: "waiting" }, label,
     el("div", { class: "line" }), el("div", { class: "line" }), el("div", { class: "line" }), el("div", { class: "line" }));
-  const head = el("h2", { class: "q", id: `${id}-q` }, text);
-  const read = el("p", { class: "read", hidden: "" });
-  const section = el("section", { class: "case new", id, "aria-labelledby": `${id}-q`, "aria-busy": "true" }, head, read, slot);
-  $("cases").append(section); seen.observe(section);
-  const codes = listItem(n, text);
+  section.append(slot);
   section.scrollIntoView({ block: "start", behavior: still() ? "auto" : "smooth" });
   const started = Date.now();
   const tick = setInterval(() => { label.textContent = `Answering… ${Math.round((Date.now() - started) / 1000)} s`; }, 1000);
   try {
     const res = await fetch("ask", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: text }) });
+      body: JSON.stringify(sample ? { sample } : { question: text }) });
     const data = await res.json().catch(() => ({ error: `the server replied ${res.status}` }));
     if (!res.ok) throw new Error(data.error || res.statusText);
     const compare = data.conditions.length > 1;
-    const first = data.conditions.find((c) => c.language);
-    if (first) { read.textContent = readLine(first.language); read.hidden = false; }
+    showRead(read, data.conditions);
     slot.replaceWith(el("div", { class: "replies" + (compare ? " compare" : "") },
-      data.conditions.map((c, i) => reply(c, compare, `${id}-${i}`))));
+      data.conditions.map((c, i) => reply(c, compare, `${id}-${i}`, sample ? "rerun" : "typed"))));
     for (const c of data.conditions) codes.append(code(c.error ? "none" : c.router.route, false));
   } catch (e) {
     slot.replaceWith(el("div", { class: "error", role: "alert" }, icon(ALERT),
@@ -573,6 +697,9 @@ $("new").addEventListener("click", () => {
   $("q").value = ""; grow(); sync(); $("thread").scrollTop = 0; $("q").focus();
 });
 $("cases").append(intro());
+fetch("samples").then((r) => r.json()).then((s) => {
+  SAMPLES = s; const slot = $("samples-slot"); if (slot) slot.replaceChildren(samplesKey() || "");
+}).catch(() => {});
 fetch("health").then((r) => r.json()).then((h) => {
   $("status").replaceChildren("Running ", el("b", {}, list(h.conditions)), " with ",
     el("b", { translate: "no" }, h.model), " on corpus ", el("b", {}, h.corpus));

@@ -67,6 +67,7 @@ lexroute-ph/
     pipeline.py           one question through the five stages; `run` and a demo both call it
     demo.py               the live demo: type a question, see each stage (calls pipeline.py)
     demo_page.html        the demo's web page (`demo --web`)
+    demo_samples.py       the demo's built-in samples: `sample demo` draws them; the page shows them
     questions/            plan.py  stage_a.py  stage_b.py  checks.py  report.py
                           overlap.py  codeswitch.py  words.py  split.py  sheet.py
     eval/                 retrieval.py  citations.py  answers.py
@@ -1364,7 +1365,7 @@ Versions below show `v0` (M0 scale); full scale uses `v1`.
 | P6.2 | `lexroute validity --split dev` | `validity_report.md` |
 | P6.4 | `lexroute check-runs --split test` | The run-check section |
 | Demo (no step) | `lexroute demo [--config configs/c5.yaml [--config …]] [--overlay configs/m0.yaml] [--model <key>] [--backend vllm\|api\|stub] [--question "…" [--question …]] [--web [--port 8000] [--samples data/demo_samples_<version>.jsonl]]` | Nothing: screen only, or a web page with `--web` |
-| Demo (no step) | `lexroute sample demo --version <v> --step <step> [--per-cell 2] [--conditions C1,C5]` | `data/demo_samples_<v>.jsonl`: the demo's built-in samples (added 2026-11-29) |
+| Demo (no step) | `lexroute sample demo --version <v> --step <step> [--per-cell 2] [--conditions C1,C5] [--model <key>]` | `data/demo_samples_<v>.jsonl`: the demo's built-in samples (added 2026-11-29) |
 
 `run` (decided 2026-11-13, P3.8):
 
@@ -1416,9 +1417,16 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
 
 **Built-in samples** (decided 2026-11-29, user: the defence shows every metric on built-in samples, and the panel may also type a question or a follow-up). The demo runs one model on one GPU (an H100 80 GB); the judge is not loaded beside it.
 
-1. **The file.** `lexroute sample demo` writes `data/demo_samples_<version>.jsonl` once (never overwritten), from scored runs only. It reads the registry rows of `--step` (as in *The M0.2 readings*, item 1), their run logs, and the score files of that version: `retrieval_<v>.csv`, `citations_<v>.csv`, `cost_<v>.csv` and `answers_<v>.csv`. It refuses when any of these is missing, and it reads seeds with `io.read_unsealed_seeds`. A test-split run has score files only after P7 (*Score files*), so test answers can be samples only after P7.
+1. **The file.** `lexroute sample demo` writes `data/demo_samples_<version>.jsonl` once (never overwritten), from scored runs only. It reads the registry rows of `--step` (as in *The M0.2 readings*, item 1), their run logs, and the score files of that version: `retrieval_<v>.csv`, `citations_<v>.csv`, `cost_<v>.csv`, `answers_<v>.csv` and the judge's call log `judge_calls_<v>.jsonl` (each point's verdict). It refuses when any of these is missing, and it reads seeds with `io.read_unsealed_seeds`. It checks each answer's citations again against this machine's corpus, and refuses when the counts differ from `citations_<v>.csv` (a score file made from another corpus). When a condition has a rerun in the step, its first run is used. A test-split run has score files only after P7 (*Score files*), so test answers can be samples only after P7.
 2. **The draw, not a pick.** The pool is every in-scope seed whose English and Filipino answers have a judge grade under every `--conditions` condition (default C1 and C5) for one generator. The cells are C5's route (R1, R2, R3) × the language of the question C5 answered. Take `--per-cell` seeds per cell (default 2; 12 at most). Within each cell, sort the pool by question version and seed ID, shuffle it with the project seed (2026) and take the first. One generator is used: `--model`, or by default the one with the most judged seeds. A cell with too few seeds is filled as far as it goes, and the command says so. Whatever each sample's grade is, it is kept. The file records the rule and the seed, and the page shows the rule, so nobody can say the samples were chosen to look good.
-3. **A line per sample and condition:** `sample` (`S01`…), `question_id`, `seed_id`, `lang`, `level`, `condition`, `run_id`, `generator`, `index_version`, `code_tag`, the run log line as logged (features, route, queries, retrieved, context, answer, tokens, times), `recall_at_5`, `recall_at_10`, the citation checks (`exists`, `in_context` per ID), `points` (the seed's answer points, no source IDs), the judge's `points_verdicts`, `legally_wrong` and `correct_judge`, and `correct_human` (the settled grade, or null). The `points` and `correct_human` are copied only on the laptop, the one place grading files are kept.
+3. **A line per sample and condition** (C5's line last):
+   - who and what: `sample` (`S01`…), `question_id`, `seed_id`, `questions_version`, `lang`, `level`, `route` (C5's), `question` (as the run logged it), `condition`, `run_id`, `generator`, `index_version`, `code_tag`;
+   - how it was drawn: `draw` (the rule in words) and `draw_seed`;
+   - `log`: the run log line as logged;
+   - `stages`: the page's stages, rebuilt from the log line by `demo_samples.rebuild`. The lists are as logged, fused as the run fused them, and the context units are as logged, so a stored answer looks exactly like a live one;
+   - `scores`: `recall_at_5`, `recall_at_10`, `citations` (`id`, `exists`, `in_context` each), `points` (the seed's answer points, no source IDs), `points_verdicts` (the judge's, in point order), `legally_wrong`, `correct_judge`, `correct_human`, `tokens_in`, `tokens_out` (thinking included).
+
+   `correct_human` comes from `answers_<v>.csv`, or else from the settled copy through the key (as `report m0` reads them), so it is filled only where the grading files are: the laptop. It is null for an answer outside the dry run's 40.
 4. **On the page** (`--web --samples <file>`): the empty page shows the samples as buttons (`S01 · R2 · Filipino`) above RS-14's six examples. A sample opens at once, from the file, in the same layout as a live answer, headed *Stored result · run <run_id>*. It adds a **Scores** box under each condition's answer:
    - Recall@5 and @10;
    - every citation's checks;
@@ -1426,9 +1434,9 @@ Cost       2 LLM calls · 4 searches · router 3 ms · total 15.8 s
    - *legally wrong*: yes or no;
    - the judge's grade (correct or not);
    - the people's grade, where there is one.
-5. **Run again live.** A button under a stored result answers the same question again, live, with the loaded model, and shows the new answer beside the stored one. Under it, one line: *Same as the stored answer*, or *Differs from character N* (`first_difference`, as in *The M0.2 readings*, item 7). The Scores box stays with the stored answer, marked *graded on the stored answer*. Greedy decoding usually repeats itself, but not always (M0.1: Gemma repeated 114 of 116 answers within one load), so the page reports what happened instead of promising a match. The button appears only when the loaded condition, generator and `index_version` match the sample's run. Otherwise it is replaced by one line saying which of them differs.
+5. **Run again live.** A button under a stored result answers the same question again, live, with the loaded model, and shows the new answer as a new section below the stored one. At the top of each condition's answer, one line: *Same as the stored answer*, or *Differs from character N* (`first_difference`, as in *The M0.2 readings*, item 7). The Scores box stays with the stored answer, marked *graded on the stored answer*. Greedy decoding usually repeats itself, but not always (M0.1: Gemma repeated 114 of 116 answers within one load), so the page reports what happened instead of promising a match. The button appears only when the loaded condition, generator and `index_version` match the sample's run. Otherwise it is replaced by one line saying which of them differs.
 6. **A typed question or follow-up** is answered live, as before: route and reason, sources, answer, each citation's checks, any abstention, time, model calls and tokens. Its Scores box shows the citation checks and, in place of the rest: *No answer key: recall and the grade need a checked answer key, which only the study's questions have.* No grade is invented for it. Each question is still answered on its own, as the line under the box says: a follow-up is a new question.
-7. **It still writes nothing.** The samples file is read, never written, by `demo`; a live answer is not thesis data. `POST /ask` takes an optional `"sample": "S01"` to re-run a sample. `GET /samples` lists them, and `GET /health` adds `"samples": N`.
+7. **It still writes nothing.** The samples file is read, never written, by `demo`; a live answer is not thesis data. `POST /ask` takes an optional `"sample": "S01"` to re-run a sample: it asks the sample's question with the language and question ID its run used, and each condition's reply gets `compare` (`{"same": true}`, `{"same": false, "from": N}` or `{"why": "…"}`). `GET /samples` returns the rule and every sample with its stored stages, `scores`, `stored` (run ID, code tag) and `rerun` (null, or why it can't be asked again here). `GET /health` adds `"samples": N`. A citation in any answer's stages also says whether it `exists` in the loaded corpus (null when no corpus is loaded, as for C0). `--samples` needs `--web`; the Colab notebook takes it as `SAMPLES`.
 
 **Scoring and analysis**
 

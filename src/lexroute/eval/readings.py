@@ -245,7 +245,7 @@ FIXED = {"R1": "C2", "R2": "C3", "R3": "C4"}  # the fixed-route condition for ea
 ROUTES = ("R1", "R2", "R3")
 
 
-def _features(raw: dict) -> QueryFeatures:
+def logged_features(raw: dict) -> QueryFeatures:
     """The query features back from a log line's `features` (`Features.as_dict`: `qtype` as
     one-hot `qtype_*` columns; the matched words are not logged, and the rule doesn't read
     them)."""
@@ -317,7 +317,7 @@ def router_section(
             if not x.features:
                 bad.append(f"{qv}:{q} (no features)")
                 continue
-            f = _features(x.features)
+            f = logged_features(x.features)
             many = f.n_connectives >= router.COMPLEX_CONNECTIVES
             long = f.n_tokens >= router.COMPLEX_TOKENS
             if x.route == "R3" and (many or long):

@@ -391,6 +391,13 @@ COMMANDS: tuple[Command, ...] = (
                 {"action": "store_true", "help": "serve the demo as a web page instead"},
             ),
             Arg(("--port",), {"type": int, "default": 8000, "help": "the page's port (8000)"}),
+            Arg(
+                ("--samples",),
+                {
+                    "help": "data/demo_samples_<version>.jsonl: built-in samples on the page "
+                    "(with --web)"
+                },
+            ),
         ),
         handler="demo",
     ),
@@ -489,6 +496,22 @@ COMMANDS: tuple[Command, ...] = (
             Arg(("--conditions",), {"default": "C1,C5", "help": "comma-separated (C1,C5)"}),
         ),
         handler="sample_grading",
+    ),
+    Command(
+        ("sample", "demo"),
+        "demo",
+        "draw the demo's built-in samples from scored runs (writes them once)",
+        (
+            Arg(("--version",), {"required": True, "help": "the score files' version (m0)"}),
+            Arg(("--step",), {"required": True, "help": "the runs' step (M0.1)"}),
+            Arg(
+                ("--per-cell",),
+                {"type": int, "default": 2, "help": "questions per route and language (2)"},
+            ),
+            Arg(("--conditions",), {"default": "C1,C5", "help": "comma-separated (C1,C5)"}),
+            Arg(("--model",), {"help": "the generator (default: the one with most judged)"}),
+        ),
+        handler="sample_demo",
     ),
     Command(("oracle",), "P7.8", "derive the C8 oracle rows", (VERSION_OPT,)),
     *(
@@ -1524,6 +1547,7 @@ def _run(ns: argparse.Namespace) -> int:
 def _demo(ns: argparse.Namespace) -> int:
     from lexroute import demo, pipeline
     from lexroute.config import ConfigError
+    from lexroute.demo_samples import SampleError
     from lexroute.llm import LLMError
     from lexroute.llm.families import FamilyError
     from lexroute.routes import RouteError
@@ -1531,6 +1555,10 @@ def _demo(ns: argparse.Namespace) -> int:
     configs = ns.config or [demo.DEFAULT_CONFIG]
     if ns.web and ns.question:
         print("lexroute demo: --web takes its questions on the page, not --question",
+              file=sys.stderr)  # fmt: skip
+        return 1
+    if ns.samples and not ns.web:
+        print("lexroute demo: --samples shows them on the page, so it needs --web",
               file=sys.stderr)  # fmt: skip
         return 1
     if ns.dry_run:
@@ -1543,9 +1571,11 @@ def _demo(ns: argparse.Namespace) -> int:
         print(text, flush=True)
 
     try:
-        d = demo.Demo(configs, overlay=ns.overlay, model=ns.model, backend=ns.backend)
+        d = demo.Demo(
+            configs, overlay=ns.overlay, model=ns.model, backend=ns.backend, samples=ns.samples
+        )
     except (ConfigError, pipeline.RunError, FamilyError, LLMError, RouteError, KeyError,
-            ValueError, FileNotFoundError) as e:  # fmt: skip
+            ValueError, FileNotFoundError, SampleError) as e:  # fmt: skip
         print(f"lexroute demo: {e}", file=sys.stderr)
         return 1
     try:
@@ -1637,6 +1667,26 @@ def _sample_grading(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _sample_demo(ns: argparse.Namespace) -> int:
+    from lexroute import demo_samples
+
+    conditions = [c.strip() for c in ns.conditions.split(",") if c.strip()]
+    if ns.dry_run:
+        print(
+            f"would read runs/registry.csv, the {ns.step} logs of {', '.join(conditions)} and "
+            f"the {ns.version} score files; write data/demo_samples_{ns.version}.jsonl"
+        )
+        return 0
+    try:
+        demo_samples.write_samples(
+            ns.version, ns.step, per_cell=ns.per_cell, conditions=conditions, model=ns.model
+        )
+    except (demo_samples.SampleError, FileNotFoundError) as e:
+        print(f"lexroute sample demo: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _report_m0(ns: argparse.Namespace) -> int:
     from lexroute.eval import readings, scoring
 
@@ -1661,6 +1711,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "score_runs": _score_runs,
     "report_m0": _report_m0,
     "sample_grading": _sample_grading,
+    "sample_demo": _sample_demo,
     "score_answers": _score_answers,
     "scrape_statutes": _scrape_statutes,
     "scrape_decisions": _scrape_decisions,
