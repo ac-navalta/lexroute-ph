@@ -63,22 +63,19 @@ common way new AWS accounts run up bills.
 machines) must be among them. Note the expiry date in your report: the full-scale budget
 depends on it.
 
-### 3. Choose the region
+### 3. The region: Sydney (`ap-southeast-2`)
 
-A *region* is where the machine physically runs. The GPU type the study uses (`g7e.2xlarge`,
-one RTX PRO 6000 96 GB) is only offered in some regions, and the quota (step 5) is per region,
-so pick the region first and use the same one in every step.
+A *region* is where the machine physically runs. In the new AWS experience every project is
+held to **one Region, set by your contact address**: for this account, **Asia Pacific (Sydney)
+`ap-southeast-2`**. An AWS-managed policy refuses other Regions (a test launch in `us-east-1` was
+refused on 2026-11-28). The study's GPU is the **H100 80 GB** (`p5.4xlarge`), which Sydney offers
+(Evidence, *GPU provider for full scale*).
 
-1. Top right, next to your name: the region menu. Start with **US East (N. Virginia)
-   `us-east-1`**.
-2. **EC2 → Instance types** (left menu) → search `g7e.2xlarge`.
+1. Top right, next to your name: the region menu shows **Asia Pacific (Sydney)**.
+2. **EC2 → Instance types** (left menu) → search `p5.4xlarge`.
 
-**Expect** one row, `g7e.2xlarge`, 8 vCPUs, 1 GPU. If the search finds nothing, try the next
-region in the menu (**US West (Oregon) `us-west-2`**, then **US East (Ohio) `us-east-2`**) until
-it appears. Distance doesn't matter: you only send commands to the machine.
-
-Write the region code (e.g. `us-east-1`) in your report. **Every later step, and RS-17, uses this
-region.** If the console ever shows an empty list of your things, check the region menu first.
+**Expect** one row, `p5.4xlarge`, 16 vCPUs, 1 GPU. **Every later step, and RS-17, uses Sydney.**
+If the console ever shows an empty list of your things, check the region menu first.
 
 ### 4. The budget alert
 
@@ -97,18 +94,19 @@ not on what you pay. If you can't find the option, leave it and say so in the re
 
 ### 5. Request the GPU quota (then wait)
 
-Quotas are counted in **vCPUs**. One `g7e.2xlarge` has 8, so the study needs 8.
+Quotas are counted in **vCPUs**. One `p5.4xlarge` has 16, so the study needs 16. The H100 is a
+**P** machine (not *G and VT*).
 
 1. **Service Quotas** (search it in the top bar) → **AWS services → Amazon Elastic Compute
-   Cloud (Amazon EC2)**.
-2. Search `G and VT`. There are two rows:
-   - **Running On-Demand G and VT instances**
-   - **All G and VT Spot Instance Requests**
-3. For **each**: click it → **Request increase at account level** → new value **8** →
+   Cloud (Amazon EC2)**. Check the region menu reads **Sydney**.
+2. Search `P instances`. There are two rows:
+   - **Running On-Demand P instances**
+   - **All P Spot Instance Requests**
+3. For **each**: click it → **Request increase at account level** → new value **16** →
    **Request**. If a form asks why, write:
 
-   > University thesis (Philippine civil-law question answering). One g7e.2xlarge for a few hours
-   > at a time, to run an open-source language model as an evaluator. A budget alert is set.
+   > University thesis (Philippine civil-law question answering). One p5.4xlarge (1x H100) for a
+   > few hours at a time, to run open-source language models for evaluation. A budget alert is set.
 
 **Expect** both requests under **Quota request history** as *Pending*, later *Approved* (AWS
 sends an email). A new account can be approved for less, or only one of the two: write what you
@@ -172,8 +170,8 @@ driver already installed). Find its exact name now, so the launch is quick.
 Ubuntu one (22.04 or newer) with the newest date, published by Amazon (not a Marketplace
 seller). Write its name and AMI ID (`ami-…`) in your report.
 
-The GPU is new (NVIDIA Blackwell), so it needs a recent driver: the newest image is the one to
-use. RS-17 step 2 checks that the GPU shows up.
+The newest image has the newest driver and CUDA, which the vLLM version we install expects for the
+H100. RS-17 step 2 checks that the GPU shows up.
 
 ### 9. The terms check (a person, not Claude)
 
@@ -228,7 +226,7 @@ Never paste it into Drive, a file in the repository, or a chat.
 0. The project `lexroute-ph` is *Active*, the credit covers it, and every later step was done inside it.
 1. MFA is on for the root sign-in.
 2. The credit is listed, EC2 is covered, and you noted its expiry.
-3. `g7e.2xlarge` is offered in the region you wrote down.
+3. `p5.4xlarge` is listed in Sydney.
 4. The budget `lexroute-monthly` exists, with your email.
 5. Both quota requests are in the history (and their status).
 6. `lexroute-judge.pem` is in `$HOME\.ssh\`, readable only by you.
@@ -239,9 +237,9 @@ Never paste it into Drive, a file in the repository, or a chat.
 
 ## If something doesn't match
 
-- `g7e.2xlarge` isn't offered in any US region: report it. The fallback card is decided at
-  M0.3 (Evidence, *GPU provider for full scale*); don't pick another GPU yourself.
-- The quota is refused, or approved below 8: report what AWS wrote. Don't open more requests.
+- `p5.4xlarge` isn't listed in Sydney: report it; don't pick another GPU yourself (Evidence,
+  *GPU provider for full scale*).
+- The quota is refused, or approved below 16: report what AWS wrote. Don't open more requests.
 - `ssh` says `UNPROTECTED PRIVATE KEY FILE`: run the two `icacls` commands in step 6 again.
 - `ssh` hangs and times out: step 7's address is out of date (*My IP* again).
 - Anything appears on the bill before RS-17: report it the same day.

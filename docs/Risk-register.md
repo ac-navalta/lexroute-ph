@@ -26,7 +26,7 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 | R10 | Citation links are wrong or missing (never measured; "NCC" was missed) | Medium × medium | Data lead | RG-05 (30 links, 10 decisions); NCC read from the next ingest | Gate G1 (v1) | Open |
 | R11 | Dev (120 questions) is over-read by many pilots | Medium × medium | Pipeline lead | Candidates written before the numbers; a default is kept unless beaten by more than the paired half-width; 10 out-of-scope seeds in dev | Gate G4 | Mitigated |
 | R12 | One model wrote every question (MiniMax M3 not payable) | Medium × medium | Questions lead | MiniMax may qualify until full-scale P2.1; otherwise stated as a limitation and P8.5's per-writer check is dropped | Full-scale P2.1 | Open |
-| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$500 credit; 2026-11-22), with one GPU type per comparison; M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
+| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$500 credit; 2026-11-22), with one GPU type per comparison, the H100 80 GB on both (2026-11-29); M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
 | R14 | A run's inputs cannot be traced (pip ignores the lockfile; the seed file is rewritten; a resume mixes versions) | Low × high | Pipeline lead | The run manifest; question text in every log line; resume refused on any change (2026-11-15) | — | **Closed** |
 | R15 | Two Colab sessions write the same registry on Drive | Low × high | Pipeline lead | One session at a time (CONVENTIONS); a new run refuses an unknown log file | Every run sheet | Mitigated |
 | R16 | The judge misreads Filipino, or favours a family | Medium × high | Pipeline lead | The κ bars at P4.4 with a separate Filipino bar; the role-family rule in code; the human sample as a bias check | Gate G4 | Open |
@@ -37,6 +37,16 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 | R21 | Annotators take part without the university's ethics clearance or written consent | Low × high | Questions lead | ETHICS.md, *People who review and grade*: check the requirement before the first annotation | Before P2.8 | Open |
 
 ## Revisions
+
+- **2026-11-29.** R13: the proposed RTX PRO 6000 can't be had on AWS. The AWS account (new AWS
+  experience) is held to Sydney by an AWS-managed policy (a `us-east-1` dry run was refused),
+  and Sydney's only single GPU big enough is the H100 (`p5.4xlarge`, 80 GB; US$8.944/h on demand,
+  US$3.94–6.07/h spot). Google Cloud offers a single H100 in Singapore and Melbourne (Spot or
+  Flex-start only). The card is now the H100 80 GB on both clouds (user); AWS's advanced features
+  (US Regions, RTX PRO 6000) were declined for now as irreversible. The Google credit becomes a
+  teammate's trial: the user's own account has billing accounts and doesn't qualify. Next: AWS
+  P-instance quota in Sydney (16 vCPUs, on-demand and spot); the M0 judge on `p5.4xlarge` (RS-17);
+  M0.3 writes the budget in H100-hours.
 
 - **2026-11-23.** R2 and R4, from the M0 run's logs (RS-15, run by Claude at the user's request; `scores/m0_readings_m0.md` on Drive). **R2, more exposed than thought:** gold-statute Recall@5 over the 106 in-scope questions is 0.20 under C1 (dense only) and 0.15 under C2 (hybrid), the same for all three models; Recall@10 0.32 / 0.25 (C1, EN / FIL) and 0.22 / 0.21 (C2). The hybrid list ranks gold *lower* than dense alone. The best route is R2's rewrite (C3: 0.26, 0.33 with Gemma's rewrites). Under C1 and C2, 26–34% of in-scope answers say the sources don't cover the question. Every out-of-scope question was declined by C1–C5, but C0 (closed book) declined 1 of 30. Status stays Open; M0.3 decides whether P4.2 (separate statute and passage lists, a larger budget) comes before anything else. **R4, as RS-11 said:** always-R3 (C4) takes 1.22× (SEA-LION, Qwen) to 1.57× (Gemma) the seconds of always-R1 (C2), with twice the model calls and input tokens within 4%; C2's two identical runs differ by at most 0.2 s per question. The M0 gate decides whether H2's cost claim is a test or a description.
 
