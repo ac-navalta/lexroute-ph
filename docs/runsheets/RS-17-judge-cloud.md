@@ -6,16 +6,16 @@
 | **Produces** | `scores/judge_calls_m0-timing.jsonl` and `scores/answers_m0-timing.csv` (the timing sample); then `scores/judge_calls_m0.jsonl` and `scores/answers_m0.csv` (every M0 answer). Copied back to the laptop and Drive; never in git |
 | **Who** | The pipeline lead, with the AWS account |
 | **Time** | About 30 minutes to set up and time; then, if the stop rule says go, the full run (the timing sample tells you how long: at most 4 hours by the rule); 15 minutes to copy back and shut down |
-| **Cost** | GPU rent only. `g7e.2xlarge` about US$1.4–1.5/h on spot, about US$3.36/h on demand (price trackers, 2026-11-22). The stop rule keeps the full run at or under 4 GPU hours |
+| **Cost** | GPU rent only, paid by the AWS credit. `p5.4xlarge` (1× H100 80 GB) in Sydney: US$3.94–6.07/h on spot (by zone; `ap-southeast-2c` was cheapest), US$8.944/h on demand (AWS, 2026-11-28). The stop rule keeps the full run at or under 4 GPU hours: about US$16–24 on spot, about US$36 on demand |
 | **Written for** | Tag `m0-m0.2a` (made on `main` after the M0.2 PRs merge; see *Before you start*) |
-| **You need** | RS-18 done (the AWS account set up): the AWS GPU quota approved (8 vCPUs, G and VT); a budget alert on the account; the AWS terms checked in ETHICS.md (*Cloud GPU providers*); the key pair `lexroute-judge.pem` on the laptop and the security group `lexroute-ssh`; RS-15 done on the laptop (the M0.1 logs in `runs\`) |
+| **You need** | RS-18 done (the AWS account set up): the AWS GPU quota approved in Sydney (16 vCPUs, P instances); a budget alert on the account; the AWS terms checked in ETHICS.md (*Cloud GPU providers*); the key pair `lexroute-judge.pem` on the laptop and the security group `lexroute-ssh`; RS-15 done on the laptop (the M0.1 logs in `runs\`) |
 
 ## What this run does
 
 Muse Glimmer 30B, the judge, reads every answer of the M0 run with its seed's key points and
 says, for each point, covered, partial or missing, and whether anything is legally wrong. It runs
-on one rented GPU (an RTX PRO 6000, 96 GB) on AWS, because Colab is out of units and can't give
-a G4. You first grade **64 answers** to measure the speed, check the replies by eye, and apply a
+on one rented GPU (an H100, 80 GB) on AWS in Sydney, the study's card on both clouds (Evidence,
+*GPU provider for full scale*). You first grade **64 answers** to measure the speed, check the replies by eye, and apply a
 stop rule written here in advance. Only if the rule says go do you grade all **2,436**. The call
 log saves every prompt and reply after each batch of 64, so a dropped session resumes where it
 stopped.
@@ -85,12 +85,13 @@ The timing sample prints `… s per answer`. The full run is 2,436 answers, so:
 1. Inside the AWS project **`lexroute-ph`** (RS-18 step 0; check the account name at the top right), in the region where the quota was approved (RS-18 step 3): **EC2 → Launch instance**.
 2. Name `lexroute-judge`. Image: the **AWS Deep Learning AMI** RS-18 step 8 noted (Ubuntu,
    "OSS Nvidia Driver"; if a newer one is listed now, take the newest).
-3. Instance type **`g7e.2xlarge`**. Key pair **`lexroute-judge`**. Network settings: **Select
+3. Instance type **`p5.4xlarge`**. Key pair **`lexroute-judge`**. Network settings: **Select
    existing security group** → **`lexroute-ssh`** (RS-18 step 7; if your address changed, set
    its source to *My IP* again first).
 4. Storage: the root volume at **200 GB** gp3 (the model is about 60 GB, plus vLLM's caches).
 5. **Spot (decided: spot if the quota covers it):** Advanced details → Purchasing option → Spot
-   instances; request type **persistent**, interruption behaviour **stop** (so an interruption
+   instances; request type **persistent**, interruption behaviour **stop**; if the launch page lets you
+   pick a subnet, choose one in **`ap-southeast-2c`** (the cheapest spot zone on 2026-11-28) (so an interruption
    keeps the disk and the call log; then you start the machine again and resume). If spot isn't
    offered or won't start, use on-demand.
 6. Launch. Note its public address.
@@ -109,7 +110,7 @@ On the machine:
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 ```
 
-**Expect** one line with **RTX PRO 6000** in the name and about 96 GB of memory. Anything else:
+**Expect** one line with **H100** in the name and about 80 GB of memory (e.g. `NVIDIA H100 80GB HBM3, 81559 MiB`). Anything else:
 stop (step 9) and report the line.
 
 ```bash
@@ -291,7 +292,7 @@ files) are there, then copy them to Drive's `lexroute-ph/scores/`.
 
 ## Checks
 
-1. The GPU line names an RTX PRO 6000 (step 2), and the install line names `m0-m0.2a` (step 3).
+1. The GPU line names an H100 with about 80 GB (step 2), and the install line names `m0-m0.2a` (step 3).
 2. The timing sample: the five replies are the JSON the prompt asks for, and the verdicts match
    them; few left out (3 of 64 or fewer).
 3. The stop rule was applied as written, and the number it read is in the report.
