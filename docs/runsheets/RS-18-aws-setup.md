@@ -170,8 +170,8 @@ driver already installed). Find its exact name now, so the launch is quick.
 Ubuntu one (22.04 or newer) with the newest date, published by Amazon (not a Marketplace
 seller). Write its name and AMI ID (`ami-…`) in your report.
 
-The GPU is new (NVIDIA Blackwell), so it needs a recent driver: the newest image is the one to
-use. RS-17 step 2 checks that the GPU shows up.
+The newest image has the newest driver and CUDA, which the vLLM version we install expects for the
+H100. RS-17 step 2 checks that the GPU shows up.
 
 ### 9. The terms check (a person, not Claude)
 
