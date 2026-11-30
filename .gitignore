@@ -1,6 +1,10 @@
 # Secrets
 .env
 
+# Personal, per-machine Claude Code files (never committed): local rules, MCP servers
+CLAUDE.local.md
+.mcp.json
+
 # Python
 __pycache__/
 *.py[cod]
