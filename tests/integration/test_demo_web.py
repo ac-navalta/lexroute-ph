@@ -115,6 +115,7 @@ def test_the_page_and_health(serve):
         "conditions": ["C5"],
         "model": "gemma-4-31b",
         "corpus": "vt",
+        "samples": 0,
     }
 
 
@@ -142,7 +143,7 @@ def test_c5_stages_by_hand(serve, tmp_path):
     assert top["snippet"].startswith("The kidu of a rupati") and top["snippet"].endswith("…")
     assert top["found_by"] == [{"list": "bm25", "rank": 1}, {"list": "dense", "rank": 1}]
     assert c["context"] == {"statutes": 5, "passages": 3, "evidence": 1.0, "abstained": False}
-    assert c["answer"]["citations"] == [{"id": "CC-9001", "in_context": True}]
+    assert c["answer"]["citations"] == [{"id": "CC-9001", "in_context": True, "exists": True}]
     assert c["answer"]["text"].endswith("This is legal information, not legal advice.")
     assert c["cost"]["llm_calls"] == 1 and c["cost"]["searches"] == 2
 
@@ -197,7 +198,7 @@ def test_a_failed_condition_shows_its_error_and_the_rest_answer(serve, monkeypat
 def test_an_unexpected_error_is_sent_to_the_page(serve, monkeypatch):
     base = serve("c5")
 
-    def boom(self, text):
+    def boom(self, text, sample=None):
         raise RuntimeError("the GPU went away")
 
     monkeypatch.setattr(demo.Demo, "ask_json", boom)

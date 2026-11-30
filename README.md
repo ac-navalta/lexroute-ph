@@ -35,6 +35,7 @@ prompts/        the prompt files (Stage A and B, the checks, …), shipped insid
 src/lexroute/   the program, one command: lexroute
 tests/          automatic checks, saved LawPhil pages, a fake mini-library
 notebooks/      thin Colab notebooks
+tools/          one-off helpers run by hand (the AWS GPU survey)
 docs/           design, specs, runbooks, run sheets, review guides, cards, progress
 .github/        CI and the report forms
 runs/           only registry.csv is committed

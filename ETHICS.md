@@ -49,12 +49,12 @@ Colab could not hand out a G4 reliably (RS-12b, 2026-11-21), so full-scale GPU w
 
 | Provider | What runs there | Copied onto the machine's disk | Terms / data processing | Checked by, on |
 | --- | --- | --- | --- | --- |
-| Amazon Web Services (EC2) | `lexroute` at a git tag, on one H100 80 GB machine (`p5.4xlarge`, Sydney; changed 2026-11-29 from the RTX PRO 6000, which this account can't reach) | The corpus, indexes and questions from Drive; the run logs it writes (copied back to Drive) | [AWS Customer Agreement](https://aws.amazon.com/agreement/); [AWS data privacy](https://aws.amazon.com/compliance/data-privacy/) | **To check before the first run: a person confirms** |
-| Google Cloud (Compute Engine) | The same, on one H100 80 GB machine (`a3-highgpu-1g`, Singapore or Melbourne; Spot or Flex-start) | The same | [Google Cloud terms](https://cloud.google.com/terms); [Cloud data processing addendum](https://cloud.google.com/terms/data-processing-addendum) | **To check before the first run: a person confirms** |
+| Amazon Web Services (EC2) | `lexroute` at a git tag, on one RTX PRO 6000 96 GB machine (`g7e.4xlarge`, `us-east-1`; `us-east-2` as the backup; decided 2026-11-30 after the account's advanced features were activated, replacing the H100 in Sydney of 2026-11-29) | The corpus, indexes and questions from Drive; the run logs it writes (copied back to Drive) | [AWS Customer Agreement](https://aws.amazon.com/agreement/); [AWS data privacy](https://aws.amazon.com/compliance/data-privacy/) | **To check before the first run: a person confirms** |
+| Google Cloud (Compute Engine) | The same, on one RTX PRO 6000 machine (G4, Singapore; the machine type and zone confirmed when the trial is claimed) | The same | [Google Cloud terms](https://cloud.google.com/terms); [Cloud data processing addendum](https://cloud.google.com/terms/data-processing-addendum) | **To check before the first run: a person confirms** |
 
 - **What is copied is what Drive already holds:** public law text, published decision passages, synthetic questions with fake personas, and our own logs. No reviewer's or annotator's personal data goes onto a machine.
 - **Machines are stopped and their disks deleted after each session** (the cloud run sheet ends with that step and a check). Logs live on Drive, as now.
-- **Spending guard:** a budget alert on each account before any machine starts.
+- **Spending guard:** a budget alert on each account before any machine starts. Since AWS's advanced features were activated (2026-11-30), the AWS account can't have a spend limit, so its budget alert is the only guard.
 
 ## Personal data
 

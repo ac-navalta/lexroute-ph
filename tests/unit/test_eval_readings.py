@@ -431,7 +431,7 @@ def test_features_come_back_from_the_log_as_the_router_read_them():
     for qtype in ("definition", "other"):
         q = QueryFeatures(lang="fil", cs_ratio=0.2, n_tokens=8, n_clauses=2, n_connectives=1,
                           n_legal_terms=3, has_article_ref=True, qtype=qtype)  # fmt: skip
-        assert readings._features(Features(q).as_dict()) == q
+        assert readings.logged_features(Features(q).as_dict()) == q
 
 
 def test_first_difference():

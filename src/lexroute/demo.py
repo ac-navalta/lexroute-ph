@@ -14,13 +14,14 @@ from __future__ import annotations
 import json
 import textwrap
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
 
 from lexroute.config import Config, load_config, require_runnable
+from lexroute.eval.readings import first_difference
 from lexroute.features import QueryFeatures, detect_lang, query_features
 from lexroute.generate import Generator, make_generator
 from lexroute.llm import LLMError
@@ -28,7 +29,7 @@ from lexroute.llm.families import ModelEntry
 from lexroute.pipeline import DATA, Data, Pipeline, QuestionResult, _overrides, load_data
 from lexroute.router import Choice
 from lexroute.routes import RouteError
-from lexroute.schemas import StatuteUnit
+from lexroute.schemas import DecisionPassage, StatuteUnit
 
 DEFAULT_CONFIG = "configs/c5.yaml"
 DEFAULT_OVERLAY = "configs/m0.yaml"
@@ -62,7 +63,11 @@ class Demo:
         data_dir: Path = DATA,
         models: dict[str, ModelEntry] | None = None,
         engine: object | None = None,
+        samples: str | Path | None = None,
     ):
+        from lexroute.demo_samples import read_samples
+
+        stored = read_samples(Path(samples)) if samples is not None else []
         loaded = [
             load_config(p, overlay=overlay, overrides=_overrides(model, backend)).config
             for p in config_paths
@@ -87,6 +92,9 @@ class Demo:
             self.conditions.append(_Condition(c, Pipeline(c, Generator(shared.backend, c), data)))
         self.model = shared.model
         self.n = 0
+        self.samples: dict[str, list[dict]] = {}
+        for x in stored:
+            self.samples.setdefault(x["sample"], []).append(x)
 
     def ready_line(self) -> str:
         names = ", ".join(str(c.cfg.condition) for c in self.conditions)
@@ -99,11 +107,14 @@ class Demo:
     def corpus(self) -> str:
         return next((c.cfg.corpus_version for c in self.conditions if c.pipe.data), "none")
 
-    def answer_all(self, text: str) -> list[tuple[_Condition, QuestionResult | str]]:
-        """One question under each condition: its result, or the error in words."""
+    def answer_all(
+        self, text: str, lang: str | None = None, qid: str | None = None
+    ) -> list[tuple[_Condition, QuestionResult | str]]:
+        """One question under each condition: its result, or the error in words. A sample
+        is asked again with the language and question ID its run used."""
         self.n += 1
-        qid = f"demo-{self.n}"
-        lang = "EN" if detect_lang(text) == "en" else "FIL"
+        qid = qid or f"demo-{self.n}"
+        lang = lang or ("EN" if detect_lang(text) == "en" else "FIL")
         out: list[tuple[_Condition, QuestionResult | str]] = []
         for c in self.conditions:
             try:
@@ -124,21 +135,84 @@ class Demo:
                 out += render(result, c.pipe.data)
         return "\n".join(out)
 
-    def ask_json(self, text: str) -> dict:
-        """Answer one question under each condition; return the page's stages (`--web`)."""
+    def ask_json(self, text: str, sample: str | None = None) -> dict:
+        """Answer one question under each condition; return the page's stages (`--web`).
+        With `sample`, its question is asked again, live, and each condition's answer is
+        compared with the stored one (Build specs: Built-in samples, item 5)."""
+        stored: dict[str, dict] = {}
+        lang = qid = None
+        if sample is not None:
+            if sample not in self.samples:
+                raise KeyError(f"no sample {sample}")
+            rows = self.samples[sample]
+            text, lang, qid = rows[0]["question"], rows[0]["lang"], rows[0]["question_id"]
+            stored = {x["condition"]: x for x in rows}
         columns = []
-        for c, result in self.answer_all(text):
-            col: dict = {"condition": str(c.cfg.condition), "model": self.model}
+        for c, result in self.answer_all(text, lang, qid):
+            name = str(c.cfg.condition)
+            col: dict = {"condition": name, "model": self.model}
             if isinstance(result, str):
                 col["error"] = result
             else:
-                col.update(stages(result, c.pipe.data))
+                col.update(stages(result, c.pipe.data.records if c.pipe.data else None))
+            if sample is not None:
+                col["compare"] = self._compare(stored.get(name), name, col)
             columns.append(col)
-        return {"question": text, "conditions": columns}
+        out: dict = {"question": text, "conditions": columns}
+        if sample is not None:
+            out["sample"] = sample
+        return out
+
+    def _why_not(self, x: dict) -> str | None:
+        """Why a stored answer can't be asked again here, or None when it can: the loaded
+        condition, generator and index version must be the sample's run's."""
+        c = next((c for c in self.conditions if str(c.cfg.condition) == x["condition"]), None)
+        if c is None:
+            return f"{x['condition']} is not loaded in this demo"
+        if x["generator"] != self.model:
+            return f"the stored answer is from {x['generator']}; this demo runs {self.model}"
+        here = c.pipe.data.corpus_version if c.pipe.data else "none"
+        if x["index_version"] != here:
+            return f"the stored answer used index {x['index_version']}; this demo has {here}"
+        return None
+
+    def _compare(self, x: dict | None, name: str, col: dict) -> dict:
+        if x is None:
+            return {"why": f"this sample has no stored {name} answer"}
+        why = self._why_not(x)
+        if why is not None:
+            return {"why": why}
+        if "error" in col:
+            return {"why": "the live answer failed"}
+        a, b = x["stages"]["answer"]["text"], col["answer"]["text"]
+        if a == b:
+            return {"same": True}
+        return {"same": False, "from": first_difference(a, b)}
+
+    def samples_json(self) -> dict:
+        """The built-in samples for the page (`GET /samples`): each stored answer with its
+        scores, and whether it can be asked again here."""
+        out = []
+        for sid, rows in self.samples.items():
+            head = rows[0]
+            out.append({
+                "sample": sid, "question": head["question"], "lang": LANG_NAME[
+                    "en" if head["lang"] == "EN" else "fil"], "route": head["route"],
+                "level": head.get("level"),
+                "conditions": [{
+                    "condition": x["condition"], "model": x["generator"], **x["stages"],
+                    "scores": x["scores"],
+                    "stored": {"run_id": x["run_id"], "code_tag": x.get("code_tag")},
+                    "rerun": self._why_not(x),
+                } for x in rows],
+            })  # fmt: skip
+        rule = next(iter(self.samples.values()))[0]["draw"] if self.samples else None
+        return {"rule": rule, "samples": out}
 
     def health(self) -> dict:
         names = [str(c.cfg.condition) for c in self.conditions]
-        return {"ready": True, "conditions": names, "model": self.model, "corpus": self.corpus}
+        return {"ready": True, "conditions": names, "model": self.model, "corpus": self.corpus,
+                "samples": len(self.samples)}  # fmt: skip
 
 
 # The screen ---------------------------------------------------------------------------------
@@ -283,8 +357,11 @@ def route_reason(choice: Choice, searched: bool) -> str:
     return choice.rule
 
 
-def stages(result: QuestionResult, data: Data | None) -> dict:
-    """The same stages as `render`, as data for the page (Build specs: demo, `--web`)."""
+def stages(
+    result: QuestionResult, records: Mapping[str, StatuteUnit | DecisionPassage] | None
+) -> dict:
+    """The same stages as `render`, as data for the page (Build specs: demo, `--web`); also
+    a stored sample's, rebuilt from its run log line (`demo_samples.rebuild`)."""
     q = result.features.query if result.features else query_features(result.text)
     choice, route, a = result.choice, result.route, result.assembly
     out: dict = {
@@ -308,9 +385,9 @@ def stages(result: QuestionResult, data: Data | None) -> dict:
         "found": [],
         "context": None,
     }
-    if route is not None and data is not None:
+    if route is not None and records is not None:
         for i, f in enumerate(route.fused[:TOP], start=1):
-            unit = data.records[f.unit_id]
+            unit = records[f.unit_id]
             out["found"].append(
                 {
                     "rank": i,
@@ -333,11 +410,15 @@ def stages(result: QuestionResult, data: Data | None) -> dict:
             "abstained": a.abstained,
         }
     given = {e.cite_id for e in a.entries} if a else set()
+    known = {u.cite_id for u in records.values()} if records is not None else None
     call = result.answer.call
     out["answer"] = {
         "text": result.answer.text.strip(),
         "seconds": round(call.latency_ms / 1000, 1) if call else None,
-        "citations": [{"id": c, "in_context": c in given} for c in result.answer.citations],
+        "citations": [
+            {"id": c, "in_context": c in given, "exists": None if known is None else c in known}
+            for c in result.answer.citations
+        ],
     }
     out["cost"] = {
         "llm_calls": len(result.llm_calls),
@@ -353,8 +434,9 @@ def page() -> bytes:
 
 
 def make_server(demo: Demo, port: int, host: str = "127.0.0.1") -> ThreadingHTTPServer:
-    """The `--web` server: `GET /` the page, `GET /health`, `POST /ask`. One question at a
-    time: the model answers one question, so a second request waits for the lock."""
+    """The `--web` server: `GET /` the page, `GET /health`, `GET /samples`, `POST /ask`. One
+    question at a time: the model answers one question, so a second request waits for the
+    lock."""
     lock = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
@@ -374,6 +456,8 @@ def make_server(demo: Demo, port: int, host: str = "127.0.0.1") -> ThreadingHTTP
                 self._send(200, page(), "text/html; charset=utf-8")
             elif self.path == "/health":
                 self._json(200, demo.health())
+            elif self.path == "/samples":
+                self._json(200, demo.samples_json())
             else:
                 self._json(404, {"error": f"no page {self.path}"})
 
@@ -383,16 +467,21 @@ def make_server(demo: Demo, port: int, host: str = "127.0.0.1") -> ThreadingHTTP
                 return
             try:
                 size = int(self.headers.get("Content-Length") or 0)
-                text = str(json.loads(self.rfile.read(size) or b"{}").get("question", "")).strip()
+                body = json.loads(self.rfile.read(size) or b"{}")
+                text = str(body.get("question", "")).strip()
+                sample = body.get("sample")
             except (ValueError, AttributeError):
                 self._json(400, {"error": 'send JSON like {"question": "..."}'})
                 return
-            if not text:
+            if sample is not None and str(sample) not in demo.samples:
+                self._json(400, {"error": f"no sample {sample}"})
+                return
+            if not text and sample is None:
                 self._json(400, {"error": "the question is empty"})
                 return
             with lock:
                 try:
-                    reply = demo.ask_json(text)
+                    reply = demo.ask_json(text, None if sample is None else str(sample))
                 except Exception as e:  # noqa: BLE001 - a live demo shows the error, not a dead page
                     self._json(500, {"error": f"{type(e).__name__}: {e}"})
                     return

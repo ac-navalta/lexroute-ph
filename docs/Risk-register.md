@@ -26,7 +26,7 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 | R10 | Citation links are wrong or missing (never measured; "NCC" was missed) | Medium × medium | Data lead | RG-05 (30 links, 10 decisions); NCC read from the next ingest | Gate G1 (v1) | Open |
 | R11 | Dev (120 questions) is over-read by many pilots | Medium × medium | Pipeline lead | Candidates written before the numbers; a default is kept unless beaten by more than the paired half-width; 10 out-of-scope seeds in dev | Gate G4 | Mitigated |
 | R12 | One model wrote every question (MiniMax M3 not payable) | Medium × medium | Questions lead | MiniMax may qualify until full-scale P2.1; otherwise stated as a limitation and P8.5's per-writer check is dropped | Full-scale P2.1 | Open |
-| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$500 credit; 2026-11-22), with one GPU type per comparison, the H100 80 GB on both (2026-11-29); M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
+| R13 | Colab hands out an A100 instead of a G4, or units run out; no total GPU budget written | Medium × medium | Pipeline lead | GPU logged per line; latency compared within one GPU type; every model runs on either GPU with the same vLLM engine limits (2026-11-19), so a comparison runs all three on one GPU type (the M0 run: A100 80 GB, 2026-11-21); judge calls batched; full scale moves to cloud GPUs (AWS, Google Cloud; about US$500 credit; 2026-11-22), with one GPU type per comparison, the RTX PRO 6000 96 GB on AWS (`g7e.4xlarge`, us-east-1), Google Cloud and Colab (2026-11-30; the H100 of 2026-11-29 replaced); M0.3 writes the budget for answering and judging against the credit | M0 gate | Open |
 | R14 | A run's inputs cannot be traced (pip ignores the lockfile; the seed file is rewritten; a resume mixes versions) | Low × high | Pipeline lead | The run manifest; question text in every log line; resume refused on any change (2026-11-15) | — | **Closed** |
 | R15 | Two Colab sessions write the same registry on Drive | Low × high | Pipeline lead | One session at a time (CONVENTIONS); a new run refuses an unknown log file | Every run sheet | Mitigated |
 | R16 | The judge misreads Filipino, or favours a family | Medium × high | Pipeline lead | The κ bars at P4.4 with a separate Filipino bar; the role-family rule in code; the human sample as a bias check | Gate G4 | Open |
@@ -37,6 +37,16 @@ Exposure is likelihood × impact, each low, medium or high, as the team sees it 
 | R21 | Annotators take part without the university's ethics clearance or written consent | Low × high | Questions lead | ETHICS.md, *People who review and grade*: check the requirement before the first annotation | Before P2.8 | Open |
 
 ## Revisions
+
+- **2026-11-30.** R13: the card is the RTX PRO 6000 again. AWS's advanced features were activated
+  (user; the US$200 credit stayed; the spend limit is gone for good, so the budget alert is the
+  only guard). The user edited the Region policy to allow EC2 in all 17 enabled Regions, and a
+  survey (`tools/gpu_survey.py`) found `g7e.4xlarge` (RTX PRO 6000, 128 GiB RAM) at US$4.00/h
+  on demand in us-east-1, us-east-2 and us-west-2 (spot US$1.57–4.00), against US$6.88 for the
+  H100 in the US and US$8.944 in Sydney. Per answer the two cards cost about the same; the
+  RTX PRO 6000 is also Colab's and Google's G4. Next: the G and VT quota (16 vCPUs, on-demand and
+  spot) in us-east-1 and us-east-2 (RS-18 step 5); the Region policy narrowed to Sydney, us-east-1,
+  us-east-2 and us-west-2; M0.3 writes the budget in RTX PRO 6000 hours.
 
 - **2026-11-29.** R13: the proposed RTX PRO 6000 can't be had on AWS. The AWS account (new AWS
   experience) is held to Sydney by an AWS-managed policy (a `us-east-1` dry run was refused),
