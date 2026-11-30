@@ -223,7 +223,8 @@ run. The pipeline lead and one other member:
 2. Agree whether it's acceptable, in a sentence.
 
 Put the sentence, both names and the date in your report. Claude adds it to the AWS row of
-ETHICS.md in a PR (it reads *To check before the first run* today).
+ETHICS.md in a PR. **Done on 2026-11-30** by all three members (the AWS row of ETHICS.md holds the
+sentence and the names); a later check, say after AWS changes its terms, adds a new date there.
 
 ### 10. Optional, recommended: a test login on a tiny machine
 
