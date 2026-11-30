@@ -83,8 +83,9 @@ The timing sample prints `… s per answer`. The full run is 2,436 answers, so:
 ### 1. Launch the machine (AWS console)
 
 1. Inside the AWS project **`lexroute-ph`** (RS-18 step 0; check the account name at the top right), in the region where the quota was approved (RS-18 step 3): **EC2 → Launch instance**.
-2. Name `lexroute-judge`. Image: the **AWS Deep Learning AMI** RS-18 step 8 noted (Ubuntu,
-   "OSS Nvidia Driver"; if a newer one is listed now, take the newest).
+2. Name `lexroute-judge`. Image: the **AWS Deep Learning Base AMI** RS-18 step 8 noted
+   (*Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)*, e.g. `ami-0ba1ac2e319bff082`;
+   if a newer one is listed now, take the newest). Search the AMI ID under **Browse more AMIs**.
 3. Instance type **`g7e.4xlarge`** (not `g7e.2xlarge`: its 64 GiB RAM is too little beside the model). Key pair **`lexroute-judge`**. Network settings: **Select
    existing security group** → **`lexroute-ssh`** (RS-18 step 7; if your address changed, set
    its source to *My IP* again first).

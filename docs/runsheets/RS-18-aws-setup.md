@@ -188,13 +188,28 @@ just hangs with a timeout, open this group → **Edit inbound rules** → source
 RS-17 starts the machine from an AWS *Deep Learning AMI* (an Ubuntu image with the NVIDIA
 driver already installed). Find its exact name now, so the launch is quick.
 
-**EC2 → AMI Catalog**, search `Deep Learning OSS Nvidia Driver AMI GPU PyTorch`, and pick the
-Ubuntu one (22.04 or newer) with the newest date, published by Amazon (not a Marketplace
-seller). Write its name and AMI ID (`ami-…`) in your report.
+Use the **Base** image, *Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)*: the
+NVIDIA driver and CUDA without a bundled PyTorch (RS-17 installs its own with `uv`), and the one
+AWS's notes mention alongside G7e. Find the newest in `us-east-1` (an AMI ID belongs to one
+Region; this command only reads):
 
-The GPU is new (NVIDIA Blackwell), so it needs a recent driver: the newest image is the one to
-use. Find it in `us-east-1` (an AMI ID belongs to one Region). RS-17 step 2 checks that the GPU
-shows up.
+```powershell
+aws ec2 describe-images --owners amazon --region us-east-1 --profile lexroute-ph --filters "Name=name,Values=Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)*" --query "sort_by(Images,&CreationDate)[-1].[Name,ImageId,CreationDate]" --output text
+```
+
+**Expect** one line: the name, the ID (`ami-…`) and the date, e.g. (2026-11-30):
+
+```
+Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04) 20261120    ami-0ba1ac2e319bff082   2026-11-20T22:11:55.000Z
+```
+
+Write the name and ID in your report. As a fallback, note the newest *Deep Learning OSS Nvidia
+Driver AMI GPU PyTorch … (Ubuntu 24.04)* too (on 2026-11-30: `ami-099ae918357a6f964`, PyTorch 2.12).
+
+The GPU is new (NVIDIA Blackwell), so it needs a recent driver. AWS's lists of supported
+machines don't name G7e yet (2026-11-30), but these images ship driver 595.112.07, newer than the
+first drivers for the RTX PRO 6000 Blackwell. RS-17 step 2 is the test: `nvidia-smi` must show
+the card. If it doesn't, terminate the machine and try the fallback image.
 
 ### 9. The terms check (a person, not Claude)
 
