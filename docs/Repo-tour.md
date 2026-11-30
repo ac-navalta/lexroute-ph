@@ -34,6 +34,7 @@ flowchart LR
 | Thing | What it is | Where it lives |
 | --- | --- | --- |
 | `data/raw/` | Every page downloaded from LawPhil, saved exactly as received | Drive, inside the corpus archive |
+| `CLAUDE.local.md`, `.mcp.json` | One person's Claude Code setup: local rules (the AWS Agent Toolkit block and our AWS notes) and the MCP servers it connects to (`aws-mcp`, with the AWS profile name). Personal, per machine | That person's laptop |
 | `data/statutes_v0c.jsonl` | 2,270 Civil Code article cards (identical in v0b and v0c) | Laptop; Drive for Colab |
 | `data/decisions_meta_v0c.jsonl` | One line per decision (293): G.R. number, date, division, ponente, articles it cites | Laptop |
 | `data/decisions_v0c.jsonl` | The decision passage cards, each labelled facts / issues / ruling / other | Laptop; Drive for Colab |
