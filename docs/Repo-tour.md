@@ -254,6 +254,12 @@ Each file is the matching block in Build specs, word for word (a test checks it)
 | `colab_run.ipynb` | ✅ | One `lexroute run` per session on Colab, with one answering model: the P3.9 smoke run (RS-11) and the M0 run (RS-12 part 1; RS-12b, which gives the whole cell 2 for each step) |
 | `colab_template.ipynb` | 👥 | Starter for future Colab jobs. Someone still has to run it once and see the GPU name (a P0 gate item) |
 
+### `tools/`
+
+| File | | What it is |
+| --- | --- | --- |
+| `gpu_survey.py` | ✅ | The AWS GPU survey (2026-11-30): for every Region the account can use, each machine with at least 75,000 MiB per GPU, the zones that offer it, its on-demand price and the last day's spot prices, sorted by price, written to `gpu_survey.csv`. Read-only: it starts nothing and costs nothing. Run by hand with the AWS CLI signed in (`python tools/gpu_survey.py --profile lexroute-ph`); its first run chose the RTX PRO 6000 in `us-east-1` (Evidence, *GPU provider for full scale*). Tested offline (`tests/unit/test_gpu_survey.py`) |
+
 ### `runs/`
 
 | File | | What it is |

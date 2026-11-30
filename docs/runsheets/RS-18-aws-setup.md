@@ -63,19 +63,25 @@ common way new AWS accounts run up bills.
 machines) must be among them. Note the expiry date in your report: the full-scale budget
 depends on it.
 
-### 3. The region: Sydney (`ap-southeast-2`)
+### 3. The region: US East (N. Virginia) (`us-east-1`)
 
-A *region* is where the machine physically runs. In the new AWS experience every project is
-held to **one Region, set by your contact address**: for this account, **Asia Pacific (Sydney)
-`ap-southeast-2`**. An AWS-managed policy refuses other Regions (a test launch in `us-east-1` was
-refused on 2026-11-28). The study's GPU is the **H100 80 GB** (`p5.4xlarge`), which Sydney offers
-(Evidence, *GPU provider for full scale*).
+A *region* is where the machine physically runs. The study's GPU is the **RTX PRO 6000 96 GB**
+(`g7e.4xlarge`), offered in `us-east-1`, `us-east-2` and `us-west-2` at the same on-demand price
+(Evidence, *GPU provider for full scale*, 2026-11-30). We use **`us-east-1`**, with **`us-east-2`**
+as the backup if its quota or spot capacity fails.
 
-1. Top right, next to your name: the region menu shows **Asia Pacific (Sydney)**.
-2. **EC2 → Instance types** (left menu) → search `p5.4xlarge`.
+This account first could use only Sydney. Since 2026-11-30 its advanced features are active, and
+its Region policy (in the management account: **AWS Organizations → Policies → Service control
+policies**) allows EC2 in Sydney, `us-east-1`, `us-east-2` and `us-west-2`. If a command or a
+console page in `us-east-1` says *explicit deny in a service control policy*, that policy is the
+cause: report it, don't edit it alone.
 
-**Expect** one row, `p5.4xlarge`, 16 vCPUs, 1 GPU. **Every later step, and RS-17, uses Sydney.**
-If the console ever shows an empty list of your things, check the region menu first.
+1. Top right, next to your name: set the region menu to **US East (N. Virginia)**.
+2. **EC2 → Instance types** (left menu) → search `g7e.4xlarge`.
+
+**Expect** one row, `g7e.4xlarge`, 16 vCPUs, 1 GPU. **Every later step, and RS-17, uses
+`us-east-1`** (and step 5 also asks in `us-east-2`). If the console ever shows an empty list of
+your things, check the region menu first.
 
 ### 4. The budget alert
 
@@ -94,27 +100,42 @@ not on what you pay. If you can't find the option, leave it and say so in the re
 
 ### 5. Request the GPU quota (then wait)
 
-Quotas are counted in **vCPUs**. One `p5.4xlarge` has 16, so the study needs 16. The H100 is a
-**P** machine (not *G and VT*).
+Quotas are counted in **vCPUs**. One `g7e.4xlarge` has 16, so the study needs 16. The
+RTX PRO 6000 is a **G** machine (*G and VT* quota, not *P*). Request it in **`us-east-1` and then
+again in `us-east-2`** (the backup), so one approval is enough to go. A P-quota request already
+made in Sydney (for the H100 plan of 2026-11-29) can stay; it costs nothing.
 
 1. **Service Quotas** (search it in the top bar) → **AWS services → Amazon Elastic Compute
-   Cloud (Amazon EC2)**. Check the region menu reads **Sydney**.
-2. Search `P instances`. There are two rows:
-   - **Running On-Demand P instances**
-   - **All P Spot Instance Requests**
+   Cloud (Amazon EC2)**. Check the region menu reads **US East (N. Virginia)**.
+2. Search `G and VT`. There are two rows:
+   - **Running On-Demand G and VT instances**
+   - **All G and VT Spot Instance Requests**
 3. For **each**: click it → **Request increase at account level** → new value **16** →
    **Request**. If a form asks why, write:
 
-   > University thesis (Philippine civil-law question answering). One p5.4xlarge (1x H100) for a
+   > University thesis (Philippine civil-law question answering). One g7e.4xlarge (1x RTX PRO 6000) for a
    > few hours at a time, to run open-source language models for evaluation. A budget alert is set.
 
-**Expect** both requests under **Quota request history** as *Pending*, later *Approved* (AWS
+Then switch the region menu to **US East (Ohio)** (`us-east-2`) and make the same two requests.
+
+**Expect** all four requests under **Quota request history** (one Region at a time) as *Pending*, later *Approved* (AWS
 sends an email). A new account can be approved for less, or only one of the two: write what you
 got. RS-17 uses spot if the spot row is approved, on-demand otherwise.
 
 Carry on with the next steps while you wait.
 
 ### 6. The key pair (how you log in to the machine)
+
+Key pairs and security groups (step 7) belong to one Region: make them with the region menu on
+**US East (N. Virginia)**. **If you already made `lexroute-judge` in Sydney,** don't make a new
+one: in `us-east-1`, **EC2 → Key pairs → Actions → Import key pair**, name `lexroute-judge`, and
+paste the public key this prints (it reads your existing `.pem`, so you keep one key file):
+
+```powershell
+ssh-keygen -y -f "$HOME\.ssh\lexroute-judge.pem"
+```
+
+Then skip to step 7. Otherwise:
 
 1. **EC2 → Key pairs** (under *Network & Security*) → **Create key pair**.
 2. Name `lexroute-judge`, type **RSA**, format **.pem** → **Create key pair**. The browser
@@ -148,7 +169,8 @@ Never put the `.pem` in Drive, the repository or a chat. If it's lost, make a ne
 A *security group* is the machine's firewall. The launch wizard's default lets anyone on the
 internet try to log in; this one lets in only your laptop's connection.
 
-1. **EC2 → Security Groups → Create security group.**
+1. With the region menu on **US East (N. Virginia)** (a group made in Sydney doesn't exist
+   there; make it again): **EC2 → Security Groups → Create security group.**
 2. Name `lexroute-ssh`, description `SSH from the pipeline lead only`, VPC: the default one.
 3. **Inbound rules → Add rule:** type **SSH**, source **My IP** (the console fills in your
    address). Leave *Outbound rules* as they are (all traffic: the machine downloads the model
@@ -170,8 +192,9 @@ driver already installed). Find its exact name now, so the launch is quick.
 Ubuntu one (22.04 or newer) with the newest date, published by Amazon (not a Marketplace
 seller). Write its name and AMI ID (`ami-…`) in your report.
 
-The newest image has the newest driver and CUDA, which the vLLM version we install expects for the
-H100. RS-17 step 2 checks that the GPU shows up.
+The GPU is new (NVIDIA Blackwell), so it needs a recent driver: the newest image is the one to
+use. Find it in `us-east-1` (an AMI ID belongs to one Region). RS-17 step 2 checks that the GPU
+shows up.
 
 ### 9. The terms check (a person, not Claude)
 
@@ -192,7 +215,7 @@ ETHICS.md in a PR (it reads *To check before the first run* today).
 This tests steps 6 and 7 for a few cents, so RS-17 doesn't spend GPU time on a login problem.
 It needs no GPU quota.
 
-1. **EC2 → Launch instance.** Name `lexroute-test`, image **Ubuntu** (Quickstart), instance
+1. In `us-east-1`: **EC2 → Launch instance.** Name `lexroute-test`, image **Ubuntu** (Quickstart), instance
    type **t3.micro**, key pair **`lexroute-judge`**, network: **Select existing security group**
    → `lexroute-ssh`. **Launch instance.**
 2. When it shows *Running*, copy its **Public IPv4 address**, then on the laptop:
@@ -226,9 +249,9 @@ Never paste it into Drive, a file in the repository, or a chat.
 0. The project `lexroute-ph` is *Active*, the credit covers it, and every later step was done inside it.
 1. MFA is on for the root sign-in.
 2. The credit is listed, EC2 is covered, and you noted its expiry.
-3. `p5.4xlarge` is listed in Sydney.
+3. `g7e.4xlarge` is listed in `us-east-1`.
 4. The budget `lexroute-monthly` exists, with your email.
-5. Both quota requests are in the history (and their status).
+5. The quota requests are in the history, in both Regions (and their status).
 6. `lexroute-judge.pem` is in `$HOME\.ssh\`, readable only by you.
 7. `lexroute-ssh` allows SSH from your address only.
 8. The AMI name and ID are noted.
@@ -237,7 +260,7 @@ Never paste it into Drive, a file in the repository, or a chat.
 
 ## If something doesn't match
 
-- `p5.4xlarge` isn't listed in Sydney: report it; don't pick another GPU yourself (Evidence,
+- `g7e.4xlarge` isn't listed in `us-east-1`: report it; don't pick another GPU yourself (Evidence,
   *GPU provider for full scale*).
 - The quota is refused, or approved below 16: report what AWS wrote. Don't open more requests.
 - `ssh` says `UNPROTECTED PRIVATE KEY FILE`: run the two `icacls` commands in step 6 again.

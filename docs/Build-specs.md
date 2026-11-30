@@ -76,6 +76,7 @@ lexroute-ph/
                           grading.py (the M0 judge dry run's sheet and its read-back)
   notebooks/              colab_template, colab_index, colab_questions, colab_generate, colab_run,
                           colab_demo
+  tools/                  gpu_survey.py (every AWS Region's GPU machines and prices; read-only; by hand)
   tests/
     unit/  integration/
     fixtures/             corpus_small.jsonl, questions_small.jsonl, golden/
