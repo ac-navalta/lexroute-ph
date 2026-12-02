@@ -7,7 +7,7 @@
 | **Who** | The pipeline lead, at the laptop |
 | **Time** | Today, after RS-17: about 45 minutes (copying, Gemma's download, a rehearsal). Tomorrow: start at 12:00, the page ready by about 12:20, the demo at 1:00 |
 | **Cost** | From the AWS credit. The machine runs at about US$2.25/h on spot: today about 1 hour, tomorrow about 3 hours. Stopped overnight, only its 200 GiB disk is billed, about US$0.55 a day |
-| **Written for** | The machine RS-17 launched (`lexroute-judge`, `g7e.4xlarge` spot, `us-east-2`), with `lexroute` installed at `m0-m0.2a` in `~/judge-env` (RS-17 step 3). That tag's demo page is the one rehearsed in RS-14 |
+| **Written for** | The machine RS-17 launched (`lexroute-judge`, `g7e.4xlarge` spot, `us-east-2`), with `lexroute` installed at `m0-m0.2b` in `~/judge-env` (RS-17 step 3). Its demo page is RS-14's, plus the built-in samples of RS-19 (not used here). The disk was grown to 300 GiB (2026-12-02), so Muse and Gemma both fit |
 | **You need** | RS-17 finished up to step 8 (results copied back), **but not step 9**: don't cancel the spot request or terminate. A Hugging Face read token with access to `google/gemma-4-31B-it` (the one from RS-11). On the laptop: Drive for desktop with `lexroute-ph` (`data/`, `index/`), and the repository on `main` |
 
 ## What this run does

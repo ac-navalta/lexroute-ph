@@ -7,7 +7,7 @@
 | **Who** | The pipeline lead, with the AWS account |
 | **Time** | About 30 minutes to set up and time; then, if the stop rule says go, the full run (the timing sample tells you how long: at most 4 hours by the rule); 15 minutes to copy back and shut down |
 | **Cost** | GPU rent only, paid by the AWS credit. `g7e.4xlarge` (1× RTX PRO 6000 96 GB) in `us-east-1`: US$4.00/h on demand; spot US$1.57–1.66/h the day it was surveyed (2026-11-30; it moves). The stop rule keeps the full run at or under 4 GPU hours: about US$7–16 on spot, about US$16 on demand. The account has no spend limit since 2026-11-30: the budget alert is the only guard |
-| **Written for** | Tag `m0-m0.2a` (made on `main` after the M0.2 PRs merge; see *Before you start*) |
+| **Written for** | Tag `m0-m0.2b` (2026-12-02: `m0-m0.2a` read the wrong JSON in Muse's replies; see *If something doesn't match*). Its timing sample is `m0-timing2` |
 | **You need** | RS-18 done (the AWS account set up): the AWS GPU quota approved in `us-east-1` or `us-east-2` (16 vCPUs, G and VT instances); a budget alert on the account; the AWS terms checked in ETHICS.md (*Cloud GPU providers*); the key pair `lexroute-judge.pem` on the laptop and the security group `lexroute-ssh`; RS-15 done on the laptop (the M0.1 logs in `runs\`) |
 
 ## What this run does
@@ -137,14 +137,14 @@ uv venv --python 3.11 "$HOME/judge-env" && source "$HOME/judge-env/bin/activate"
 The repository is public (since 2026-12-02), so the install needs no GitHub token:
 
 ```bash
-uv pip install "lexroute[gpu] @ git+https://github.com/ac-navalta/lexroute-ph@m0-m0.2a"
+uv pip install --reinstall-package lexroute "lexroute[gpu] @ git+https://github.com/ac-navalta/lexroute-ph@m0-m0.2b"
 ```
 
 ```bash
 python -c "import importlib.metadata as m, json; v = json.loads(m.distribution('lexroute').read_text('direct_url.json'))['vcs_info']; print('lexroute', m.version('lexroute'), 'at', v.get('requested_revision'), v['commit_id'])"
 ```
 
-**Expect** `lexroute 0.1.0 at m0-m0.2a <commit>`, the commit `git log` showed for the tag.
+**Expect** `lexroute 0.1.0 at m0-m0.2b <commit>`, the commit `git log` showed for the tag.
 
 ```bash
 mkdir -p "$HOME/work/data" "$HOME/work/runs" "$HOME/work/configs" "$HOME/work/scores"
@@ -191,14 +191,14 @@ connection drops, log in again and type `tmux attach -t judge`.)
 > answer would let all 2,436 answers fit in 4 hours?
 
 ```bash
-lexroute score answers --version m0-timing --limit 64
+lexroute score answers --version m0-timing2 --limit 64
 ```
 
 **Expect** vLLM's load lines (the first time, a download of about 60 GB, 5–15 minutes), then:
 
 ```
 [64/64] judged; … left out
-wrote scores/answers_m0-timing.csv: … answers graded, … left out; sha256 …
+wrote scores/answers_m0-timing2.csv: … answers graded, … left out; sha256 …
 64 judge calls; per call: tokens in …, out …, thinking …
 this session: 64 answers in … s, … s per answer
 ```
@@ -210,7 +210,7 @@ report. Don't change the vLLM version on the machine.
 Now read the replies:
 
 ```bash
-python - scores/judge_calls_m0-timing.jsonl 5 <<'EOF'
+python - scores/judge_calls_m0-timing2.jsonl 5 <<'EOF'
 import json, sys
 
 calls = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8") if x.strip()]
@@ -289,7 +289,7 @@ files) are there, then copy them to Drive's `lexroute-ph/scores/`.
 
 ## Checks
 
-1. The GPU line names an RTX PRO 6000 with about 96 GB (step 2), and the install line names `m0-m0.2a` (step 3).
+1. The GPU line names an RTX PRO 6000 with about 96 GB (step 2), and the install line names `m0-m0.2b` (step 3).
 2. The timing sample: the five replies are the JSON the prompt asks for, and the verdicts match
    them; few left out (3 of 64 or fewer).
 3. The stop rule was applied as written, and the number it read is in the report.
@@ -297,6 +297,14 @@ files) are there, then copy them to Drive's `lexroute-ph/scores/`.
 5. Everything is shut down: no instance, no volume, no spot request.
 
 ## If something doesn't match
+
+**Seen on 2026-12-02 (first try, tag `m0-m0.2a`, `m0-timing`):** 33 of 64 left out and 6.80 s
+per answer. Every reply had finished normally; Muse writes its reasoning as plain text, with a
+JSON template in it, then `assistant to=user` and its verdict, and the reader took the template.
+Fixed in `m0-m0.2b` (Build specs, *Judge scoring at M0*, item 3). On a machine that already has
+`m0-m0.2a`, step 3's install command replaces it; then run the timing sample as `m0-timing2`
+(a new name, so the old call log isn't resumed). Keep the old `m0-timing` files: they are the
+evidence for the fix.
 
 Stop and report it, pasting what the screen showed:
 
