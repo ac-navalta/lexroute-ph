@@ -26,6 +26,7 @@ from lexroute.schemas import AnswerScore, RunLogLine, Seed
 PROMPT = "judge_v1"
 VERDICTS = ("covered", "partial", "missing")
 TRIES = 3  # the first try and two retries, like a helper call
+FINAL_MARKER = "to=user"  # what precedes the answer after Muse's reasoning (2026-12-02)
 DEFAULT_BATCH = 64
 
 
@@ -73,11 +74,32 @@ def build_prompt(template: str, item: Item, system: str | None = None) -> str:
 
 
 def read_verdict(text: str, n_points: int) -> dict[str, Any] | None:
-    """The reply as a verdict, or None when it isn't valid (Build specs, item 3)."""
-    try:
-        data = read_json(text)
-    except json.JSONDecodeError:
-        return None
+    """The reply's verdict, or None when it isn't valid (Build specs: Judge scoring at M0,
+    item 3). Muse Glimmer writes its reasoning first, as plain text that may hold a JSON
+    template, then `assistant to=user` and its answer: the verdict is read from the text
+    after the last `to=user`. A reply without that marker gives its last valid verdict."""
+    at = text.rfind(FINAL_MARKER)
+    if at >= 0:
+        try:
+            return _verdict(read_json(text[at + len(FINAL_MARKER) :]), n_points)
+        except json.JSONDecodeError:
+            return None
+    found = None
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
+        try:
+            verdict = _verdict(decoder.raw_decode(text, start)[0], n_points)
+        except json.JSONDecodeError:
+            verdict = None
+        if verdict is not None:
+            found = verdict
+        start = text.find("{", start + 1)
+    return found
+
+
+def _verdict(data: Any, n_points: int) -> dict[str, Any] | None:
+    """One JSON value as a verdict, or None when it isn't one."""
     if not isinstance(data, dict) or not isinstance(data.get("legally_wrong"), bool):
         return None
     pts = data.get("points")

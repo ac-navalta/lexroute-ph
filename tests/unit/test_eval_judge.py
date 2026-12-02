@@ -102,6 +102,45 @@ def test_read_verdict(reply, ok):
         assert not judge.correct(v)
 
 
+# Replies shaped like Muse Glimmer's on the 2026-12-02 timing sample (FAKE text): the reasoning
+# as plain text, holding a JSON template, then `assistant to=user` and the answer.
+TEMPLATE = json.dumps({"points": [{"n": 1, "verdict": "covered"}, {"n": 2, "verdict": "covered"}],
+                       "legally_wrong": False, "reason": "one sentence"})  # fmt: skip
+ANSWER = json.dumps({"points": [{"n": 1, "verdict": "missing"}, {"n": 2, "verdict": "partial"}],
+                     "legally_wrong": True, "reason": "FAKE point 1 contradicted."})  # fmt: skip
+REASONING = f"to=selfFAKE reasoning. We need format: {TEMPLATE} Make sure JSON valid. "
+
+
+@pytest.mark.parametrize("reply, want", [
+    # The answer after the marker wins over the template in the reasoning.
+    (f"{REASONING}assistant to=user{ANSWER}", (["missing", "partial"], True)),
+    # The last marker counts (the reasoning may quote one).
+    (f"to=self say 'assistant to=user{TEMPLATE}' later. assistant to=user{ANSWER}",
+     (["missing", "partial"], True)),
+    # A broken answer after the marker is not valid, even with a valid template before it.
+    (f"{REASONING}assistant to=user{{\"points\": [", None),
+    (f"{REASONING}assistant to=user", None),
+    # No marker: the last valid verdict in the reply.
+    (f"FAKE draft {TEMPLATE} then final {ANSWER}", (["missing", "partial"], True)),
+    (f"FAKE draft {ANSWER} then a note {{\"n\": 1}}", (["missing", "partial"], True)),
+    (f"FAKE a broken {{ brace, then {ANSWER}", (["missing", "partial"], True)),
+])  # fmt: skip
+def test_the_verdict_is_read_from_the_final_answer(reply, want):
+    v = judge.read_verdict(reply, 2)
+    if want is None:
+        assert v is None
+    else:
+        assert v == {"points": want[0], "legally_wrong": want[1]}
+
+
+def test_a_template_that_fits_is_not_taken_for_the_verdict():
+    """The 2026-12-02 failure: the first JSON object was the template, which fit a two-point
+    question, so its placeholder verdict was recorded instead of Muse's."""
+    reply = f"{REASONING}assistant to=user{ANSWER}"
+    assert judge.read_verdict(reply, 2)["points"] == ["missing", "partial"]
+    assert judge.read_verdict(reply, 3) is None  # the answer has 2 points: not this question's
+
+
 def test_correct():
     assert judge.correct({"points": ["covered", "covered"], "legally_wrong": False})
     assert not judge.correct({"points": ["covered", "covered"], "legally_wrong": True})
