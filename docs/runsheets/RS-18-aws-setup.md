@@ -3,12 +3,12 @@
 | | |
 | --- | --- |
 | **Step** | M0.2 (preparation for RS-17); M0.3 and full scale reuse it |
-| **Produces** | An AWS project `lexroute-ph` (its own AWS account) ready for RS-17: a secured sign-in, a region chosen, a budget alert, the GPU quota requested, a key pair on the laptop, a security group that lets only your laptop log in, and a GitHub read-only token. No thesis data |
+| **Produces** | An AWS project `lexroute-ph` (its own AWS account) ready for RS-17: a secured sign-in, a region chosen, a budget alert, the GPU quota requested, a key pair on the laptop, and a security group that lets only your laptop log in. No thesis data |
 | **Who** | The pipeline lead (the person who owns the AWS account), with one other member for the terms check (step 9) |
 | **Time** | About 1 hour of clicking. Then a wait for the quota (step 5): hours to a few days, AWS decides |
 | **Cost** | Nothing, except the optional test machine in step 10 (a few cents, paid by the credit) |
 | **Written for** | The AWS console as of November 2026. **Not tested from here:** Claude Code can't open the console. Where a button or label differs, follow the console and write the difference in your report |
-| **You need** | The AWS sign-in (Paid plan, with the US$200 credit, expiring October 2027); your phone for multi-factor sign-in; the laptop with Windows PowerShell; your GitHub account |
+| **You need** | The AWS sign-in (Paid plan, with the US$200 credit, expiring October 2027); your phone for multi-factor sign-in; the laptop with Windows PowerShell |
 
 ## What this run does
 
@@ -247,18 +247,11 @@ Type `yes` to the first question.
 3. **Terminate it now:** select `lexroute-test` → **Instance state → Terminate (delete)
    instance**. Wait until it shows *Terminated*. Then **EC2 → Volumes**: no volume left from it.
 
-### 11. The GitHub token (made on the day of RS-17)
+### 11. No GitHub token any more
 
-The repository is private, so the GPU machine needs a token to install the code. Make it on
-the day, so it expires soon after:
-
-1. GitHub → your picture → **Settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token**.
-2. Name `lexroute-judge-install`, expiration **7 days**, *Repository access*: **Only select
-   repositories** → `ac-navalta/lexroute-ph`, *Permissions*: **Contents: Read-only**.
-3. **Generate**, and copy it into RS-17 step 3 when asked (it's typed there and not shown).
-
-Never paste it into Drive, a file in the repository, or a chat.
+This step used to make a read-only GitHub token for RS-17's install. The repository has been
+public since 2026-12-02, so the GPU machine installs the code without one: skip this step.
+If the repository is ever made private again, ask Claude to bring the token step back.
 
 ## Checks
 
@@ -289,4 +282,4 @@ Open a *Run report* with: whether `lexroute-ph` was created and whether the cred
 the budget (and whether you could set it to ignore credits); both quota requests and their
 status; the AMI name and ID; the terms-check sentence, names and date; whether the test login
 worked (and that the test machine is terminated); and any console label that differed from
-this sheet. Don't put the key or the token in it.
+this sheet. Don't put the key in it.

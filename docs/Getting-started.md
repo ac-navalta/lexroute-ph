@@ -106,20 +106,11 @@ notebook installs one fixed version of the code (a *tag*) and runs one command.
    *My Drive › lexroute-ph*. If the team folder was shared with you, right-click it in Drive →
    **Organize → Add shortcut → My Drive**, and make sure the shortcut is named `lexroute-ph`.
 2. **Open the notebook:** in Colab, **File → Open notebook → GitHub**, paste
-   `ac-navalta/lexroute-ph`, tick *Include private repos* if asked, and pick the notebook the
-   run sheet names.
-3. **Add your GitHub token.** The repository is private, so Colab needs a token to install
-   the code. On GitHub: **Settings → Developer settings → Personal access tokens**.
-   - **Fine-grained tokens** (preferred): *Repository access → Only select repositories →*
-     `lexroute-ph`, and *Permissions → Contents: Read-only*. This works for the repository's
-     owner.
-   - If `lexroute-ph` isn't offered in that list (the usual case for a collaborator on a
-     repository owned by someone else's account), use **Tokens (classic)** with the `repo`
-     scope and a short expiry (30 days). It can read all your private repositories, so keep it
-     only in Colab's Secrets.
-
-   In Colab, open the key icon (**Secrets**) in the left sidebar, add the token as `GH_TOKEN`,
-   and switch on notebook access. Never paste the token into a cell.
+   `ac-navalta/lexroute-ph`, and pick the notebook the run sheet names.
+3. **No GitHub token needed.** The repository is public (since 2026-12-02), so Colab installs
+   the code without one. The notebooks still read a `GH_TOKEN` secret if you have one; they
+   don't need it. If you added one before, you can delete it from Colab's **Secrets** and
+   revoke it on GitHub (**Settings → Developer settings → Personal access tokens**).
 4. **Pick a GPU:** **Runtime → Change runtime type → GPU**.
 5. **Run the cells from top to bottom.** Change only the settings cell, and only as the run sheet
    says.
