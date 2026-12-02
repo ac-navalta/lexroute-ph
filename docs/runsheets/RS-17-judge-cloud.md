@@ -134,14 +134,10 @@ source "$HOME/.local/bin/env"
 uv venv --python 3.11 "$HOME/judge-env" && source "$HOME/judge-env/bin/activate"
 ```
 
-If the repository is private, type a GitHub read-only token (it isn't shown or saved):
+The repository is public (since 2026-12-02), so the install needs no GitHub token:
 
 ```bash
-read -rs GH_TOKEN && export GH_TOKEN
-```
-
-```bash
-uv pip install "lexroute[gpu] @ git+https://${GH_TOKEN:+$GH_TOKEN@}github.com/ac-navalta/lexroute-ph@m0-m0.2a"
+uv pip install "lexroute[gpu] @ git+https://github.com/ac-navalta/lexroute-ph@m0-m0.2a"
 ```
 
 ```bash
