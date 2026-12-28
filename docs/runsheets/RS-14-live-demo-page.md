@@ -7,7 +7,7 @@
 | **Who** | Anyone with Colab Pro and a Hugging Face account. Whoever presents should do step 4 themselves at least once |
 | **Time** | First rehearsal about 40 min: install 3–5 min, the stub check 5 min, model download and load 6–10 min, then about 10–40 s per question. On the day: start 20–30 min before you present |
 | **Cost** | Colab compute units only; no paid API |
-| **Written for** | Tag `m0-demo5` (see *Before you start*; added 2026-11-21: `m0-demo4` plus the fix that lets SEA-LION and Qwen start on a G4, so any of the three models runs on either GPU; the page and commands are unchanged). Updated 2026-11-19 for the redesigned page: the cells and commands are the same as at `m0-demo2` (rehearsed, ac-navalta/lexroute-ph#55); only the page looks different |
+| **Written for** | Tag `m0-demo6` (see *Before you start*; 2026-12-28: the two inheritance cards became two loan-interest cards, because the thesis now covers Book IV, Obligations and Contracts). Before it, `m0-demo5` (2026-11-21: `m0-demo4` plus the fix that lets SEA-LION and Qwen start on a G4, so any of the three models runs on either GPU; the page and commands are unchanged). Updated 2026-11-19 for the redesigned page: the cells and commands are the same as at `m0-demo2` (rehearsed, ac-navalta/lexroute-ph#55); only the page looks different |
 | **You need** | The v0c corpus and both indexes on Drive (as for RS-11); a Hugging Face read token in Colab's Secrets. A G4 or an A100 80 GB runs any of the three models (not an A100 40 GB: the models don't fit). At the older `m0-demo4`, a G4 ran Gemma only |
 
 ## What this run does
@@ -37,11 +37,11 @@ git fetch origin
 ```
 
 ```powershell
-git tag m0-demo5 <merge commit>
+git tag m0-demo6 <merge commit>
 ```
 
 ```powershell
-git push origin m0-demo5
+git push origin m0-demo6
 ```
 
 ### Drive and the notebook
@@ -57,10 +57,10 @@ Colab → **File → Open notebook → GitHub**, repository `ac-navalta/lexroute
 Run cells 1 to 5. **Expect** from cell 4 the GPU name, then
 
 ```
-lexroute 0.1.0 at m0-demo5 <commit>
+lexroute 0.1.0 at m0-demo6 <commit>
 ```
 
-*Right if* it says `m0-demo5`.
+*Right if* it says `m0-demo6`.
 
 ### 2. Rehearse with no model (5 minutes)
 
@@ -102,8 +102,8 @@ Open the page and ask the six example questions, one at a time: click a card on 
 | Eviction, in English | Code-switch ratio 1.00, 9 words and 1 connective (before) | R1 Single-step hybrid search, English | An English answer whose citations are all grey (given) |
 | Eviction, in Tagalog | Code-switch ratio 0.00, 15 words and 1 connective (kahit) | R2 Cross-lingual bridge, mostly Tagalog: ratio 0.00 | *Searched with* a quoted rewrite in English legal words; the answer in Filipino, ending `Ito ay impormasyong legal, hindi legal na payo.` |
 | Late rent, in Taglish | Code-switch ratio 0.44, 18 words and 1 connective (kung) | R1 Single-step hybrid search, heavy code-switching: ratio 0.44 | *Searched with: The question as written*: heavy Taglish skips the bridge |
-| Inheritance, in English | Code-switch ratio 1.00, 21 words and 2 connectives (and, if) | R3 Multi-step search, complex: 2 connectives, 21 words | Two or three quoted sub-queries under *Searched with* |
-| Inheritance, in Tagalog | Code-switch ratio 0.00, 26 words and 2 connectives (at, kung) | R3 Multi-step search, complex: 2 connectives, 26 words | English sub-queries for a Filipino question; the answer in Filipino |
+| Loan interest, in English | Code-switch ratio 1.00, 26 words and 2 connectives (and, if) | R3 Multi-step search, complex: 2 connectives, 26 words | Two or three quoted sub-queries under *Searched with*. The articles that answer it: CC-1956 (interest must be in writing) and CC-1960 (interest paid with no agreement on it) |
+| Loan interest, in Tagalog | Code-switch ratio 0.00, 27 words and 2 connectives (at, kung) | R3 Multi-step search, complex: 2 connectives, 27 words | English sub-queries for a Filipino question; the answer in Filipino |
 | Outside the law covered | Code-switch ratio 1.00, 8 words and 0 connectives | R1 Single-step hybrid search, English | An answer that starts `INSUFFICIENT:` and cites nothing |
 
 Then type 3 or 4 questions of your own, the kind the panel might ask. Earlier questions stay above; scroll up, or click one in the list on the left.
@@ -126,7 +126,7 @@ For every answer in step 4:
 
 Stop and file a Run report if:
 
-- step 1 doesn't show `m0-demo5`;
+- step 1 doesn't show `m0-demo6`;
 - cell 7 prints the end of `demo_web.log` instead of `{"ready": true, …}`;
 - the link opens a page that says *Not connected* (the background command stopped: check `demo_web.log`);
 - the line under the question or the route differ from the table;
