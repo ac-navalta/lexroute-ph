@@ -20,11 +20,12 @@ finished. The sections below explain each step.
 2. **Add dropdowns.** Select **I2:L41** → **Data → Data validation → Dropdown**: `covered`,
    `partial`, `missing`. Select **M2:M41** → Dropdown: `yes`, `no`.
 3. **Grade each row.** Read the points first. For each point:
-   - **covered**: stated correctly, in any words or language;
+   - **covered**: stated correctly, in any words or language (a missing legal term is fine);
    - **partial**: mentioned but vague or incomplete;
    - **missing**: absent, or the answer says the *opposite*.
 
-   **legally_wrong** = `yes` if anything in the answer contradicts a point; else `no`. Also fill
+   **legally_wrong** = `yes` if anything in the answer is legally wrong or contradicts a point,
+   even something the points don't mention; else `no`. Also fill
    **minutes** (your time on this answer) and your initials in **grader**.
 4. **Usual cases.** An answer starting `INSUFFICIENT:` → every point `missing`, legally_wrong
    `no`. Ignore the `[CC-…]` citations and the closing disclaimer line.
@@ -114,12 +115,16 @@ characters. Excel may show the all-digit IDs as numbers: don't edit that column.
 For each answer, read the question, then the points, then the answer.
 
 1. **Each point** (`grade_N` for every `point_N` that has text):
-   - `covered`: the answer states it, correctly. Different words are fine: judge the meaning.
+   - `covered`: the answer states it, correctly. Different words are fine: judge the meaning. A
+     missing legal term alone never makes a point `partial` (e.g. "she must pay
+     him back what he spent" covers a point that says he is owed *reimbursement* of his expenses).
    - `partial`: it is mentioned but incomplete or vague (e.g. says the tenant "may have to
      pay something" when the point is that the tenant pays the repair).
-   - `missing`: not there, or stated wrongly.
+   - `missing`: not there, or stated wrongly. An answer that says the opposite of the point (*can*
+     where the point says *cannot*) is `missing`, not `partial`, and `legally_wrong` is `yes`.
 2. **`legally_wrong`:** `yes` if anything in the answer is legally wrong or contradicts a
-   point, even something the points don't mention. `no` otherwise.
+   point, even something the points don't mention. `no` otherwise. Leaving something out is not
+   `legally_wrong`: that is what `partial` and `missing` are for.
 3. **`minutes`:** the time this answer took you. A rough figure is fine; don't leave it empty.
 
 You don't decide "correct" yourself: the report counts an answer as **correct** when every point
@@ -143,6 +148,14 @@ mark a point down for the language it's written in.
   English and Filipino versions both appear. Grade each answer on its own.
 - **Many Civil Code articles are `unverified`** (later laws may have changed them). Grade against
   the points as written; the thesis claims answers grounded in the corpus, not current advice.
+
+## What the dry run changed (2026-12-28)
+
+The two graders agreed on correct / incorrect for 31 of 40 answers, but κ was only 0.06
+([Run report #108](https://github.com/ac-navalta/lexroute-ph/issues/108)). Two rules were unclear,
+and are fixed above: the *Quick version* gave `legally_wrong` a narrower meaning than *The checks*
+and the judge's prompt, and `partial` didn't say what to do when only a legal term is missing. The
+40 dry-run grades were made with the old wording and stay as they are.
 
 ## Record
 
